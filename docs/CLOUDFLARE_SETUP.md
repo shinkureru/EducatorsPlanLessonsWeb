@@ -40,3 +40,6 @@ R2 計費與免費額度 https://developers.cloudflare.com/r2/pricing/ ；Worker
 
 ## v0.3.0 更新
 若已部署上一版，先備份 D1，執行 `npx wrangler d1 migrations apply lesson-studio-db --remote --config wrangler.jsonc`，再 `npm run cf:deploy`。GitHub Pages 不需要啟用；請勿將私人資料服務當作公開靜態站。登入後新增測試教案、重新整理確認、修改、搜尋、另存副本、刪除；以另一個允許帳號確認無法讀寫第一個帳號的教案。未完成真實環境測試前不要放正式資料。
+
+## v0.4.0 更新
+先備份 D1/R2，依 Wrangler migration history 套用 0003，再部署。/api/health 需 schema 3；使用兩個測試帳號驗證教材及附件隔離、上傳 JPEG/PNG/WebP/PDF、下載後檔案一致、超限拒絕、移除附件及教材。確認 bucket 私有，禁止公開網域。上傳逾時先重新讀取教材，pending 一小時後可清理；不要存學生個資。尚無完整防毒或自動孤兒清理。

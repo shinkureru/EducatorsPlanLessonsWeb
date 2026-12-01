@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {clamp,isMarkdownFile,safeLink,MAX_MARKDOWN_BYTES} from '../src/lib/policy.mjs';
+test('panel bounds',()=>{assert.equal(clamp(0,184,310),184);assert.equal(clamp(999,184,310),310);assert.equal(clamp(250,184,310),250);});
+test('import bounds and extensions',()=>{assert.equal(isMarkdownFile('a.MD',MAX_MARKDOWN_BYTES),true);assert.equal(isMarkdownFile('a.md',MAX_MARKDOWN_BYTES+1),false);assert.equal(isMarkdownFile('a.html',10),false);assert.equal(isMarkdownFile('a.md',-1),false);});
+test('only HTTPS links without credentials',()=>{for(const v of ['javascript:alert(1)','data:text/html,x','http://example.com','//example.com','https://u:p@example.com','/relative'])assert.equal(safeLink(v),'');assert.equal(safeLink('https://example.com'),'https://example.com/');});

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.3.0｜第 3 批
+更新：2026-12-01｜v0.4.0｜第 4 批
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -22,8 +22,8 @@
 | --- | --- | --- |
 | v0.1.0 | React/Vite/TS/Routing、版面、主題、Markdown 工作區、本機展示、基礎測試 | 已合併 PR #1 |
 | v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 已合併 PR #2，待帳號設定 |
-| v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 本 PR |
-| v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 待開發 |
+| v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 已合併 PR #3 |
+| v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 本 PR |
 | v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 待開發 |
 | v0.6.0 | Markdown/列印匯出、完整 ZIP 備份還原、資料刪除、資安/無障礙/響應式回歸 | 待開發 |
 
@@ -68,3 +68,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - D1 migration 0002 增加 category_md/tags_md；依 Wrangler migration history 單次套用。每 owner 最多500筆。所有 SQL 值綁定、owner 取自驗證 JWT，不接收 owner_id；PUT/DELETE 原子 revision 條件，過期 409，不自動覆蓋；POST client UUID 支援相同內容重試；資料流最多1.6MB，驗證 JSON/UTF8/欄位/大小，未知欄位拒絕；清單不回 body/owner。原有全站 auth、CSRF、CSP/no-store 保留。
 - UI 手動儲存，成功才標記 D1 已儲存；失敗保留草稿，重新讀取需確認，另存副本，請求期間鎖定編輯；頁內導覽保留工作區，beforeunload 保護未存草稿。Vite dev 只有獨立記憶體示範，不使用正式 API、不假造登入；重整清除。其他頁面仍暫存。未完成復原/回收桶、離線同步、R2 附件及資料庫備份。
 - Node 22 node:sqlite 真實 SQL 測試包含 CRUD、owner 隔離、版本衝突、參數化搜尋、驗證和 Worker CSRF。CI npm ci/build/audit/migration/dry-run。無實際 Cloudflare 部署或實機瀏覽器 E2E；下一批讀取最新 CI、PR merge、架設狀態，再實作 R2 附件和影片資源庫。不要合併未通過 CI 的 PR。
+
+## v0.4.0 教材資源庫
+- PR #3 已合併 82860ccecf77263a7c0f4057254a073525c5ff76，CI 46652267771 成功（16/16）。本批 resources/films 取代草稿頁，Markdown 標題、分類、標籤、內文（影片主題、引導、作文題目）、HTTPS 來源、收藏、搜尋、分頁、同 owner 教案關聯、版本檢查。網址/選擇器屬結構化操作控制；外部影片不嵌入、不抓取。每 owner 500 筆教材。
+- migration 0003 建 resources 及 attachments resource_id/state；教案刪除關聯設 null；教材刪除須先清除附件。R2 使用 server UUID key，不接受外部 key；D1 owner 驗證、原子容量保留（每 owner 250 MiB/500 檔，單檔 10 MiB），限制實際串流 byte 數、格式 allowlist 與 magic bytes，檔名清洗、Content-Disposition attachment、no-store/nosniff；不允許 SVG/HTML/Office/影片檔。magic bytes 非完整解碼/防毒，禁止任意檔案內嵌執行。前端選配 WebP 壓縮（1920px，若較小才使用），原圖選項，PDF 不壓縮。
+- D1/R2 無跨服務交易：先保留 pending 再寫 R2 再 ready；失敗保留 failed/pending 索引與容量以便清理，刪除先標 deleting 再刪 R2 再移索引；重試刪除，pending 一小時後可清理。逾時或中斷後重新讀取附件，勿盲目重複上傳；未做自動孤兒巡檢、完整 ZIP 備份或防毒掃描。R2 必須為私人 bucket。實際雲端驗證未完成。
+- Vite dev 只記憶體示範，不連正式 D1/R2；真實 API 仍需 Access、固定 origin、migration 3。下一批課程行事曆/範本/學習單/反思；先確認 PR merge、CI、安全限制、實際部署狀態。
+- 官方 R2 Worker API: https://developers.cloudflare.com/r2/api/workers/workers-api-reference/ ；D1 prepared statements: https://developers.cloudflare.com/d1/worker-api/prepared-statements/ 。

@@ -42,3 +42,7 @@
 
 ## 驗收指令
 Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴鎖檔生成後需提交，CI 改用 npm ci。
+
+## 第 1 批 CI 驗證紀錄
+- 功能提交 b73efba12f02caf0ba067ab9649b1f0b1094d273，GitHub Actions run 46647913912（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46647913912）：依賴安裝成功，Node 測試 3/3 通過，TypeScript + Vite production build 成功，npm audit 回報 0 vulnerabilities（當次依賴解析結果，不代表永久安全）。
+- 尚未提交 package-lock.json；下一批首要工作為生成鎖檔並改用 npm ci。尚未執行實機瀏覽器 E2E、正式 Access JWT/D1/R2 驗證；合併不等於正式上線。

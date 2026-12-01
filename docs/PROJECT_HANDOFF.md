@@ -80,3 +80,5 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #4 已合併 c5dbb3522fca0604cd4ada10fe747b6b52004722，CI 46653431109 成功（24/24）。課程行事曆（月/週、週一開始、按日查看、日期/開始結束時間、完成狀態）、範本、學習單與活動、靈感與提示詞、教學反思全部接上 D1 CRUD。共用 Markdown 編輯器及 Aurora Glass；自由文字均有匯入/匯出/預覽。範本可獨立建立教案，提示詞複製原文（不串接 AI API）；各項可關聯同 owner 教案、另存副本、搜尋/分頁（非行事曆），手動儲存及錯誤保留草稿。
 - Migration 0004 planner_entries；日期與時間為民用本地標籤，範圍2000-2099，非跨午夜；月曆固定42格，週曆7格，最多查42天，最多500筆/種類/帳號。每個 API 以驗證 owner 隔離，原子 revision，驗證 UUID、日期、欄位大小、kind、狀態、同 owner 關聯；刪除教案關聯設 null。無循環排程、拖曳課程、Google Calendar 同步、學生名冊或個人成績；首頁隨手記/右側筆記仍暫存。Vite 本機展示與正式 API 分開。
 - 測試使用 node:sqlite 真實 SQL 及 calendar 純函式，保留 CI npm ci、build、audit、migration、Worker dry-run。尚未做實際 Cloudflare / 真實瀏覽器 E2E 或備份還原。下一批 v0.6.0 重點是完整 ZIP（含實體附件）、安全還原/匯出/列印、資安與響應式驗收及正式架設；先確認 PR/CI、使用者部署狀態。不要在驗收之前保存正式資料。
+
+- 相容性修正：lessonApi/resourceApi 寫入只送 API 明確允許的欄位，排除 created_at/updated_at 等伺服器回傳資料，避免舊版載入後再次儲存收到 400。範本套用以同 UUID 重試；本機 lesson API 模擬同內容建立重試。

@@ -21,9 +21,10 @@ export const lessonApi={
  },
  async get(id:string):Promise<Lesson>{if(!demo)return (await call<{lesson:Lesson}>('/'+id)).lesson;const l=records.get(id);if(!l)throw new ApiError(404,'not_found');return {...l};},
  async save(d:Draft):Promise<Lesson>{
-  const {id,revision,...fields}=d;
+  const {id,revision,title_md,body_md,category_md,tags_md}=d;
+  const fields={title_md,body_md,category_md,tags_md};
   if(!demo)return (await call<{lesson:Lesson}>(revision?'/'+id:'',revision?'PUT':'POST',revision?{...fields,revision}:{...fields,id})).lesson;
-  const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');
+  const prior=records.get(id);if(prior&&!revision&&Object.entries(fields).every(([k,v])=>prior[k as keyof Lesson]===v))return {...prior};if((prior?.revision||0)!==revision)throw new ApiError(409,'revision_conflict');
   const l={...d,revision:revision+1,created_at:prior?.created_at||now(),updated_at:now()};records.set(id,l);return {...l};
  },
  async remove(d:Draft):Promise<void>{if(!demo){await call('/'+d.id,'DELETE',{revision:d.revision});return;}if(records.get(d.id)?.revision!==d.revision)throw new ApiError(409,'revision_conflict');records.delete(d.id);}

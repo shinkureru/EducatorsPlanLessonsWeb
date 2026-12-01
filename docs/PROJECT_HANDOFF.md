@@ -58,3 +58,6 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 ### 本批驗證紀錄
 - 首次 CI run 46649670374（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46649670374）：Node tests 10/10、Vite build、SQLite migration 重跑、npm audit 0 vulnerabilities 均成功。
 - 已從該次 CI 的實際 npm install 產出取回完整 package-lock.json（lockfileVersion 3，326 package entries），改用 npm ci；後續 CI 新增 Wrangler deploy --dry-run 檢查，不部署、不使用正式帳號。正式 Cloudflare 登入、實際 D1/R2 與瀏覽器操作驗收仍待執行。
+
+### v0.2.0 鎖檔修正
+- CI run 46649912034 於 npm ci 失敗（Vite 的 Node 20/22+ peer 與 Cloudflare SDK 的 Node 18 間接依賴衝突）。明確加入 @types/node ^22.12.0，使用 npm 重新產出鎖檔，再執行 npm ci；run 46650361743（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46650361743）所有步驟通過，包括 Worker dry-run、測試、build、audit、SQL migration。保留 Cloudflare SDK 所需的獨立間接版本，不使用 --force 或 --legacy-peer-deps。最終提交將重新產生的鎖檔納入版本控制，移除臨時產生步驟，恢復嚴格 npm ci 驗證；需確認最終提交 CI 綠燈後才 Merge。

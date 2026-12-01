@@ -18,7 +18,7 @@ async function readJson(req){
  }catch{return {error:400};}finally{reader.releaseLock();}
 }
 function validRevision(v){return Number.isSafeInteger(v)&&v>=1&&v<2147483647;}
-function validPayload(v,mode){
+export function validPayload(v,mode){
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const keys=[...Object.keys(LIMITS),mode==='create'?'id':'revision'];
  if(Object.keys(v).length!==keys.length||Object.keys(v).some(k=>!keys.includes(k)))return false;

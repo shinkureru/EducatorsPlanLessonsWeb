@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.2.0 · Aurora Glass / Cloudflare 後端基礎。UI 草稿仍只存在工作階段記憶體，尚未提供教案 CRUD。
+v0.3.0 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案可儲存至 D1；其他頁面仍為工作階段草稿。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -7,5 +7,4 @@ npm test
 npm run build
 npm run dev
 ```
-Cloudflare 尚須由帳號所有者依 [架設指南](docs/CLOUDFLARE_SETUP.md) 設定。預設未配置時拒絕所有 Worker 存取；Vite 本機預覽不連接正式資料。
-[永久交接檔](docs/PROJECT_HANDOFF.md)
+正式部署至 Cloudflare Workers（不是 GitHub Pages）。[架設指南](docs/CLOUDFLARE_SETUP.md) · [永久交接檔](docs/PROJECT_HANDOFF.md)

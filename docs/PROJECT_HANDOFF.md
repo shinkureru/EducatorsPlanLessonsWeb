@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.2.0｜第 2 批
+更新：2026-12-01｜v0.3.0｜第 3 批
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -21,8 +21,8 @@
 | 版本 | 內容 | 狀態 |
 | --- | --- | --- |
 | v0.1.0 | React/Vite/TS/Routing、版面、主題、Markdown 工作區、本機展示、基礎測試 | 已合併 PR #1 |
-| v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 本 PR，待帳號設定 |
-| v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 待開發 |
+| v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 已合併 PR #2，待帳號設定 |
+| v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 本 PR |
 | v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 待開發 |
 | v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 待開發 |
 | v0.6.0 | Markdown/列印匯出、完整 ZIP 備份還原、資料刪除、資安/無障礙/響應式回歸 | 待開發 |
@@ -61,3 +61,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 
 ### v0.2.0 鎖檔修正
 - CI run 46649912034 於 npm ci 失敗（Vite 的 Node 20/22+ peer 與 Cloudflare SDK 的 Node 18 間接依賴衝突）。明確加入 @types/node ^22.12.0，使用 npm 重新產出鎖檔，再執行 npm ci；run 46650361743（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46650361743）所有步驟通過，包括 Worker dry-run、測試、build、audit、SQL migration。保留 Cloudflare SDK 所需的獨立間接版本，不使用 --force 或 --legacy-peer-deps。最終提交將重新產生的鎖檔納入版本控制，移除臨時產生步驟，恢復嚴格 npm ci 驗證；需確認最終提交 CI 綠燈後才 Merge。
+
+## v0.3.0 教案庫
+- PR #2 已合併（1b32a79318d7aa7af609c645fa7c322e8264f128）；最終 CI 46650500343 成功。GitHub Pages 設定不影響 CI，但正式部署用 Workers，同源 Access，不需要 Pages deploy workflow。
+- 新增 lesson CRUD、搜尋、分類精確篩選、標籤子字串搜尋、30 筆分頁、另存副本、永久刪除確認。所有教案自由文字使用 Markdown（標題512B、分類512B、標籤2048B、內容256KiB），匯入匯出沿用安全編輯器。標題/分類/標籤清單使用純文字避免 HTML；分類及標籤篩選為搜尋操作，不是內容欄位。
+- D1 migration 0002 增加 category_md/tags_md；依 Wrangler migration history 單次套用。每 owner 最多500筆。所有 SQL 值綁定、owner 取自驗證 JWT，不接收 owner_id；PUT/DELETE 原子 revision 條件，過期 409，不自動覆蓋；POST client UUID 支援相同內容重試；資料流最多1.6MB，驗證 JSON/UTF8/欄位/大小，未知欄位拒絕；清單不回 body/owner。原有全站 auth、CSRF、CSP/no-store 保留。
+- UI 手動儲存，成功才標記 D1 已儲存；失敗保留草稿，重新讀取需確認，另存副本，請求期間鎖定編輯；頁內導覽保留工作區，beforeunload 保護未存草稿。Vite dev 只有獨立記憶體示範，不使用正式 API、不假造登入；重整清除。其他頁面仍暫存。未完成復原/回收桶、離線同步、R2 附件及資料庫備份。
+- Node 22 node:sqlite 真實 SQL 測試包含 CRUD、owner 隔離、版本衝突、參數化搜尋、驗證和 Worker CSRF。CI npm ci/build/audit/migration/dry-run。無實際 Cloudflare 部署或實機瀏覽器 E2E；下一批讀取最新 CI、PR merge、架設狀態，再實作 R2 附件和影片資源庫。不要合併未通過 CI 的 PR。

@@ -1,3 +1,4 @@
+import {handleLessons} from './lessons.mjs';
 import {authenticate,config,sameOriginMutation} from './auth.mjs';
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';";
 function secure(response){
@@ -25,12 +26,16 @@ export function createHandler(auth=authenticate){
   if(!sameOriginMutation(request,cfg.origin))return fail(403,'origin_not_allowed');
   const path=url.pathname;
   if(path==='/api'||path.startsWith('/api/')){
+   if(path==='/api/lessons'||path.startsWith('/api/lessons/')){
+    if(!env.DB)return fail(503,'storage_not_configured');
+    try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
+   }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.2.0'});
+   if(path==='/api/session')return json({authenticated:true,version:'0.3.0'});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{
-     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(1).first();
+     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(2).first();
      if(!row)return fail(503,'migration_required');
      await env.FILES.head('__lesson_studio_health_probe__');
      return json({database:'ready',storage:'ready'});

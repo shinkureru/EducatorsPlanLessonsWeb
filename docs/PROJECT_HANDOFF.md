@@ -54,3 +54,7 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Cloudflare 尚未建立於使用者帳號。docs/CLOUDFLARE_SETUP.md 是逐步指引；wrangler.example.jsonc 為模板，本機 wrangler.jsonc 忽略提交；ALLOWED_EMAILS 由 CLI secret 輸入；Google OAuth secret 只在 Cloudflare 設定。預設缺設定 503，不部署真正內容。正式上線前完成無痕、非允許帳號、有效帳號與實際 binding 驗收。
 - 本批 CI 包含前一批 3 tests + Worker 7 tests、build/audit、SQLite migration 重跑；實際結果以 Actions 為準。尚無實機 UI 截圖/E2E、Cloudflare 實際部署、真正 Google OAuth、R2 上傳壓測。
 - v0.3.0 前檢查 PR merge、正式設定狀態、鎖檔及 CI；再開教案 CRUD，避免將此階段草稿誤標為已儲存。
+
+### 本批驗證紀錄
+- 首次 CI run 46649670374（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46649670374）：Node tests 10/10、Vite build、SQLite migration 重跑、npm audit 0 vulnerabilities 均成功。
+- 已從該次 CI 的實際 npm install 產出取回完整 package-lock.json（lockfileVersion 3，326 package entries），改用 npm ci；後續 CI 新增 Wrangler deploy --dry-run 檢查，不部署、不使用正式帳號。正式 Cloudflare 登入、實際 D1/R2 與瀏覽器操作驗收仍待執行。

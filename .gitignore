@@ -12,3 +12,5 @@ dist/
 # Account-specific Cloudflare configuration
 /wrangler.jsonc
 /wrangler.toml
+
+/.wrangler-dry-run/

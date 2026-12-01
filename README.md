@@ -2,7 +2,7 @@
 v0.2.0 · Aurora Glass / Cloudflare 後端基礎。UI 草稿仍只存在工作階段記憶體，尚未提供教案 CRUD。
 Node.js 22 LTS：
 ```sh
-npm install
+npm ci
 npm test
 npm run build
 npm run dev

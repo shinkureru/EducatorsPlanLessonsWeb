@@ -2,7 +2,7 @@
 本批提供後端基礎，未部署、未啟用正式帳號，沒有教案 CRUD。請先完成 PR 合併。使用 Workers Free，R2 Standard 需開通計費，超額可能收費。不要將憑證、Google OAuth secret、允許名單或 wrangler.jsonc 上傳公開 GitHub。
 ## 1 帳號與 CLI
 1. https://dash.cloudflare.com/ 註冊、驗證 Email、開啟 2FA；Workers & Pages 設定 workers.dev 子網域。Zero Trust / Cloudflare One 建立 Free 組織、記下 team name。
-2. Windows PowerShell：安裝 Node.js 22 LTS、Git，clone repo，進入資料夾，npm ci（若鎖檔尚未提交，先 npm install）。
+2. Windows PowerShell：安裝 Node.js 22 LTS、Git，clone repo，進入資料夾，npm ci。
 3. npx wrangler login；瀏覽器授權自己的帳號。不要提供 token 給他人。
 ## 2 儲存
 Dashboard > R2 Object Storage 開通，選 Standard，不啟用公開 URL 或自訂公開網域。

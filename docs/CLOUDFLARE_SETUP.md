@@ -43,3 +43,6 @@ R2 計費與免費額度 https://developers.cloudflare.com/r2/pricing/ ；Worker
 
 ## v0.4.0 更新
 先備份 D1/R2，依 Wrangler migration history 套用 0003，再部署。/api/health 需 schema 3；使用兩個測試帳號驗證教材及附件隔離、上傳 JPEG/PNG/WebP/PDF、下載後檔案一致、超限拒絕、移除附件及教材。確認 bucket 私有，禁止公開網域。上傳逾時先重新讀取教材，pending 一小時後可清理；不要存學生個資。尚無完整防毒或自動孤兒清理。
+
+## v0.5.0 更新
+先備份，再依 Wrangler migration history 套用 0004，部署後 /api/health 須確認 schema 4。以測試教案驗證月/週課程、日期與時間、範本建立獨立教案、學習單、提示詞、反思 CRUD、不同帳號資料隔離、版本衝突。日期為本地民用日期（不轉換 UTC 時刻）；不包含學生名冊及個別成績。正式 Cloudflare 驗收仍待帳號設定完成。

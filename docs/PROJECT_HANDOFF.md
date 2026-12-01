@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.5.0｜第 5 批
+更新：2026-12-01｜v0.6.0｜第 6 批
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -24,8 +24,8 @@
 | v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 已合併 PR #2，待帳號設定 |
 | v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 已合併 PR #3 |
 | v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 已合併 PR #4 |
-| v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 本 PR |
-| v0.6.0 | Markdown/列印匯出、完整 ZIP 備份還原、資料刪除、資安/無障礙/響應式回歸 | 待開發 |
+| v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 已合併 PR #5 |
+| v0.6.0 | Markdown/列印匯出、完整 ZIP 備份還原、資料刪除、資安/無障礙/響應式回歸 | 本 PR，正式環境驗收待執行 |
 
 ## v0.1.0 目前行為與限制
 - 所有頁面有可操作導航，教材頁目前是示範草稿，非完整 CRUD、行事曆或教材庫。編輯只存 React 記憶體；離開/重整前匯出，變更後 beforeunload 提醒（瀏覽器不保證一定顯示）。僅外觀和欄寬存 localStorage。
@@ -82,3 +82,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 測試使用 node:sqlite 真實 SQL 及 calendar 純函式，保留 CI npm ci、build、audit、migration、Worker dry-run。尚未做實際 Cloudflare / 真實瀏覽器 E2E 或備份還原。下一批 v0.6.0 重點是完整 ZIP（含實體附件）、安全還原/匯出/列印、資安與響應式驗收及正式架設；先確認 PR/CI、使用者部署狀態。不要在驗收之前保存正式資料。
 
 - 相容性修正：lessonApi/resourceApi 寫入只送 API 明確允許的欄位，排除 created_at/updated_at 等伺服器回傳資料，避免舊版載入後再次儲存收到 400。範本套用以同 UUID 重試；本機 lesson API 模擬同內容建立重試。
+
+## v0.6.0 備份、筆記及匯出
+- PR #5 已合併 f71caf0d73cda72698cf5e6c1a28bae20dc0d1a1，CI 46655740083 成功（32/32）。使用者已註冊 Cloudflare；尚未確認 Email 驗證、2FA、workers.dev、Zero Trust、D1、R2、Google OAuth 或部署。勿要求重複註冊；先引導架設，不收取金鑰或帳密。
+- migration 0005 workspace_notes，首頁與右側筆記獨立 slot、owner 與 revision CAS；手動儲存、匯出、beforeunload；切換導覽與收合右欄不卸載。GET inventory 以 D1 batch 讀取同 owner 清單，不回 owner、body 或 R2 key；應用程式容量顯示（不是實際 D1 磁碟/Cloudflare 帳單）。
+- ZIP 採本站專用標準 ZIP32 STORE（不壓縮），manifest.json + files/UUID，CRC32、局部/中央標頭、連續偏移、名稱、重複、大小、無 trailing bytes 驗證；拒絕其他壓縮/加密/ZIP64/路徑穿越。總上限320 MiB、manifest48 MiB、每檔10 MiB/總附件250 MiB；過大拒絕，無分卷。匯出已儲存資料，不含憑證/未存草稿/外觀設定。前後 inventory 與 revision 比對，偵測已知並行變更；不是跨服務 ACID 快照。pending/failed/deleting 附件先清理，不靜默忽略。CRC 不提供加密/真偽保證，備份需妥善保存。
+- 還原先驗證整份 manifest、共用 API 欄位、關聯、檔名、實際 bytes、容量；確認後 UUID 重映射並逐筆透過原 API 建立獨立副本，不覆寫；已存在筆記則轉成靈感副本。所有寫入仍由 Worker 驗證 owner、CSRF、quota。非原子、失敗停止並顯示已確認項目，提供 log；最後失敗請求可能已寫入，不可盲目重跑。不做自動 rollback 或續傳。僅正式部署模式提供備份/還原/容量，Vite demo 不觸碰真實資料。
+- 教案、教材、教學文件提供完整內容 MD 及 A4 print preview（安全 Markdown 渲染、不含附件本體/外部圖片，瀏覽器列印可存 PDF）。仍需真實瀏覽器與列印驗收。無整帳號一鍵刪除、回收桶、自動孤兒清理、完整防毒；正式驗收前不存正式教材。CI 測試、build、audit、migration、dry-run；不是部署成功。下一步按架設指南進行 Cloudflare 設定與實機驗收，必要時另開修補批次。

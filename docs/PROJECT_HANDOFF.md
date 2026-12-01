@@ -1,11 +1,11 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.1.0｜第 1 批
+更新：2026-12-01｜v0.2.0｜第 2 批
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
 - 禁止將學生名冊、姓名、聯絡資料、成績、個人照片等納入資料模型；Google 登入最小必要身分資訊例外，勿寫入公開 repo。
-- 繁中介面、Inter + Noto Sans TC（本地打包 Google Fonts），通常 400 字重，必要標題 500；柔和灰綠漸層、圓角、輕彈回饋、尊重 reduced motion。
+- 繁中介面、Inter + Noto Sans TC（本地打包 Google Fonts），通常 400 字重，必要標題 500；Aurora Glass 淡藍、薰衣草紫、薄荷綠、暖粉淡彩毛玻璃漸層、圓角、輕彈回饋、尊重 reduced motion。
 - 大區塊可拖曳及鍵盤調整，限幅，窄螢幕改單欄/抽屜；所有教材自由文字使用共用 Markdown 工具列、預覽、匯入；不自動載入外部圖片。未來結構化欄位如日期、下拉、搜尋等屬操作控制，不用 Markdown。
 - 不使用 AI API，先以複製 GPT 內容或匯入 MD 為主。暫不使用 Redux Toolkit；React state 足夠，資料層複雜後評估。
 
@@ -20,8 +20,8 @@
 ## 批次
 | 版本 | 內容 | 狀態 |
 | --- | --- | --- |
-| v0.1.0 | React/Vite/TS/Routing、版面、主題、Markdown 工作區、本機展示、基礎測試 | 本 PR |
-| v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 待開發 |
+| v0.1.0 | React/Vite/TS/Routing、版面、主題、Markdown 工作區、本機展示、基礎測試 | 已合併 PR #1 |
+| v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 本 PR，待帳號設定 |
 | v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 待開發 |
 | v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 待開發 |
 | v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 待開發 |
@@ -46,3 +46,18 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 ## 第 1 批 CI 驗證紀錄
 - 功能提交 b73efba12f02caf0ba067ab9649b1f0b1094d273，GitHub Actions run 46647913912（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46647913912）：依賴安裝成功，Node 測試 3/3 通過，TypeScript + Vite production build 成功，npm audit 回報 0 vulnerabilities（當次依賴解析結果，不代表永久安全）。
 - 尚未提交 package-lock.json；下一批首要工作為生成鎖檔並改用 npm ci。尚未執行實機瀏覽器 E2E、正式 Access JWT/D1/R2 驗證；合併不等於正式上線。
+
+## v0.2.0 新增內容與驗收門檻
+- Apple HIG Materials https://developer.apple.com/design/human-interface-guidelines/materials 與 WWDC25/26 Liquid Glass 為材質參考；原創 Aurora Glass 色系，明暗主題、導航/控制半透明、編輯區高不透明度、果凍動畫、高對比及 reduced motion fallback；不是 Apple 原生元件。保留欄寬與 Markdown。
+- Worker 所有靜態資源及 API 均先通過固定 origin、Access JWT RS256/issuer/audience/exp/iat/sub/type/email allowlist；jose 驗證，從受信任 team URL 取得 JWKS；沒有本機或 production auth bypass。不信任使用者傳入 owner 或未簽署 email header。Cloudflare Worker-level Access 保護 all traffic，preview_urls=false。CSP/防框架/私有 no-store/禁止 CORS，style-src unsafe-inline 用於 React 動態欄寬（不允許 inline script）。
+- D1 migration 建立 schema_meta、lessons、attachments（owner_id，無學生欄位）。R2 私有 binding。僅 GET /api/session、GET /api/health；健康檢查讀取 migration 及 R2 head；沒有實際教材 CRUD 或檔案上傳/下載，下一批再進行 IDOR/SQL 注入、容量限制、revision 等真實端點驗證。
+- Cloudflare 尚未建立於使用者帳號。docs/CLOUDFLARE_SETUP.md 是逐步指引；wrangler.example.jsonc 為模板，本機 wrangler.jsonc 忽略提交；ALLOWED_EMAILS 由 CLI secret 輸入；Google OAuth secret 只在 Cloudflare 設定。預設缺設定 503，不部署真正內容。正式上線前完成無痕、非允許帳號、有效帳號與實際 binding 驗收。
+- 本批 CI 包含前一批 3 tests + Worker 7 tests、build/audit、SQLite migration 重跑；實際結果以 Actions 為準。尚無實機 UI 截圖/E2E、Cloudflare 實際部署、真正 Google OAuth、R2 上傳壓測。
+- v0.3.0 前檢查 PR merge、正式設定狀態、鎖檔及 CI；再開教案 CRUD，避免將此階段草稿誤標為已儲存。
+
+### 本批驗證紀錄
+- 首次 CI run 46649670374（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46649670374）：Node tests 10/10、Vite build、SQLite migration 重跑、npm audit 0 vulnerabilities 均成功。
+- 已從該次 CI 的實際 npm install 產出取回完整 package-lock.json（lockfileVersion 3，326 package entries），改用 npm ci；後續 CI 新增 Wrangler deploy --dry-run 檢查，不部署、不使用正式帳號。正式 Cloudflare 登入、實際 D1/R2 與瀏覽器操作驗收仍待執行。
+
+### v0.2.0 鎖檔修正
+- CI run 46649912034 於 npm ci 失敗（Vite 的 Node 20/22+ peer 與 Cloudflare SDK 的 Node 18 間接依賴衝突）。明確加入 @types/node ^22.12.0，使用 npm 重新產出鎖檔，再執行 npm ci；run 46650361743（https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/46650361743）所有步驟通過，包括 Worker dry-run、測試、build、audit、SQL migration。保留 Cloudflare SDK 所需的獨立間接版本，不使用 --force 或 --legacy-peer-deps。最終提交將重新產生的鎖檔納入版本控制，移除臨時產生步驟，恢復嚴格 npm ci 驗證；需確認最終提交 CI 綠燈後才 Merge。

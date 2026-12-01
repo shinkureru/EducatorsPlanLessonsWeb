@@ -8,14 +8,28 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: |
-          if [ -f package-lock.json ]; then npm ci --ignore-scripts; else npm install --ignore-scripts; fi
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
+      - name: Validate migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db=sqlite3.connect(':memory:')
+          db.executescript(open('migrations/0001_init.sql').read())
+          assert db.execute('SELECT version FROM schema_meta').fetchone()==(1,)
+          db.executescript(open('migrations/0001_init.sql').read())
+          PY
+      - name: Bundle Worker without deploying
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          sed -e 's/REPLACE_D1_ID/00000000-0000-4000-8000-000000000001/g' -e 's/REPLACE_AFTER_ACCESS_SETUP/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/g' -e 's/REPLACE/example/g' wrangler.example.jsonc > wrangler.jsonc
+          npx --no-install wrangler deploy --dry-run --config wrangler.jsonc --outdir .wrangler-dry-run

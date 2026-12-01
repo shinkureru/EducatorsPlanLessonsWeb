@@ -8,3 +8,9 @@ dist/
 .wrangler/
 *.local
 *.log
+
+# Account-specific Cloudflare configuration
+/wrangler.jsonc
+/wrangler.toml
+
+/.wrangler-dry-run/

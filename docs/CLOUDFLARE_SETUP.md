@@ -1,5 +1,5 @@
 # Cloudflare 架設指南 · v0.2.0
-本批提供後端基礎，未部署、未啟用正式帳號，沒有教案 CRUD。請先完成 PR 合併。使用 Workers Free，R2 Standard 需開通計費，超額可能收費。不要將憑證、Google OAuth secret、允許名單或 wrangler.jsonc 上傳公開 GitHub。
+v0.3.0 提供教案 CRUD，但尚未確認正式帳號或部署。請先完成 PR 合併。使用 Workers Free，R2 Standard 需開通計費，超額可能收費。不要將憑證、Google OAuth secret、允許名單或 wrangler.jsonc 上傳公開 GitHub。
 ## 1 帳號與 CLI
 1. https://dash.cloudflare.com/ 註冊、驗證 Email、開啟 2FA；Workers & Pages 設定 workers.dev 子網域。Zero Trust / Cloudflare One 建立 Free 組織、記下 team name。
 2. Windows PowerShell：安裝 Node.js 22 LTS、Git，clone repo，進入資料夾，npm ci。
@@ -31,9 +31,12 @@ npx wrangler secret put ALLOWED_EMAILS --config wrangler.jsonc
 - 無痕視窗未登入：首頁、/api/session、/api/health、任意靜態資源均不可直接讀取（Access 登入或 401/403）；未設定時 503。
 - 正確帳號：首頁右上顯示已驗證登入；/api/session 回 JSON authenticated:true；/api/health 回 database:ready/storage:ready；不顯示 email、ID 或 token。
 - 另一個未允許帳號必須被拒絕。確認 preview URLs disabled、R2 public access disabled；不要配置未受保護的其他路由。
-- 登入後 POST /api/session 等非 GET API 必須拒絕。此版不存在任何雲端教案寫入與附件下載端點。
+- 登入後 POST /api/session 等非 GET API 必須拒絕。教案 CRUD 位於 /api/lessons；仍無附件下載端點。
 - 本機 Vite npm run dev 是純 UI 預覽，不授權正式資料，也不使用本機 fake token bypass。
-- 健康檢查只讀 D1 schema_meta 及 R2 head，不代表上傳/還原已通過驗收。
+- 健康檢查確認 D1 migration 2 及 R2 head，不代表上傳/還原已通過驗收。
 ## 6 資安及成本
 R2 計費與免費額度 https://developers.cloudflare.com/r2/pricing/ ；Workers https://developers.cloudflare.com/workers/platform/pricing/ 。設定帳單提醒（不是費用硬上限）。保護 Cloudflare 與 Google 管理帳戶、定期檢查存取政策。未完成上述驗收前不要存放正式教材。
 官方： https://developers.cloudflare.com/workers/configuration/cloudflare-access/ 、https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ 、https://developers.cloudflare.com/workers/static-assets/binding/ 。
+
+## v0.3.0 更新
+若已部署上一版，先備份 D1，執行 `npx wrangler d1 migrations apply lesson-studio-db --remote --config wrangler.jsonc`，再 `npm run cf:deploy`。GitHub Pages 不需要啟用；請勿將私人資料服務當作公開靜態站。登入後新增測試教案、重新整理確認、修改、搜尋、另存副本、刪除；以另一個允許帳號確認無法讀寫第一個帳號的教案。未完成真實環境測試前不要放正式資料。

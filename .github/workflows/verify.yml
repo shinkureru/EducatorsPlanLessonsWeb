@@ -26,6 +26,8 @@ jobs:
           db.executescript(open('migrations/0001_init.sql').read())
           assert db.execute('SELECT version FROM schema_meta').fetchone()==(1,)
           db.executescript(open('migrations/0001_init.sql').read())
+          db.executescript(open('migrations/0002_lesson_metadata.sql').read())
+          assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(2,)
           PY
       - name: Bundle Worker without deploying
         env:

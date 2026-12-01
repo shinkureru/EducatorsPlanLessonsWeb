@@ -13,7 +13,7 @@ export function useCloudStatus():Status {
     if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error('unavailable');
     const body=await response.json();
     if(body.authenticated!==true)throw new Error('unauthenticated');
-    if(active)setStatus({label:'已驗證登入',detail:'Google Access 已通過；草稿仍僅暫存'});
+    if(active)setStatus({label:'已驗證登入',detail:'Google Access 已通過；教案庫支援雲端儲存'});
    }catch{if(active&&!controller.signal.aborted)setStatus({label:'尚未連線',detail:'無法確認雲端身分；僅展示'});}
    finally{clearTimeout(timer);if(active&&controller.signal.aborted)setStatus({label:'連線未確認',detail:'請重新整理頁面確認登入狀態'});}
   }

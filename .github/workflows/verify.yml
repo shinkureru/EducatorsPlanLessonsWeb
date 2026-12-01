@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -19,3 +19,15 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
+      - name: Validate migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db=sqlite3.connect(':memory:')
+          db.executescript(open('migrations/0001_init.sql').read())
+          assert db.execute('SELECT version FROM schema_meta').fetchone()==(1,)
+          db.executescript(open('migrations/0001_init.sql').read())
+          PY
+      - name: Capture initial dependency lock
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const b=fs.readFileSync('package-lock.json','utf8'); for(const l of b.split('\n')) console.log('LOCKLINE:'+l)"

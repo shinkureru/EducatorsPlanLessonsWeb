@@ -1,0 +1,22 @@
+import {useEffect,useState} from 'react';
+type Status={label:string;detail:string};
+export function useCloudStatus():Status {
+ const [status,setStatus]=useState<Status>({label:'連線確認中',detail:'正在確認工作台身分'});
+ useEffect(()=>{
+  if(import.meta.env.DEV){setStatus({label:'本機預覽',detail:'Vite 展示模式；不連接正式資料'});return;}
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),8000);
+  async function check(){
+   try{
+    const response=await fetch('/api/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal,redirect:'error'});
+    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error('unavailable');
+    const body=await response.json();
+    if(body.authenticated!==true)throw new Error('unauthenticated');
+    setStatus({label:'已驗證登入',detail:'Google Access 已通過；草稿仍僅暫存'});
+   }catch{if(!controller.signal.aborted)setStatus({label:'尚未連線',detail:'無法確認雲端身分；僅展示'});}
+   finally{clearTimeout(timer);if(controller.signal.aborted)setStatus({label:'連線未確認',detail:'請重新整理頁面確認登入狀態'});}
+  }
+  void check();return()=>{clearTimeout(timer);controller.abort();};
+ },[]);
+ return status;
+}

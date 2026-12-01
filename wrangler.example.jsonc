@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lesson-studio",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "vars": {
+    "APP_ORIGIN": "https://lesson-studio.REPLACE.workers.dev",
+    "ACCESS_ISSUER": "https://REPLACE.cloudflareaccess.com",
+    "ACCESS_AUD": "REPLACE_AFTER_ACCESS_SETUP"
+  },
+  "d1_databases": [
+    {"binding":"DB","database_name":"lesson-studio-db","database_id":"REPLACE_D1_ID","migrations_dir":"migrations"}
+  ],
+  "r2_buckets": [
+    {"binding":"FILES","bucket_name":"lesson-studio-files"}
+  ]
+}

@@ -1,0 +1,39 @@
+# Cloudflare 架設指南 · v0.2.0
+本批提供後端基礎，未部署、未啟用正式帳號，沒有教案 CRUD。請先完成 PR 合併。使用 Workers Free，R2 Standard 需開通計費，超額可能收費。不要將憑證、Google OAuth secret、允許名單或 wrangler.jsonc 上傳公開 GitHub。
+## 1 帳號與 CLI
+1. https://dash.cloudflare.com/ 註冊、驗證 Email、開啟 2FA；Workers & Pages 設定 workers.dev 子網域。Zero Trust / Cloudflare One 建立 Free 組織、記下 team name。
+2. Windows PowerShell：安裝 Node.js 22 LTS、Git，clone repo，進入資料夾，npm ci（若鎖檔尚未提交，先 npm install）。
+3. npx wrangler login；瀏覽器授權自己的帳號。不要提供 token 給他人。
+## 2 儲存
+Dashboard > R2 Object Storage 開通，選 Standard，不啟用公開 URL 或自訂公開網域。
+```sh
+npx wrangler d1 create lesson-studio-db
+npx wrangler r2 bucket create lesson-studio-files
+```
+記下 D1 database_id；確認 R2 Bucket Public access disabled。若已存在，使用既有資源而非重複建立。
+PowerShell: Copy-Item wrangler.example.jsonc wrangler.jsonc
+將 APP_ORIGIN 設為實際 https://lesson-studio.<你的workers子網域>.workers.dev（不帶尾端斜線），ACCESS_ISSUER 設為 https://<team>.cloudflareaccess.com，database_id 填 UUID。保留 ACCESS_AUD placeholder 暫時拒絕所有存取。不要變更 run_worker_first 或開啟 preview URL。確認 git status 不含 wrangler.jsonc。
+```sh
+npx wrangler d1 migrations apply lesson-studio-db --remote --config wrangler.jsonc
+npm run cf:deploy
+```
+第一次部署預期 503：缺少有效 Access 設定，Worker 不會提供任何靜態頁或資料。不是上線完成。
+## 3 Google 登入
+官方 https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/
+Google Cloud Console 建立專案；Google Auth Platform 設定 Branding、Audience（External）、Clients（Web application）。Authorized redirect URI 使用 https://<team>.cloudflareaccess.com/cdn-cgi/access/callback；測試模式加入自己的及妹妹的 Google 帳號。依 Google 指引決定是否發布 OAuth app。將 Client ID 和 Client Secret 只填入 Cloudflare One 的 Settings / Authentication（新版介面可能在 Integrations > Identity providers），新增 Google，測試連線。不要貼到聊天、repo 或前端。
+## 4 全站保護與第二次部署
+Workers & Pages > lesson-studio > Access > Protect this Worker behind Access > All traffic。建立後前往 Zero Trust 的 Access applications 編輯政策：只 Allow 指定的個人 Google email（不要選 Everyone、整個 gmail.com 或 Bypass），Identity providers 僅 Google。取得該 Access application 的 AUD tag，填入本機 wrangler.jsonc 的 ACCESS_AUD。
+```sh
+npx wrangler secret put ALLOWED_EMAILS --config wrangler.jsonc
+```
+在 CLI 提示輸入允許的完整 email（多個用半形逗號分隔），與 Access policy 完全一致。再執行 npm run cf:deploy。使用瀏覽器開 APP_ORIGIN，應先到 Google/Access 登入。Worker 同時驗證 RS256 JWT、issuer、audience、exp、sub、type、email allowlist 及固定 origin。若改用自訂網域，需要同步更新 APP_ORIGIN 且重新驗證 Access 全站保護。
+## 5 驗收
+- 無痕視窗未登入：首頁、/api/session、/api/health、任意靜態資源均不可直接讀取（Access 登入或 401/403）；未設定時 503。
+- 正確帳號：首頁右上顯示已驗證登入；/api/session 回 JSON authenticated:true；/api/health 回 database:ready/storage:ready；不顯示 email、ID 或 token。
+- 另一個未允許帳號必須被拒絕。確認 preview URLs disabled、R2 public access disabled；不要配置未受保護的其他路由。
+- 登入後 POST /api/session 等非 GET API 必須拒絕。此版不存在任何雲端教案寫入與附件下載端點。
+- 本機 Vite npm run dev 是純 UI 預覽，不授權正式資料，也不使用本機 fake token bypass。
+- 健康檢查只讀 D1 schema_meta 及 R2 head，不代表上傳/還原已通過驗收。
+## 6 資安及成本
+R2 計費與免費額度 https://developers.cloudflare.com/r2/pricing/ ；Workers https://developers.cloudflare.com/workers/platform/pricing/ 。設定帳單提醒（不是費用硬上限）。保護 Cloudflare 與 Google 管理帳戶、定期檢查存取政策。未完成上述驗收前不要存放正式教材。
+官方： https://developers.cloudflare.com/workers/configuration/cloudflare-access/ 、https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ 、https://developers.cloudflare.com/workers/static-assets/binding/ 。

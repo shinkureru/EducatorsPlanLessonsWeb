@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.4.0｜第 4 批
+更新：2026-12-01｜v0.5.0｜第 5 批
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -23,8 +23,8 @@
 | v0.1.0 | React/Vite/TS/Routing、版面、主題、Markdown 工作區、本機展示、基礎測試 | 已合併 PR #1 |
 | v0.2.0 | Cloudflare Workers + Google Access、JWT 驗證、同源/CSRF、D1 migration、R2 private binding，逐步架設 | 已合併 PR #2，待帳號設定 |
 | v0.3.0 | 教案 CRUD、分類/標籤、D1 儲存與搜尋、衝突/錯誤/載入回饋 | 已合併 PR #3 |
-| v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 本 PR |
-| v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 待開發 |
+| v0.4.0 | R2 附件、限制、授權、教材及影片資料庫 | 已合併 PR #4 |
+| v0.5.0 | 行事曆、範本、課堂活動與學習單、反思 | 本 PR |
 | v0.6.0 | Markdown/列印匯出、完整 ZIP 備份還原、資料刪除、資安/無障礙/響應式回歸 | 待開發 |
 
 ## v0.1.0 目前行為與限制
@@ -75,3 +75,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - D1/R2 無跨服務交易：先保留 pending 再寫 R2 再 ready；失敗保留 failed/pending 索引與容量以便清理，刪除先標 deleting 再刪 R2 再移索引；重試刪除，pending 一小時後可清理。逾時或中斷後重新讀取附件，勿盲目重複上傳；未做自動孤兒巡檢、完整 ZIP 備份或防毒掃描。R2 必須為私人 bucket。實際雲端驗證未完成。
 - Vite dev 只記憶體示範，不連正式 D1/R2；真實 API 仍需 Access、固定 origin、migration 3。下一批課程行事曆/範本/學習單/反思；先確認 PR merge、CI、安全限制、實際部署狀態。
 - 官方 R2 Worker API: https://developers.cloudflare.com/r2/api/workers/workers-api-reference/ ；D1 prepared statements: https://developers.cloudflare.com/d1/worker-api/prepared-statements/ 。
+
+## v0.5.0 課程與教學文件
+- PR #4 已合併 c5dbb3522fca0604cd4ada10fe747b6b52004722，CI 46653431109 成功（24/24）。課程行事曆（月/週、週一開始、按日查看、日期/開始結束時間、完成狀態）、範本、學習單與活動、靈感與提示詞、教學反思全部接上 D1 CRUD。共用 Markdown 編輯器及 Aurora Glass；自由文字均有匯入/匯出/預覽。範本可獨立建立教案，提示詞複製原文（不串接 AI API）；各項可關聯同 owner 教案、另存副本、搜尋/分頁（非行事曆），手動儲存及錯誤保留草稿。
+- Migration 0004 planner_entries；日期與時間為民用本地標籤，範圍2000-2099，非跨午夜；月曆固定42格，週曆7格，最多查42天，最多500筆/種類/帳號。每個 API 以驗證 owner 隔離，原子 revision，驗證 UUID、日期、欄位大小、kind、狀態、同 owner 關聯；刪除教案關聯設 null。無循環排程、拖曳課程、Google Calendar 同步、學生名冊或個人成績；首頁隨手記/右側筆記仍暫存。Vite 本機展示與正式 API 分開。
+- 測試使用 node:sqlite 真實 SQL 及 calendar 純函式，保留 CI npm ci、build、audit、migration、Worker dry-run。尚未做實際 Cloudflare / 真實瀏覽器 E2E 或備份還原。下一批 v0.6.0 重點是完整 ZIP（含實體附件）、安全還原/匯出/列印、資安與響應式驗收及正式架設；先確認 PR/CI、使用者部署狀態。不要在驗收之前保存正式資料。
+
+- 相容性修正：lessonApi/resourceApi 寫入只送 API 明確允許的欄位，排除 created_at/updated_at 等伺服器回傳資料，避免舊版載入後再次儲存收到 400。範本套用以同 UUID 重試；本機 lesson API 模擬同內容建立重試。

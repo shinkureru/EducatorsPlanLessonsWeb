@@ -1,0 +1,39 @@
+import {validPayload} from '../../worker/lessons.mjs';
+import {validResource,detectType} from '../../worker/resources.mjs';
+import {validEntry} from '../../worker/planner.mjs';
+const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const kinds=['calendar','template','worksheet','idea','reflection'],types=['image/jpeg','image/png','image/webp','application/pdf'],enc=new TextEncoder();
+const fail=()=>{throw Error('invalid_backup_manifest');};
+const keys=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
+const textKeys=['id','title_md','body_md','category_md','tags_md','revision'];
+const resKeys=[...textKeys,'kind','url','favorite','lesson_id'];
+const planKeys=[...textKeys,'kind','scheduled_date','start_time','end_time','status','lesson_id'];
+const revision=n=>Number.isSafeInteger(n)&&n>=1&&n<2147483647;
+function validateRows(rows,fields,validator,max){
+ if(!Array.isArray(rows)||rows.length>max)fail();const ids=new Set();
+ for(const r of rows){if(!keys(r,fields)||!revision(r.revision)||typeof r.id!=='string'||ids.has(r.id.toLowerCase()))fail();const {revision:_,...create}=r;if(!validator(create))fail();ids.add(r.id.toLowerCase());}
+ return ids;
+}
+export async function validateBackup(m,zip){
+ if(!keys(m,['format','version','createdAt','lessons','resources','planner','files','notes'])||m.format!=='lesson-studio'||m.version!==1||typeof m.createdAt!=='string'||m.createdAt.length>40||!Number.isFinite(Date.parse(m.createdAt)))fail();
+ const lessons=validateRows(m.lessons,textKeys,v=>validPayload(v,'create'),500);
+ const resources=validateRows(m.resources,resKeys,v=>validResource(v,true),500);
+ validateRows(m.planner,planKeys,v=>validEntry(v,true),2500);
+ for(const k of kinds)if(m.planner.filter(x=>x.kind===k).length>500)fail();
+ for(const r of [...m.resources,...m.planner])if(r.lesson_id!==null&&!lessons.has(r.lesson_id.toLowerCase()))fail();
+ if(!Array.isArray(m.notes)||m.notes.length>2)fail();const slots=new Set();
+ for(const n of m.notes){if(!keys(n,['slot','body_md'])||!['home','focus'].includes(n.slot)||slots.has(n.slot)||typeof n.body_md!=='string'||n.body_md.includes('\u0000')||enc.encode(n.body_md).length>262144)fail();slots.add(n.slot);}
+ if(!Array.isArray(m.files)||m.files.length>500||zip.size!==m.files.length+1)fail();
+ let size=0;const seen=new Set();
+ for(const f of m.files){
+  if(!keys(f,['id','resource_id','filename','media_type','size_bytes','state'])||typeof f.id!=='string'||!ID.test(f.id)||seen.has(f.id.toLowerCase())||typeof f.resource_id!=='string'||!resources.has(f.resource_id.toLowerCase())||f.state!=='ready'||!types.includes(f.media_type)||typeof f.filename!=='string'||!f.filename||enc.encode(f.filename).length>200||/[\x00-\x1f\x7f/\\\u202a-\u202e\u2066-\u2069]/u.test(f.filename)||!Number.isSafeInteger(f.size_bytes)||f.size_bytes<1||f.size_bytes>10*1024*1024)fail();
+  seen.add(f.id.toLowerCase());size+=f.size_bytes;if(size>250*1024*1024)fail();
+  const e=zip.get('files/'+f.id);if(!e||e.size!==f.size_bytes||detectType(await e.read())!==f.media_type)fail();
+ }
+ return m;
+}
+export function checkCapacity(m,i){
+ const sizes=(xs)=>xs.reduce((a,x)=>a+x.size_bytes,0);
+ if(i.lessons.length+m.lessons.length>500||i.resources.length+m.resources.length>500||i.files.length+m.files.length>500||sizes(i.files)+sizes(m.files)>250*1024*1024)throw Error('restore_quota');
+ for(const k of kinds){const notes=k==='idea'?m.notes.filter(n=>i.notes.some(x=>x.slot===n.slot)).length:0;if(i.planner.filter(x=>x.kind===k).length+m.planner.filter(x=>x.kind===k).length+notes>500)throw Error('restore_quota');}
+}

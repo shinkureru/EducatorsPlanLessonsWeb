@@ -14,7 +14,7 @@ async function read(req,max){
 async function readJSON(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return null;const b=await read(req,1600000);try{return b?JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b)):null;}catch{return null;}}
 const rev=v=>Number.isSafeInteger(v)&&v>=1&&v<2147483647;
 export function safeURL(v){if(v==='')return true;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&v.length<=2048;}catch{return false;}}
-function valid(v,create){
+export function validResource(v,create){
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const keys=[...Object.keys(limits),'kind','url','favorite','lesson_id',create?'id':'revision'];
  return Object.keys(v).length===keys.length&&Object.keys(v).every(k=>keys.includes(k))&&(create?typeof v.id==='string'&&ID.test(v.id):rev(v.revision))&&['material','film'].includes(v.kind)&&typeof v.url==='string'&&safeURL(v.url)&&[0,1].includes(v.favorite)&&(v.lesson_id===null||typeof v.lesson_id==='string'&&ID.test(v.lesson_id))&&Object.entries(limits).every(([k,m])=>typeof v[k]==='string'&&!v[k].includes('\u0000')&&enc.encode(v[k]).length<=m)&&!!v.title_md.trim();
@@ -31,7 +31,7 @@ export async function handleResources(req,db,owner){
   return json({items:rows.slice(0,30),hasMore:rows.length>30});
  }
  if(req.method==='POST'&&!id||req.method==='PUT'&&id){
-  const create=req.method==='POST',v=await readJSON(req);if(!valid(v,create))return err(400,'invalid_resource');
+  const create=req.method==='POST',v=await readJSON(req);if(!validResource(v,create))return err(400,'invalid_resource');
   if(v.lesson_id&&!await first(db,'SELECT id FROM lessons WHERE id=? AND owner_id=?',v.lesson_id,owner))return err(404,'lesson_not_found');
   if(create){
    const old=await owned(db,v.id,owner);

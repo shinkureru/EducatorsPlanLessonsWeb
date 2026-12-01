@@ -1,3 +1,4 @@
+import {handleWorkspace} from './workspace.mjs';
 import {handlePlanner} from './planner.mjs';
 import {handleResources,handleFiles} from './resources.mjs';
 import {handleLessons} from './lessons.mjs';
@@ -28,6 +29,10 @@ export function createHandler(auth=authenticate){
   if(!sameOriginMutation(request,cfg.origin))return fail(403,'origin_not_allowed');
   const path=url.pathname;
   if(path==='/api'||path.startsWith('/api/')){
+   if(path==='/api/inventory'||path.startsWith('/api/notes/')){
+    if(!env.DB)return fail(503,'storage_not_configured');
+    try{return secure(await handleWorkspace(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
+   }
    if(path==='/api/planner'||path.startsWith('/api/planner/')){
     if(!env.DB)return fail(503,'storage_not_configured');
     try{return secure(await handlePlanner(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
@@ -41,11 +46,11 @@ export function createHandler(auth=authenticate){
     try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.5.0'});
+   if(path==='/api/session')return json({authenticated:true,version:'0.6.0'});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{
-     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(4).first();
+     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(5).first();
      if(!row)return fail(503,'migration_required');
      await env.FILES.head('__lesson_studio_health_probe__');
      return json({database:'ready',storage:'ready'});

@@ -14,10 +14,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Refresh vulnerable dependency lock
-        run: |
-          npm audit fix --package-lock-only --ignore-scripts
-          node --input-type=module -e "import fs from 'node:fs'; for(const l of fs.readFileSync('package-lock.json','utf8').split('\n')) console.log('LOCKLINE:'+l)"
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build

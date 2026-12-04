@@ -1,51 +1,65 @@
-# Cloudflare 架設指南 · v0.6.0
-Cloudflare 帳號已註冊；其他設定、正式部署尚待確認。請先完成 PR 合併。使用 Workers Free，R2 Standard 需開通計費，超額可能收費。不要將憑證、Google OAuth secret、允許名單或 wrangler.jsonc 上傳公開 GitHub。
-## 1 帳號與 CLI
-1. https://dash.cloudflare.com/ 登入既有帳號、確認 Email 驗證、開啟 2FA；Workers & Pages 設定 workers.dev 子網域。Zero Trust / Cloudflare One 建立 Free 組織、記下 team name。
-2. Windows PowerShell：安裝 Node.js 22 LTS、Git，clone repo，進入資料夾，npm ci。
-3. npx wrangler login；瀏覽器授權自己的帳號。不要提供 token 給他人。
-## 2 儲存
-Dashboard > R2 Object Storage 開通，選 Standard，不啟用公開 URL 或自訂公開網域。
-```sh
-npx wrangler d1 create lesson-studio-db
-npx wrangler r2 bucket create lesson-studio-files
-```
-記下 D1 database_id；確認 R2 Bucket Public access disabled。若已存在，使用既有資源而非重複建立。
-PowerShell: Copy-Item wrangler.example.jsonc wrangler.jsonc
-將 APP_ORIGIN 設為實際 https://lesson-studio.<你的workers子網域>.workers.dev（不帶尾端斜線），ACCESS_ISSUER 設為 https://<team>.cloudflareaccess.com，database_id 填 UUID。保留 ACCESS_AUD placeholder 暫時拒絕所有存取。不要變更 run_worker_first 或開啟 preview URL。確認 git status 不含 wrangler.jsonc。
-```sh
-npx wrangler d1 migrations apply lesson-studio-db --remote --config wrangler.jsonc
-npm run cf:deploy
-```
-第一次部署預期 503：缺少有效 Access 設定，Worker 不會提供任何靜態頁或資料。不是上線完成。
-## 3 Google 登入
-官方 https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/
-Google Cloud Console 建立專案；Google Auth Platform 設定 Branding、Audience（External）、Clients（Web application）。Authorized redirect URI 使用 https://<team>.cloudflareaccess.com/cdn-cgi/access/callback；測試模式加入自己的及妹妹的 Google 帳號。依 Google 指引決定是否發布 OAuth app。將 Client ID 和 Client Secret 只填入 Cloudflare One 的 Settings / Authentication（新版介面可能在 Integrations > Identity providers），新增 Google，測試連線。不要貼到聊天、repo 或前端。
-## 4 全站保護與第二次部署
-Workers & Pages > lesson-studio > Access > Protect this Worker behind Access > All traffic。建立後前往 Zero Trust 的 Access applications 編輯政策：只 Allow 指定的個人 Google email（不要選 Everyone、整個 gmail.com 或 Bypass），Identity providers 僅 Google。取得該 Access application 的 AUD tag，填入本機 wrangler.jsonc 的 ACCESS_AUD。
-```sh
-npx wrangler secret put ALLOWED_EMAILS --config wrangler.jsonc
-```
-在 CLI 提示輸入允許的完整 email（多個用半形逗號分隔），與 Access policy 完全一致。再執行 npm run cf:deploy。使用瀏覽器開 APP_ORIGIN，應先到 Google/Access 登入。Worker 同時驗證 RS256 JWT、issuer、audience、exp、sub、type、email allowlist 及固定 origin。若改用自訂網域，需要同步更新 APP_ORIGIN 且重新驗證 Access 全站保護。
-## 5 驗收
-- 無痕視窗未登入：首頁、/api/session、/api/health、任意靜態資源均不可直接讀取（Access 登入或 401/403）；未設定時 503。
-- 正確帳號：首頁右上顯示已驗證登入；/api/session 回 JSON authenticated:true；/api/health 回 database:ready/storage:ready；不顯示 email、ID 或 token。
-- 另一個未允許帳號必須被拒絕。確認 preview URLs disabled、R2 public access disabled；不要配置未受保護的其他路由。
-- 登入後 POST /api/session 等非 GET API 必須拒絕。教案 CRUD 位於 /api/lessons；附件端點 /api/files/ID 需驗證 owner。
-- 本機 Vite npm run dev 是純 UI 預覽，不授權正式資料，也不使用本機 fake token bypass。
-- 健康檢查確認 D1 migration 5 及 R2 head，不代表上傳/還原已通過驗收。
-## 6 資安及成本
-R2 計費與免費額度 https://developers.cloudflare.com/r2/pricing/ ；Workers https://developers.cloudflare.com/workers/platform/pricing/ 。設定帳單提醒（不是費用硬上限）。保護 Cloudflare 與 Google 管理帳戶、定期檢查存取政策。未完成上述驗收前不要存放正式教材。
-官方： https://developers.cloudflare.com/workers/configuration/cloudflare-access/ 、https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ 、https://developers.cloudflare.com/workers/static-assets/binding/ 。
+# Cloudflare 全雲端架設指南 · v0.6.1
 
-## v0.3.0 更新
-若已部署上一版，先備份 D1，執行 `npx wrangler d1 migrations apply lesson-studio-db --remote --config wrangler.jsonc`，再 `npm run cf:deploy`。GitHub Pages 不需要啟用；請勿將私人資料服務當作公開靜態站。登入後新增測試教案、重新整理確認、修改、搜尋、另存副本、刪除；以另一個允許帳號確認無法讀寫第一個帳號的教案。未完成真實環境測試前不要放正式資料。
+本版採 GitHub Actions 手動部署，不須本機 Node、Git、VS Code、Wrangler login 或 GitHub Pages。使用者已建立 Cloudflare 帳號、Workers 子網域 shinkureru、Zero Trust Free（patient-dream-b19d）、D1 lesson-studio-db、私人 R2 lesson-studio-files。不要重複建立或修改原有 Warframe Worker。Email 驗證與 2FA 尚待使用者確認。R2 Standard 超額可能收費；設定帳單提醒而非假設硬上限。
 
-## v0.4.0 更新
-先備份 D1/R2，依 Wrangler migration history 套用 0003，再部署。/api/health 需 schema 3；使用兩個測試帳號驗證教材及附件隔離、上傳 JPEG/PNG/WebP/PDF、下載後檔案一致、超限拒絕、移除附件及教材。確認 bucket 私有，禁止公開網域。上傳逾時先重新讀取教材，pending 一小時後可清理；不要存學生個資。尚無完整防毒或自動孤兒清理。
+## 1. 準備部署 API Token
+先合併 v0.6.1 PR，確認 CI 通過。Cloudflare Dashboard > Manage Account > Account API Tokens > Create Token（若介面不同依官方連結）。建立名為 lesson-studio-deploy 的自訂 token，起始最小權限：
+- Account > Workers Scripts > Edit（新版可能稱 Workers Editor / Write；首次建立 Worker 需 Workers 產品層級）。
+- Account > D1 > Edit（或 Write；remote migration）。
+- Account > Account Settings > Read。
+限定為本專案所在 Cloudflare account，不授予所有帳號、所有區域或 DNS / Access / Billing / R2 寫入等無需權限。現有 R2 透過 Worker binding 使用；如果實際 Wrangler 明確要求額外讀取權限，先核對官方說明再補，不盲目擴權。初始 Worker 產品層級 token 可影響該帳號其他 Workers（包括 Warframe），後續可在 Cloudflare 支援時縮至既有 lesson-studio Worker 的編輯權；D1 migration 仍需對應 D1 權限。建議設期限，定期輪換；GitHub Actions runner IP 動態，勿隨意填不適用的 IP 限制。不要使用 Global API Key。建立後僅複製到 GitHub Environment Secret，不要貼聊天、提交、截圖或輸出到 log。
 
-## v0.5.0 更新
-先備份，再依 Wrangler migration history 套用 0004，部署後 /api/health 須確認 schema 4。以測試教案驗證月/週課程、日期與時間、範本建立獨立教案、學習單、提示詞、反思 CRUD、不同帳號資料隔離、版本衝突。日期為本地民用日期（不轉換 UTC 時刻）；不包含學生名冊及個別成績。正式 Cloudflare 驗收仍待帳號設定完成。
+## 2. GitHub Environment
+Repository > Settings > Environments > New environment，名稱精確填 lesson-studio-production。Deployment branches and tags > Selected branches and tags，新增 Branch main；若方案及團隊條件允許，亦可加入適當的審核人。只有 owner 可以設定。不要將秘密放一般 repository variables 或公開檔案。
+在該 Environment 的 Environment secrets 新增：
+| Name | Value |
+| --- | --- |
+| CLOUDFLARE_API_TOKEN | 上一步部署 token |
+| CLOUDFLARE_ACCOUNT_ID | Cloudflare Workers & Pages 或 R2 Overview 的 Account ID（32位十六進位） |
+在 Environment variables 新增：
+| Name | Value |
+| --- | --- |
+| CF_WORKERS_SUBDOMAIN | shinkureru |
+| CF_ACCESS_TEAM | patient-dream-b19d |
+| CF_D1_DATABASE_ID | D1 lesson-studio-db Overview/Settings 中 Database ID（UUID，不是 Account ID） |
+| CF_ACCESS_AUD | 暫時不建立；正式 Access app 取得後再新增 |
+Environment variables 非秘密；不要在這裡放 token 或 email 名單。GitHub secrets 無須向聊天提供。
 
-## v0.6.0 正式驗收
-先備份（如已有資料），依 Wrangler migration history 套用 0005，再部署。/api/health 需 schema 5。先以虛構教材測試筆記跨裝置與版本衝突、附件下載、完整 ZIP 匯出、還原至新副本、列印及 MD 匯出、手機/桌機主題與欄寬。驗證不同帳號與未登入無法取用私人檔案，確認 R2 public access disabled、preview_urls=false、Access All traffic。備份需保存在私人裝置，非加密，勿上傳公開 GitHub。備份不包含未儲存草稿；還原不覆蓋現有內容，非原子操作，若中斷須先核對 log。正式環境測試未完成前不得存正式資料。
+## 3. 初始鎖定部署
+Repository > Actions > Deploy Lesson Studio to Cloudflare > Run workflow。Branch main、mode bootstrap、access_confirmed 保持未勾，手動執行。
+流程：npm ci / tests / build / audit -> 生成忽略於 git 的 Wrangler JSON -> 確認 main SHA / Cloudflare D1 ID 與名稱 -> 執行 Wrangler migrations apply DB --remote（依 migration history，初次套用 0001～0005）-> deploy -> 匿名 smoke。
+bootstrap 強制不合法 ACCESS_AUD，即使存在 email Secret 也拒絕所有應用請求。預期首頁與 API 返回 503 configuration_required（若已有 Access，可能先被登入攔截）；此時不能正式使用。不要把 bootstrap 用於正常更新，會讓既有網站鎖定。部署 workflow 不因 PR 或 merge 自動執行。
+確認 Cloudflare Workers & Pages 出現 lesson-studio、D1 資料表出現、R2 公開 URL 仍 disabled。首次真實部署的 API token/網路/服務行為以 Actions 日誌為準；若失敗先檢查哪一步，migration/部署可能已部分完成，不要刪除資料庫。勿貼含憑證的 log。
+
+## 4. Google OAuth
+開啟 https://console.cloud.google.com/ ，建立 Lesson Studio 專案。Google Auth Platform > Branding / Audience / Clients，External；測試階段依 Google 指引添加自己及妹妹的測試帳號，正式使用評估發布。
+建立 Web application OAuth client：
+- Authorized JavaScript origins: https://patient-dream-b19d.cloudflareaccess.com
+- Authorized redirect URIs: https://patient-dream-b19d.cloudflareaccess.com/cdn-cgi/access/callback
+Cloudflare One > Integrations > Identity providers > Add new identity provider > Google。將 Google Client ID 和 Client Secret 只填 Cloudflare Google IdP 設定，測試連線，可啟用 PKCE。不要把 Google client secret 放 GitHub 或前端。
+
+## 5. 單一 Worker Access 與執行期 Secret
+Workers & Pages > lesson-studio > Access > Protect this Worker behind Access > All traffic > Apply Access。只保護 lesson-studio，禁止點 Protect all Workers（會影響 Warframe）。
+初始政策可先限制 Cloudflare 帳號成員；隨後在 Zero Trust > Access > Applications 編輯該 app 政策，改為 Allow 個別 Emails（自己的及妹妹的完整 Google email），移除其他寬鬆政策，Identity providers 僅 Google。不要 Everyone / Bypass / 整個 gmail.com。確認 Access 應用完整保護 production 與 preview，無其他衝突 hostname/path Access。
+在 Access application 的設定取得 Application Audience (AUD) tag（64位 hex），加入 GitHub 上述 Environment variable CF_ACCESS_AUD。
+Cloudflare Workers & Pages > lesson-studio > Settings > Variables and Secrets > Add。Type 選 Secret，Name ALLOWED_EMAILS，Value 為與 Access 政策完全相同的完整 email（多個以半形逗號分隔）。不要用 Text 或 VITE_；不要貼聊天或放 GitHub。部署會保留既有 Worker secrets；CI 僅確認 Secret 名稱與類型，不能讀取其值或自動確認 Access policy。
+再次確認 R2 bucket 私有、preview URLs disabled。
+
+## 6. 正式部署
+同一 Actions workflow > Run workflow > main > production，確認 Access 已設定、Google 僅指定帳號、Worker Secret 與 R2 私有後勾選 access_confirmed。production 需要合法 AUD、指定 DB、存在 ALLOWED_EMAILS secret；不做登入 bypass。未登入 smoke 只允許指向設定 team 的登入 redirect 或 401/403；不代表已登入功能可用。CI 不會自動驗證 Access 政策內容，不需要給 token Access 管理權限。完成後預定 https://lesson-studio.shinkureru.workers.dev 。
+
+## 7. 真實環境驗收（正式教材之前）
+- 無痕瀏覽器未登入測首頁、/api/session、/api/health、/api/inventory、靜態資源與附件；不得返回私人資料。確認未授權 Google 帳號無法登入。
+- 允許帳號登入後 /api/session 應返回 authenticated:true, version:0.6.1；/api/health 應返回 database:ready,storage:ready（schema 5）。
+- 用兩個允許帳號驗證資料互相隔離；新增虛構教案、更新、跨裝置衝突、附件上傳/下載/刪除、課程/範本、筆記、ZIP 備份/副本還原、列印、手機/桌機。健康檢查不等於完整驗收。
+- 正常版本更新：review PR / CI / Merge -> 手動 production workflow；資料庫變更前備份。若 deploy 後 smoke 失敗，檢查遠端實際部署與 Access，不假定自動 rollback。未完成驗收不得放正式教材。
+- 憑證疑似外洩：撤銷 token，重新產生並更新 Environment Secret。GitHub 環境限制不是防範惡意 main 程式碼的萬靈丹，必須審查每個 PR，尤其 workflow/scripts/package lock。
+
+## 參考官方文件
+- https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/
+- https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments
+- https://developers.cloudflare.com/workers/configuration/cloudflare-access/
+- https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/
+- https://developers.cloudflare.com/workers/configuration/secrets/
+- https://developers.cloudflare.com/d1/wrangler-commands/
+- https://developers.cloudflare.com/r2/pricing/

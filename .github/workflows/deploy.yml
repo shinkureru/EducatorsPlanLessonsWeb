@@ -1,0 +1,75 @@
+name: Deploy Lesson Studio to Cloudflare
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'bootstrap = locked initial deployment; production = enable configured Access'
+        type: choice
+        options:
+          - bootstrap
+          - production
+        default: bootstrap
+        required: true
+      access_confirmed:
+        description: 'Production only: Access All traffic, Google-only allowlist, Worker secret and private R2 verified'
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: lesson-studio-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'shinkureru/EducatorsPlanLessonsWeb' && github.ref == 'refs/heads/main'
+    environment: lesson-studio-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      DEPLOY_MODE: ${{ inputs.mode }}
+      ACCESS_CONFIRMED: ${{ inputs.access_confirmed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - name: Generate and validate deployment configuration
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_D1_DATABASE_ID: ${{ vars.CF_D1_DATABASE_ID }}
+          CF_WORKERS_SUBDOMAIN: ${{ vars.CF_WORKERS_SUBDOMAIN }}
+          CF_ACCESS_TEAM: ${{ vars.CF_ACCESS_TEAM }}
+          CF_ACCESS_AUD: ${{ vars.CF_ACCESS_AUD }}
+        run: node scripts/deploy-config.mjs
+      - name: Ensure selected revision is still main
+        run: |
+          set -euo pipefail
+          latest="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$latest" = "$GITHUB_SHA" || { echo 'main advanced; start a new manual run.'; exit 1; }
+      - name: Validate remote resources and apply migrations
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/deploy-preflight.mjs
+          npx --no-install wrangler d1 migrations apply DB --remote --config wrangler.jsonc
+      - name: Deploy Worker and assets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --no-install wrangler deploy --config wrangler.jsonc
+      - name: Check anonymous requests are blocked
+        run: node scripts/deploy-smoke.mjs
+      - name: Remove generated account configuration
+        if: always()
+        run: rm -f wrangler.jsonc

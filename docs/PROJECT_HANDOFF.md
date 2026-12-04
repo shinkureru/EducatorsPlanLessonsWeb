@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.6.0｜第 6 批
+更新：2026-12-01｜v0.6.1｜雲端部署整合
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -89,3 +89,12 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - ZIP 採本站專用標準 ZIP32 STORE（不壓縮），manifest.json + files/UUID，CRC32、局部/中央標頭、連續偏移、名稱、重複、大小、無 trailing bytes 驗證；拒絕其他壓縮/加密/ZIP64/路徑穿越。總上限320 MiB、manifest48 MiB、每檔10 MiB/總附件250 MiB；過大拒絕，無分卷。匯出已儲存資料，不含憑證/未存草稿/外觀設定。前後 inventory 與 revision 比對，偵測已知並行變更；不是跨服務 ACID 快照。pending/failed/deleting 附件先清理，不靜默忽略。CRC 不提供加密/真偽保證，備份需妥善保存。
 - 還原先驗證整份 manifest、共用 API 欄位、關聯、檔名、實際 bytes、容量；確認後 UUID 重映射並逐筆透過原 API 建立獨立副本，不覆寫；已存在筆記則轉成靈感副本。所有寫入仍由 Worker 驗證 owner、CSRF、quota。非原子、失敗停止並顯示已確認項目，提供 log；最後失敗請求可能已寫入，不可盲目重跑。不做自動 rollback 或續傳。僅正式部署模式提供備份/還原/容量，Vite demo 不觸碰真實資料。
 - 教案、教材、教學文件提供完整內容 MD 及 A4 print preview（安全 Markdown 渲染、不含附件本體/外部圖片，瀏覽器列印可存 PDF）。仍需真實瀏覽器與列印驗收。無整帳號一鍵刪除、回收桶、自動孤兒清理、完整防毒；正式驗收前不存正式教材。CI 測試、build、audit、migration、dry-run；不是部署成功。下一步按架設指南進行 Cloudflare 設定與實機驗收，必要時另開修補批次。
+
+## v0.6.1 GitHub Actions 全雲端部署（取代本機架設預設）
+- PR #6 已合併 cd1beaa7d24e1056aafdec027b38ff70e1b2e471，CI 46657765485 成功（40/40）。使用者已確認 Workers 子網域 shinkureru、Zero Trust Free team patient-dream-b19d、D1 lesson-studio-db（初始零表）、R2 lesson-studio-files（無 public URL/custom domain/CORS）。D1 ID 未知；Email 驗證/2FA、Google IdP、Access AUD、部署尚未確認。不重複建立資源，不更動 Warframe Worker。使用者不要本機部署。
+- .github/workflows/deploy.yml 僅 workflow_dispatch main/指定 repo，environment lesson-studio-production、concurrency 不取消進行中部署；checkout 不保留憑證，read-only GitHub 權限、依賴鎖定、測試/建置/audit 先於 remote 操作。GitHub Environment 需使用者設定 main-only branch policy、兩個 Secrets（CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID）、variables CF_D1_DATABASE_ID/CF_WORKERS_SUBDOMAIN/CF_ACCESS_TEAM，production 另加 CF_ACCESS_AUD；不要放 Google secret/email 名單在 git。
+- scripts/deploy-config.mjs 固定 Worker/D1/R2 名稱、檢驗 UUID/hex/hostname、無 routes/preview、run_worker_first true，生成忽略提交的 wrangler.jsonc。bootstrap 強制不合法 AUD（即使已設 ALLOWED_EMAILS 也 503），production 必須合法 AUD 且 access_confirmed。remote preflight 比對 D1 UUID/name；production 只檢查 Worker ALLOWED_EMAILS secret_text 存在；不授予 Access 管理權限、不自動查政策內容。Token 只給遠端步驟，API 不輸出內容；D1 migration history 避免重跑，仍需備份。部署後匿名 smoke 首頁/API 阻擋檢查，拒絕公開200/陌生 redirect；不能代替真正登入或所有端點驗收。失敗不自動 rollback，需檢查 remote 狀態。
+- 正式 Access 只保護 lesson-studio All traffic、Google-only、逐 email allowlist（勿保護所有 Workers）；Google client secret 只在 Cloudflare IdP；ALLOWED_EMAILS 只放 Worker Secret，Wrangler deploy 保留 secret。首次帳號層級 Workers token 仍有影響其他 Workers 的權限，設定期限及後續縮小 scope；未實際建立 token 或部署，不宣稱正式環境通過。
+- 新版 docs/CLOUDFLARE_SETUP.md 取代舊本機指南。下一步：使用者 merge、建立 GitHub Environment/Cloudflare token、填 D1 ID，執行 bootstrap，接著 Google OAuth + Access + secret + AUD，最後 production 與實際驗收。任何後續修正走獨立 PR；不可自行 Merge 或自動部署。此前資料模型和功能不變，schema 維持 5。
+
+- v0.6.1 CI 初次 run 47261879224：44/44 測試及 build 通過，但 2026-12-01 公告 GHSA-37g9-w4hg-h9qr 新漏洞使 npm audit 阻擋（ws 8.21.0 經 miniflare/wrangler 間接依賴）。使用 npm audit fix --package-lock-only --ignore-scripts（不 force、不降低 audit 門檻），run 47262002232 重新解析 Wrangler 4.171.0 / ws 8.23.1，44/44、build、0 vulnerabilities、migration、兩種模式 dry-run 全數通過；將實際產生的鎖檔提交，移除暫時更新步驟，恢復嚴格 npm ci。最終提交仍須 CI 成功再 Merge。Actions 舊版固定 SHA 有 Node 20 runtime 轉換警告，未阻擋本批，後續可審查升級固定版本。

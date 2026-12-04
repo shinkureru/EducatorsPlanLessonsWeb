@@ -32,9 +32,19 @@ jobs:
           db.executescript(open('migrations/0005_notes.sql').read())
           assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(5,)
           PY
-      - name: Bundle Worker without deploying
+      - name: Generate both deployment modes and bundle without credentials
         env:
           WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_ACCOUNT_ID: '11111111111111111111111111111111'
+          CF_D1_DATABASE_ID: '00000000-0000-4000-8000-000000000001'
+          CF_WORKERS_SUBDOMAIN: 'example'
+          CF_ACCESS_TEAM: 'example-team'
+          CF_ACCESS_AUD: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          ACCESS_CONFIRMED: 'true'
         run: |
-          sed -e 's/REPLACE_D1_ID/00000000-0000-4000-8000-000000000001/g' -e 's/REPLACE_AFTER_ACCESS_SETUP/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/g' -e 's/REPLACE/example/g' wrangler.example.jsonc > wrangler.jsonc
-          npx --no-install wrangler deploy --dry-run --config wrangler.jsonc --outdir .wrangler-dry-run
+          set -euo pipefail
+          for mode in bootstrap production; do
+            DEPLOY_MODE="$mode" node scripts/deploy-config.mjs
+            npx --no-install wrangler deploy --dry-run --config wrangler.jsonc --outdir .wrangler-dry-run
+          done
+          rm -f wrangler.jsonc

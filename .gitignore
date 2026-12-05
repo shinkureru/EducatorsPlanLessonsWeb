@@ -14,3 +14,5 @@ dist/
 /wrangler.toml
 
 /.wrangler-dry-run/
+
+dist-demo/

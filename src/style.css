@@ -161,3 +161,7 @@ button,a,.quick-card,.toolbar button{transition-duration:var(--motion-fast),var(
 @media(min-width:901px){.sidebar{position:static;min-height:100%}.topbar{position:sticky;top:0;z-index:5;background:var(--base);border-radius:0 26px 0 0}.content{max-width:1440px;margin-inline:auto}.lesson-library[data-reading=true],.note-history[data-reading=true]{min-width:0}}
 @media(max-width:900px){.sidebar.mobile-open{overflow-y:auto;max-height:100dvh;align-self:auto}.sidebar.mobile-open .nav-scroll{overflow:visible;flex:none}.topbar{border-radius:0}.reader-heading .reader-back{min-height:44px}.reader-panel>.read-document{padding:8px 0}}
 @media print{.reader-heading,.collection-list,.notes-shortcut{display:none!important}}
+
+/* Compact page heading when reading; sticky navigation only when it fits the viewport. */
+.content:has(>div:not([hidden])>[data-reading=true])>.page-heading{margin-bottom:12px}.content:has(>div:not([hidden])>[data-reading=true])>.page-heading h1{font-size:clamp(20px,2vw,26px)}.content:has(>div:not([hidden])>[data-reading=true])>.page-heading p{display:none}
+@media(min-width:901px) and (min-height:850px){.sidebar{position:sticky;top:16px;align-self:flex-start;min-height:calc(100dvh - 32px)}}

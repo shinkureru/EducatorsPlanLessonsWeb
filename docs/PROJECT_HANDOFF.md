@@ -187,3 +187,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 共用 MarkdownPreview 閱讀目錄移除原 60 標題截斷：依安全渲染後實際非空 heading 收集、保留重名及原順序；超過 20 個時按 20 個分頁、可搜尋所有標題（NFKC/大小寫正規化），無結果提示。文末回目錄並聚焦 summary，跳轉聚焦原 heading；新內容重置搜尋及分頁，不寫 URL/storage、不增 API，不載入外部圖片。保留原短篇折疊目錄、列印/編輯不顯示目錄、Aurora Glass、原確認與草稿。
 - 閱讀內文不建立垂直捲動容器，表格及程式碼仍局部橫捲。新增 85 標題純虛構筆記的 Chromium 測試，涵蓋超過 60、重名、搜尋無結果、返回目錄、320/390/844 landscape/768/1440 viewport、橫向溢出、刪除測試筆記；新增 outlinePage 純函式測試，保留原 CI 門檻、schema6、無新依賴。CI 以本 PR 實際紀錄為準，非實機 Safari 或真實 staging 驗收。
 - 下一批先依 Demo 使用者回饋修正長篇教材閱讀及實機問題；若無 UI 阻擋，按 STAGING_SETUP 及 RELEASE_ACCEPTANCE 逐步完成受保護 staging 與真實驗收，仍需使用者設定獨立雲端資源，正式部署不得自動執行。
+
+## v0.7.6 Staging 安全驗證與交付前操作表
+- PR #19 已 Merge main 38adc8cd696ea87e3d4a84bd54c24b4d0113ca4c，PR Verify 47532712223、main Verify 47533217725 / Demo 47533218207 全數成功。無新 UI 回饋，依上批規劃先補 staging 安全驗證與實際操作表；不新增右欄，不更動 UI 或資料模型。
+- .github/workflows/staging.yml 增加 operation=check（預設）/deploy 明確選擇，原 mode bootstrap/staging 不變；check 執行本地依賴、測試、建置、audit、config、main revision 與唯讀 Cloudflare preflight，明確跳過 D1 migrations、Worker deploy、anonymous smoke。只有明確 deploy 才遠端寫入；所有既有 main-only、專屬 environment、Access 確認、固定資源、部署前檢查及部署後匿名 smoke 保留。不改 production workflow，CI 不自動執行 staging。
+- Preflight 固定 GET、redirect:error、20s timeout；分階段 D1/R2 managed/custom/Access app/Worker secret metadata，錯誤訊息不回傳遠端 body、token 或 ID。bootstrap 延後 Access/secret checks；check 通過只代表讀取到選定 metadata，未證明實際 Access policy、token write scope、secret 值、部署/登入/真實 CRUD/R2。GitHub connector 無法讀 environment 清單，實際 staging 資源/Secrets 尚未確認；未執行遠端 check 或 deploy。不可改用正式 token 或要求使用者傳憑證。
+- 新增 STAGING_ACCEPTANCE.md（實際操作/驗收紀錄、合成資料、雙帳號、revision、附件、ZIP、清理及真機），更新 STAGING_SETUP / PLAN / RELEASE_ACCEPTANCE。新增 GET-only/error redaction/early stop/workflow gating 測試；原 CI 與 schema 6、依賴、bundle budget 保留。最新 CI 以本 PR 為準。下一批優先由使用者建立或確認 staging 獨立資源與 GitHub environment，按 check/bootstrap→deploy/bootstrap→Access→check/staging→deploy/staging→實機與真實驗收；未批准不自動部署或修改正式資源。

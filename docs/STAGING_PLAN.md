@@ -15,3 +15,5 @@ Staging URL 預計使用同 Workers 子網域下獨立 worker name，是否可�
 5. 驗收真實 Safari/Android，確認鍵盤、中文輸入法、響應式與列印；正式上線仍需使用者明確批准。正式 schema migration 前備份，復原方案須另確認，staging 不等於 production 完成。
 ## 邊界與成本
 D1/R2 額度及 Cloudflare 帳單按帳號/方案可能共用；實際費率與權限須在建立前核對官方文件及帳號設定。不同資源避免資料互通但不保證帳號配額隔離。模型在聊天內不保證能登入 Access；應使用使用者操作或受控自動化（不得分享登入 cookie/Google 密碼）。目前 production deploy-config 仍固定既有資源，另有獨立 staging workflow，請勿以改變 production secrets 的方式充當 staging。
+
+- v0.7.6：Staging workflow 增加預設 check（僅 GET 及本地驗證），明確選 deploy 才遷移、部署及 anonymous smoke。真實操作驗收見 STAGING_ACCEPTANCE.md；尚未確認雲端環境或執行真實測試。

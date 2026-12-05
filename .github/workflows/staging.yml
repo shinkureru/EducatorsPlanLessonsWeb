@@ -2,6 +2,12 @@ name: Deploy Lesson Studio Staging
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: 'check = read-only readiness (default); deploy = migrations and Worker deployment'
+        type: choice
+        options: [check, deploy]
+        default: check
+        required: true
       mode:
         description: 'bootstrap = locked Worker; staging = authenticated testing'
         type: choice
@@ -55,20 +61,32 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-      - name: Preflight isolated resources before migrations
+      - name: Read-only preflight of isolated resources
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           node scripts/staging-preflight.mjs
-          npx --no-install wrangler d1 migrations apply DB --remote --config wrangler.staging.jsonc
+      - name: Record read-only readiness result
+        if: inputs.operation == 'check'
+        run: |
+          echo '### Staging readiness: passed (read-only)' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Configuration and selected resource metadata checked. No migrations or deploy. Access policy, real login, token write scope and storage operations still require separate verification.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply isolated staging migrations
+        if: inputs.operation == 'deploy'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+        run: npx --no-install wrangler d1 migrations apply DB --remote --config wrangler.staging.jsonc
       - name: Deploy isolated staging Worker
+        if: inputs.operation == 'deploy'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
         run: npx --no-install wrangler deploy --config wrangler.staging.jsonc
       - name: Check staging anonymous access
+        if: inputs.operation == 'deploy'
         run: node --input-type=module -e "import {readFileSync} from 'node:fs';import {smoke} from './scripts/deploy-smoke.mjs';await smoke(JSON.parse(readFileSync('wrangler.staging.jsonc','utf8')),process.env.STAGING_MODE)"
       - name: Remove generated configuration
         if: always()

@@ -17,6 +17,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+      - name: Chromium responsive and synthetic performance smoke
+        run: node scripts/browser-smoke.mjs
       - run: npm audit --audit-level=high
       - name: Validate migration
         run: |

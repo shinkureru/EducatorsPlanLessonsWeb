@@ -98,3 +98,11 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 新版 docs/CLOUDFLARE_SETUP.md 取代舊本機指南。下一步：使用者 merge、建立 GitHub Environment/Cloudflare token、填 D1 ID，執行 bootstrap，接著 Google OAuth + Access + secret + AUD，最後 production 與實際驗收。任何後續修正走獨立 PR；不可自行 Merge 或自動部署。此前資料模型和功能不變，schema 維持 5。
 
 - v0.6.1 CI 初次 run 47261879224：44/44 測試及 build 通過，但 2026-12-01 公告 GHSA-37g9-w4hg-h9qr 新漏洞使 npm audit 阻擋（ws 8.21.0 經 miniflare/wrangler 間接依賴）。使用 npm audit fix --package-lock-only --ignore-scripts（不 force、不降低 audit 門檻），run 47262002232 重新解析 Wrangler 4.171.0 / ws 8.23.1，44/44、build、0 vulnerabilities、migration、兩種模式 dry-run 全數通過；將實際產生的鎖檔提交，移除暫時更新步驟，恢復嚴格 npm ci。最終提交仍須 CI 成功再 Merge。Actions 舊版固定 SHA 有 Node 20 runtime 轉換警告，未阻擋本批，後續可審查升級固定版本。
+
+## v0.6.2 效能及手機響應式
+- 正式 v0.6.1 deployment run 47518341461 成功，匿名首頁/API 為 302；使用者反映速度慢與手機需求。基準 build：JS 511.61 kB（gzip 159.42），CSS 289.81 kB（gzip 116.04），446 個 woff/woff2 建置檔（不是實際網路請求數）。登入後正式網站未能直接測試，不能把建置或 mock 指標當實際網路速度。
+- lazy/Suspense 依首次訪問載入功能；visited 保留 mounted views 和未存草稿，不卸載；Markdown parser 與備份分離，MD 下載 helper 不再連帶 import 備份。僅有編輯草稿時讀取關聯教案選項；手機/平板不開右欄就不讀 focus note。區塊載入失敗有局部提示；重整仍可能失去草稿，必須先確認。
+- Inter latin 400/500；Noto Sans TC 400 延後載入，使用系統繁中字型先呈現，500 由瀏覽器合成。保留淡彩漸層與果凍 transform，移除全頁/重疊 backdrop blur 與 fixed gradient。窄版 <=900 抽屜導覽，<=1150 快速筆記抽屜，44px 操作目標、16px 輸入避免 iOS 自動放大、safe-area。保留桌面欄寬功能。
+- Worker 在原 JWT/owner/CSRF 全部驗證後，只允許成功 GET、hash 命名的 JS/CSS/font、符合 MIME 且無 Set-Cookie 靜態資源 private max-age=3600 immutable；HTML、API、R2、錯誤、未登入一律 private no-store。無 CDN shared cache、無 service worker、無本地教材持久快取、無 schema 變更。瀏覽器可能保留無個資的靜態程式碼一小時，所有實際資料仍需登入。
+- build manifest 測量入口靜態依賴與 gzip，限制 initial JS 400kB/gzip125kB、CSS50kB/gzip18kB、font 檔250；manifest 測量後移除。CI Chromium smoke 使用本機模擬 API，不接正式帳號；測 390x844 150ms RTT/1.6Mbps/4x CPU 及草稿、筆記、320/768/1440、明暗。真實 Safari/iOS、正式網路仍需使用者驗收。維持手動 Merge + Production；不自動部署。
+- 目前帳號設定：Google OAuth 已測成功、Access 指定兩個 Gmail、session 一週、Production 部署成功；原有 Token 2027-03-04 到期。勿在交接檔記錄實際 email/secret。正式資料安全驗收仍待完成。

@@ -1,0 +1,17 @@
+# v0.7.0 正式交付前驗收（Release candidate）
+狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
+## 自動驗證範圍
+- [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
+- [ ] Chromium 320/390/768/1440 響應式、觸控導覽、編輯/閱讀/取消/匯入、八類文件、筆記歷史、縮圖原圖、確認與 toast、重整 Demo 隔離。
+- [ ] 模擬 503 寫入只送一次且保留草稿；401 後可重新確認原帳號；離線及重連；帳號不一致拒絕到達資料 handler；過長文字不接受且顯示錯誤。
+- [ ] 同一版本以 3 次以上冷/暖啟動測試再比較效能；目前 CI 為單次冷啟動，不能判斷 p95 或實際 R2/D1 延遲。
+## 使用者／真實裝置驗收（尚未完成）
+- [ ] iPhone Safari、Android Chrome、平板：虛擬鍵盤、橫直向、safe area、44px、中文輸入法、Markdown 選取、匯入/匯出、圖片、日曆。
+- [ ] 桌機 Chrome/Edge/Safari：明暗主題、欄寬、閱讀/編輯、確認焦點、鍵盤操作、列印。
+- [ ] 以受保護的獨立 staging（新 D1/R2、測試帳號、無真實教材）測試正式 Access、session 到期、兩個帳號隔離、真實 API latency、附件上/下載及 v1/v2 ZIP。
+- [ ] 真實 D1 schema 5→6 遷移前備份與驗證原 workspace_notes 留存；匯出正式資料（舊版可用格式）並確認附件完整。確認 staging migration 和復原方案。不要直接對正式 DB 試錯。
+- [ ] 正式站尚未開放妹妹使用前，檢查兩個允許帳號與 Google Access policy、Token 到期、CSP/no-store、無匿名 API。憑證不得寫進 GitHub 或文件。
+- [ ] 取得使用者明確上線批准才執行 Production workflow；部署後真實登入 E2E、讀寫/刪除測試資料、備份與版本確認。若出錯停止交付；資料庫遷移不等於可隨意回滾，須先確認 schema 兼容。
+- [ ] PWA 目前只是規劃，不是此候選版的完成項目。
+## 剩餘風險
+舊分頁原本就會保留已讀教材與草稿在記憶體；登入失效不會抹除草稿，也不自動重新整理。帳號改變後禁止此分頁的新雲端讀寫，需匯出後重新開啟。舊版客戶端未帶 account pin，伺服器維持 JWT owner 驗證以兼容。安全措施不代表完整第三方滲透測試。附件縮圖在裝置端生成，無 server-side thumbnail；無真實 Safari 或正式雲端效能測試。ZIP 還原若中斷可能部分寫入，需核對後再操作。

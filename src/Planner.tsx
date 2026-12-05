@@ -1,4 +1,4 @@
-import {invalidateLists} from './apiClient';
+import {explainOperation,invalidateLists} from './apiClient';
 import {useEffect,useRef,useState} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,Plus,Search,Save,Trash2,RefreshCw,Copy,BookOpen,Clipboard,CheckCircle2} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
@@ -14,7 +14,7 @@ import type {Kind,Entry,EntrySummary} from './plannerApi';
 import {todayLocal,calendarRange,shiftPeriod,validDate} from './lib/calendar.mjs';
 const detail=(e:unknown)=>e instanceof ApiError&&e.status===409?'版本衝突或容量上限，原稿仍保留。請重新讀取或另存副本。':e instanceof ApiError&&[401,403].includes(e.status)?'登入失效，請先匯出草稿。':'操作未確認，請檢查網路與欄位，原稿仍保留。';
 const weekday=['一','二','三','四','五','六','日'];
-export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;notify:(s:string)=>void}){
+export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const meta=plannerPages.find(p=>p.kind===kind)!;
  const calendar=kind==='calendar';
@@ -38,7 +38,7 @@ export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;n
  async function create(){if(lock.current||!await leave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft({id:crypto.randomUUID(),kind,title_md:'',body_md:meta.starter,category_md:'',tags_md:'',scheduled_date:calendar?selected:null,start_time:null,end_time:null,status:'planned',lesson_id:null,revision:0});setDirty(true);setError('');}
  function edit(){if(!draft||lock.current)return;original.current={...draft};setEditing(true);setError('');}
  async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');}
- async function run(f:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await f();}catch(e){setError(detail(e));}finally{lock.current=false;setBusy(false);}}
+ async function run(f:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await f();}catch(e){setError(explainOperation(e,detail(e)));}finally{lock.current=false;setBusy(false);}}
  async function open(id:string){if(lock.current||!await leave()||lock.current)return;setOpening(true);try{await run(async()=>{const e=await plannerApi.get(id);if(e.kind!==kind)throw new Error('kind');setDraft(e);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
  async function save(copy=false){
   if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先填寫標題');return;}

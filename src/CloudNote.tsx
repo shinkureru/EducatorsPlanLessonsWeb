@@ -1,4 +1,4 @@
-import {invalidateLists} from './apiClient';
+import {explainOperation,invalidateLists} from './apiClient';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Plus,Search,RefreshCw,ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
@@ -14,7 +14,7 @@ const eventName='lesson:notes-changed';
 const time=(s:string|null)=>s?new Date(s).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'舊筆記 · 原始時間未知';
 const headline=(s:string)=>s.trim().split('\n')[0].replace(/^\s*[#>\-]+\s*/,'').slice(0,64)||'隨手記';
 const empty=(slot:Slot):HistoryNote=>({id:crypto.randomUUID(),slot,body_md:'',revision:0,created_at:null,updated_at:''});
-export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string)=>void}){
+export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [rows,setRows]=useState<HistorySummary[]>([]),[more,setMore]=useState(false),[page,setPage]=useState(1),[input,setInput]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState<Slot|''>(slot==='focus'?'focus':'');
  const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[listError,setListError]=useState(''),[refresh,setRefresh]=useState(0);
@@ -26,7 +26,7 @@ export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:st
  useEffect(()=>{if(!active)return;if(refreshSeen.current!==refresh){refreshSeen.current=refresh;invalidateLists();}const key=JSON.stringify([filter,query,page]);setRetaining(loadedKey.current===key);const n=++sequence.current;setLoading(true);setListError('');void workspaceApi.listHistory(filter,query,page).then(r=>{if(n===sequence.current){loadedKey.current=key;setRows(r.items);setMore(r.hasMore);}}).catch(()=>{if(n===sequence.current)setListError('無法載入筆記，請重新整理清單。');}).finally(()=>{if(n===sequence.current)setLoading(false);});return()=>{sequence.current++;};},[active,filter,query,page,refresh]);
  useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[dirty]);
  function changed(){window.dispatchEvent(new Event(eventName));}
- async function run(f:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await f();}catch{setError('操作未確認，可能是連線、版本衝突或筆記數量上限。原稿保留，請重試或先匯出。');}finally{lock.current=false;setBusy(false);}}
+ async function run(f:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await f();}catch(e){setError(explainOperation(e,'操作未確認，可能是連線、版本衝突或筆記數量上限。原稿保留，請先核對或匯出。'));}finally{lock.current=false;setBusy(false);}}
  function create(){if(lock.current)return;setDraft(empty(slot));setDirty(false);setError('');}
  async function cancel(){if(lock.current||(dirty&&!await ask(discard('尚未儲存的筆記將會遺失。')))||lock.current)return;setDraft(null);setDirty(false);setError('');}
  async function open(id:string){if(lock.current)return;setOpening(true);try{await run(async()=>setSelected(await workspaceApi.getHistory(id)));}finally{setOpening(false);}}

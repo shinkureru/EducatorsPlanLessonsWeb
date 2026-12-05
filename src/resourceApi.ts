@@ -1,5 +1,5 @@
-import {jsonRequest} from './apiClient';
-import {boundedImage,canPreview} from './lib/imagePreview.mjs';
+import {jsonRequest,authenticatedFetch} from './apiClient';
+import {boundedImage,canPreview,dimensions} from './lib/imagePreview.mjs';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
 import {sampleLessonId} from './demoSamples';
@@ -20,11 +20,13 @@ export const resourceApi={
  async remove(r:Resource){if(!demo){await j('resources/'+r.id,'DELETE',{revision:r.revision});return;}if([...files.values()].some(f=>f.resource===r.id))throw new ApiError(409,'attachments_or_revision_conflict');records.delete(r.id);},
  async upload(id:string,f:File):Promise<Attachment>{if(f.size>max)throw new Error('file_too_large');if(!demo)return (await request<{file:Attachment}>('files/'+id,'POST',f,{'Content-Type':f.type,'X-File-Name':encodeURIComponent(f.name)})).file;const meta={id:crypto.randomUUID(),filename:f.name,media_type:f.type,size_bytes:f.size,state:'ready'};files.set(meta.id,{resource:id,file:f,meta});return meta;},
  async deleteFile(id:string){if(!demo){await request('files/'+id,'DELETE');return;}files.delete(id);},
- async previewBlob(f:Attachment,signal:AbortSignal):Promise<Blob>{if(!canPreview(f))throw Error('preview_unavailable');if(demo){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('missing');return item.file;}const ac=new AbortController(),abort=()=>ac.abort();if(signal.aborted)abort();signal.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,15000);try{const r=await fetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:ac.signal});return await boundedImage(r,f);}finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}},
- async download(f:Attachment){let blob:Blob;if(demo){const data=files.get(f.id);if(!data)throw new Error('missing');blob=data.file;}else{const r=await fetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});if(!r.ok||r.headers.get('content-type')!==f.media_type)throw new Error('download_failed');blob=await r.blob();}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=f.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ async previewBlob(f:Attachment,signal:AbortSignal):Promise<Blob>{if(!canPreview(f))throw Error('preview_unavailable');if(demo){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('missing');return item.file;}const ac=new AbortController(),abort=()=>ac.abort();if(signal.aborted)abort();signal.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,15000);try{const r=await authenticatedFetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:ac.signal});return await boundedImage(r,f);}finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}},
+ async download(f:Attachment){let blob:Blob;if(demo){const data=files.get(f.id);if(!data)throw new Error('missing');blob=data.file;}else{const r=await authenticatedFetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});if(!r.ok||r.headers.get('content-type')!==f.media_type)throw new Error('download_failed');blob=await r.blob();if(blob.size!==f.size_bytes)throw Error('attachment_size_mismatch');}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=f.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 };
 export async function prepareImage(f:File,keep:boolean):Promise<File>{
  if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type)||f.size>20*1024*1024)throw new Error('unsupported');
- if(keep||f.type==='application/pdf')return f;
+ if(f.type==='application/pdf')return f;
+ const dim=dimensions(new Uint8Array(await f.arrayBuffer()),f.type);if(!dim||dim.some(x=>!Number.isInteger(x)||x<1||x>16384)||dim[0]*dim[1]>40000000)throw Error('image_dimensions');
+ if(keep)return f;
  const image=await createImageBitmap(f);try{if(image.width*image.height>40000000)throw new Error('image_too_large');const scale=Math.min(1,1920/Math.max(image.width,image.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw new Error('canvas');ctx.drawImage(image,0,0,canvas.width,canvas.height);const b=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',.86));return b&&b.type==='image/webp'&&b.size<f.size?new File([b],f.name.replace(/\.[^.]+$/,'')+'.webp',{type:b.type}):f;}finally{image.close();}
 }

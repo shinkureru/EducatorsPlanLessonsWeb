@@ -1,4 +1,4 @@
-import {invalidateLists} from './apiClient';
+import {explainOperation,invalidateLists} from './apiClient';
 import {useEffect,useRef,useState} from 'react';
 import {Plus,Search,Star,Save,Trash2,Upload,Download,Link2,RefreshCw,ChevronLeft,ChevronRight,FileText,Film} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
@@ -15,7 +15,7 @@ import type {Kind,Resource,ResourceSummary,Attachment} from './resourceApi';
 const blank=(kind:Kind):Resource=>({id:crypto.randomUUID(),kind,title_md:'',body_md:kind==='film'?'## 影片主題與長度\n\n## 課堂引導問題\n\n## 作文題目\n\n## 延伸活動':'## 教材用途\n\n## 教學引導',category_md:'',tags_md:'',url:'',favorite:0,lesson_id:null,revision:0});
 const msg=(e:unknown)=>e instanceof ApiError&&e.status===409?'發生版本衝突、容量限制或仍有附件。保留原稿，請重新整理確認。':e instanceof ApiError&&[401,403].includes(e.status)?'登入或授權失效，請先匯出草稿。':'操作未確認，請檢查網路、檔案格式及容量；上傳失敗請先重新讀取附件再重試。';
 const safe=(v:string)=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
-export default function ResourceLibrary({active,kind,notify}:{active:boolean;kind:Kind;notify:(s:string)=>void}){
+export default function ResourceLibrary({active,kind,notify}:{active:boolean;kind:Kind;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [rows,setRows]=useState<ResourceSummary[]>([]),[draft,setDraft]=useState<Resource|null>(null),[attachments,setAttachments]=useState<Attachment[]>([]),[lessons,setLessons]=useState<Summary[]>([]),[lessonPage,setLessonPage]=useState(1),[lessonMore,setLessonMore]=useState(false);
  const [editing,setEditing]=useState(false);const original=useRef<Resource|null>(null);const originalAttachments=useRef<Attachment[]>([]);
@@ -33,7 +33,7 @@ export default function ResourceLibrary({active,kind,notify}:{active:boolean;kin
  function change(p:Partial<Resource>){if(lock.current)return;setDraft(d=>d?{...d,...p}:d);setDirty(true);}
  function edit(){if(!draft||lock.current)return;original.current={...draft};originalAttachments.current=attachments;setEditing(true);setError('');}
  async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);setAttachments(original.current?originalAttachments.current:[]);original.current=null;setEditing(false);setDirty(false);setError('');}
- async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(msg(e));}finally{lock.current=false;setBusy(false);}}
+ async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(explainOperation(e,msg(e)));}finally{lock.current=false;setBusy(false);}}
  async function create(){if(lock.current||!await leave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;if(!editing)originalAttachments.current=attachments;setEditing(true);setDraft(blank(kind));setAttachments([]);setDirty(true);setError('');}
  async function open(id:string){if(lock.current||!await leave()||lock.current)return;setOpening(true);try{await run(async()=>{const r=await resourceApi.get(id);setDraft(r.resource);setAttachments(r.files);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
  async function save(){if(!draft||!draft.title_md.trim()){setError('請輸入標題。');return;}if(draft.url&&!safe(draft.url)){setError('只接受不含帳密的 HTTPS 網址。');return;}await run(async()=>{const r=await resourceApi.save(draft);setDraft(r);setDirty(false);original.current=null;setEditing(false);notify('教材已儲存');setRefresh(x=>x+1);});}

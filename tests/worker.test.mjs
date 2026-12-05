@@ -33,3 +33,11 @@ test('only authenticated fingerprinted static assets receive private browser cac
  for(const path of ['/','/assets/unhashed.js','/assets/fallback-Abcd1234.js','/assets/error-Abcd1234.js','/assets/cookie-Abcd1234.js','/api/session'])assert.equal((await handler(req(path,t),e)).headers.get('cache-control'),'private, no-store');
  assert.equal((await handler(req('/assets/index-Abcd1234.js',t,{method:'HEAD'}),e)).headers.get('cache-control'),'private, no-store');
 });
+
+test('account pin rejects another authenticated identity before any data handler',async()=>{
+ let owner='a';const handler=createHandler(async()=>({owner}));
+ const a=await (await handler(req('/api/session'),env)).json();assert.match(a.accountKey,/^[a-f0-9]{64}$/);assert.equal(a.accountKey,(await (await handler(req('/api/session'),env)).json()).accountKey);
+ owner='b';const b=await (await handler(req('/api/session'),env)).json();assert.notEqual(a.accountKey,b.accountKey);
+ for(const [path,method] of [['/api/lessons','POST'],['/api/notes/history','GET'],['/api/files/test','GET']]){const r=await handler(req(path,'',{method,headers:{Origin:origin,'X-Lesson-Account':a.accountKey}}),env);assert.equal(r.status,409);assert.equal(r.headers.get('X-Lesson-Account-Changed'),'1');assert.equal(r.headers.get('Cache-Control'),'private, no-store');}
+ assert.equal((await handler(req('/api/unknown','',{headers:{'X-Lesson-Account':b.accountKey}}),env)).status,404);
+});

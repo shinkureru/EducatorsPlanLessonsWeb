@@ -130,3 +130,5 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 操作動線：閱讀頁在編輯時保留原始資料的背景快照；新增取消回原選取項，教材附件快照隨已完成的附件操作更新；移除重複 Demo 提示/清單版本號，保留全站 Demo banner 與正式隱私提醒。配額文字以一般使用者語言呈現。未完成後續完整視覺重設、真正 R2 圖片預覽及正式 E2E。無 schema 變更，仍是 6，無資料遷移或正式部署。
 - CI 擴充：原生對話框禁止靜態檢查；Chromium 驗證刪除取消/確認、巢狀 Escape、草稿保留、Markdown 匯入取消/確認、成功 toast、局部 skeleton、無原生確認/阻擋載入，保留原 50 項、Demo 隔離、響應式、ZIP/migration/dry-run。最新 CI 以 PR 實際紀錄為準。
 - 下一批 v0.6.6 深度效能與真實網路測量規劃，視使用者驗收調整；圖片預覽需 authenticated R2 代理、大小限制、lazy、骨架、錯誤狀態，仍禁止自動外部圖片。
+
+- PR #11 初次 CI run 47523626538：51/51、正式 build/Chromium、Demo build 成功，新增巢狀確認 Escape 測試超時；補上確認視窗顯式 Escape keydown（preventDefault/stopPropagation，取消不傳遞至編輯窗），保留原生 cancel fallback，修正 close 事件的舊 dialog 判斷，並用 CDP rawKeyDown/keyup 重新驗證；匯入測試等待文字欄解除 disabled。未降低任何測試標準，CI 最終結果仍以最新 run 為準。

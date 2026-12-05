@@ -4,7 +4,7 @@ import ChunkBoundary from './ChunkBoundary';
 import {Skeleton} from './LoadingFeedback';
 import {publicDemo} from './demoMode';
 import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
-import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,PanelRightClose,PanelRightOpen,Plus,ArrowUpRight,CheckCircle2,Menu,X,Layers3,Clock3} from 'lucide-react';
+import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,PanelRightClose,PanelRightOpen,Plus,ArrowUpRight,CheckCircle2,AlertCircle,Info,Menu,X,Layers3,Clock3} from 'lucide-react';
 const loadNote=()=>import('./CloudNote');const CloudNote=lazy(loadNote);
 const BackupPanel=lazy(()=>import('./BackupPanel'));
 const loadLessons=()=>import('./LessonLibrary');const LessonLibrary=lazy(loadLessons);
@@ -44,7 +44,7 @@ export default function App(){
  const narrow=useSyncExternalStore(subscribeNarrow,getNarrow);
  const [focusOpen,setFocusOpen]=useState(false),[focusVisited,setFocusVisited]=useState(!narrow);
  const focusVisible=narrow?focusOpen:!hideRight;
- const [toast,setToast]=useState('');const toastTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const [toast,setToast]=useState('');const [toastKind,setToastKind]=useState<'success'|'error'|'info'>('success');const toastTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const location=useLocation(),navigate=useNavigate();const page=pages.find(p=>p.path===location.pathname)||pages[0];
  const [visited,setVisited]=useState(()=>new Set([page.path]));
  const seen=(path:string)=>path===page.path||visited.has(path);
@@ -56,7 +56,7 @@ export default function App(){
  useEffect(()=>{document.documentElement.dataset.theme=theme;writePref('lesson-theme',theme);},[theme]);
  useEffect(()=>{writePref('lesson-left',String(left));writePref('lesson-right',String(right));},[left,right]);
  useEffect(()=>()=>clearTimeout(toastTimer.current),[]);
- const notify=useCallback((msg:string)=>{window.dispatchEvent(new CustomEvent('lesson:notice',{detail:msg}));setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3200);},[]);
+ const notify=useCallback((msg:string,kind:'success'|'error'|'info'='success')=>{window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg,kind}}));setToastKind(kind);setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3200);},[]);
  function resize(e:PointerEvent<HTMLDivElement>,side:'left'|'right'){if(e.button!==0)return;const el=e.currentTarget;el.setPointerCapture(e.pointerId);const start=e.clientX,base=side==='left'?left:right;const move=(ev:globalThis.PointerEvent)=>{const delta=ev.clientX-start;side==='left'?setLeft(clamp(base+delta,184,310)):setRight(clamp(base-delta,240,380));};const end=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);el.removeEventListener('lostpointercapture',end);};el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);}
  function keyboard(e:KeyboardEvent<HTMLDivElement>,side:'left'|'right'){if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const d=e.key==='ArrowRight'?12:-12;side==='left'?setLeft(v=>clamp(v+d,184,310)):setRight(v=>clamp(v-d,240,380));}
  const mobileLinks=[{...pages[0],short:'總覽'},{...pages[1],short:'教案'},{...pages[2],short:'課程'},{...pages[3],short:'教材'}];
@@ -83,5 +83,5 @@ export default function App(){
  {plannerPages.filter(p=>seen(p.path)).map(p=><div key={p.kind} hidden={page.path!==p.path}><ChunkBoundary><Suspense fallback={waitView}><MemoPlanner kind={p.kind} active={page.path===p.path} notify={notify}/></Suspense></ChunkBoundary></div>)}</div></main>
  {narrow&&focusOpen&&<button className="focus-scrim" aria-label="關閉快速筆記" onClick={()=>setFocusOpen(false)}/>}<div className="resizer right-resizer" hidden={narrow||hideRight} tabIndex={0} role="separator" aria-label="調整右欄寬度" aria-orientation="vertical" aria-valuemin={240} aria-valuemax={380} aria-valuenow={right} onPointerDown={e=>resize(e,'right')} onKeyDown={e=>keyboard(e,'right')}/><aside className={"right-panel "+(narrow?"focus-drawer":"")} hidden={!focusVisible}><div className="focus-drawer-header"><span>快速筆記</span><button className="icon" aria-label="關閉快速筆記面板" onClick={()=>setFocusOpen(false)}><X size={20}/></button></div><div className="eyebrow">FOCUS / TODAY</div><h2>備課小幫手</h2><p>把今天想完成的事情集中在這裡。</p><div className="focus-card"><span className="eyebrow">NEXT STEP</span><h3>先建立一份教案</h3><p>從目標、活動與教材開始，再逐步補充學習成果檢核。</p><button className="secondary" onClick={()=>navigate('/lessons')}>前往教案 <ArrowUpRight size={15}/></button></div><div className="section-heading"><h3>快速筆記</h3></div>{(focusVisible||focusVisited)&&<ChunkBoundary><Suspense fallback={waitView}><MemoNote slot="focus" label="快速筆記" active={focusVisible} notify={notify}/></Suspense></ChunkBoundary>}</aside>
  <nav className="mobile-tabbar" aria-label="手機快速導覽">{mobileLinks.map(p=><NavLink key={p.path} to={p.path} end={p.path==='/'} onPointerEnter={()=>warmRoute(p.path)} onFocus={()=>warmRoute(p.path)} onClick={()=>{setMobileOpen(false);setFocusOpen(false);}}><p.Icon size={21}/><span>{p.short}</span></NavLink>)}<button type="button" aria-label="更多功能" aria-expanded={mobileOpen} className={!mobileLinks.some(p=>p.path===page.path)?'active':''} onClick={()=>{setFocusOpen(false);setMobileOpen(v=>!v);}}><Menu size={21}/><span>更多</span></button></nav>
- {toast&&<div role="status" className="toast"><CheckCircle2 size={19}/>{toast}<button className="icon" aria-label="關閉提示" onClick={()=>setToast('')}><X size={16}/></button></div>}</div>;
+ {toast&&<div role={toastKind==='error'?'alert':'status'} className={"toast toast-"+toastKind}>{toastKind==='error'?<AlertCircle size={19}/>:toastKind==='info'?<Info size={19}/>:<CheckCircle2 size={19}/>}{toast}<button className="icon" aria-label="關閉提示" onClick={()=>setToast('')}><X size={16}/></button></div>}</div>;
 }

@@ -1,4 +1,4 @@
-import {invalidateLists} from './apiClient';
+import {explainOperation,invalidateLists} from './apiClient';
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen,Plus,Search,Save,Trash2,RefreshCw,ChevronLeft,ChevronRight,AlertCircle,Copy} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
@@ -12,7 +12,7 @@ import type {Draft,Filters,Summary} from './lessonApi';
 const emptyFilters:Filters={q:'',category:'',tag:'',page:1};
 const blank=():Draft=>({id:crypto.randomUUID(),title_md:'',body_md:'## 教學目標\n\n## 教材準備\n\n## 課堂流程\n\n## 成果檢核\n\n## 課後反思',category_md:'',tags_md:'',revision:0});
 function describe(e:unknown){if(e instanceof ApiError){if(e.status===409)return '版本衝突或容量限制，原稿仍保留；請重新載入雲端版本或另存副本。';if(e.status===401||e.status===403)return '登入或授權已失效，請重新登入；先匯出未儲存內容。';if(e.status===404)return '教案可能已刪除或不存在。';if(e.status===400||e.status===413)return '內容不符合格式或容量限制。';}return '連線或服務未確認，請勿視為已儲存；可重試或匯出。';}
-export default function LessonLibrary({active,notify}:{active:boolean;notify:(s:string)=>void}){
+export default function LessonLibrary({active,notify}:{active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [filters,setFilters]=useState(emptyFilters),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[tag,setTag]=useState('');
  const [rows,setRows]=useState<Summary[]>([]),[more,setMore]=useState(false),[draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);
@@ -29,7 +29,7 @@ export default function LessonLibrary({active,notify}:{active:boolean;notify:(s:
  async function create(){if(lock.current||!await canLeave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft(blank());setDirty(true);setSaved('');setError('');}
  function edit(){if(!draft||lock.current)return;original.current={...draft};setEditing(true);setError('');}
  async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');setSaved('已儲存');}
- async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(describe(e));}finally{lock.current=false;setBusy(false);}}
+ async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(explainOperation(e,describe(e)));}finally{lock.current=false;setBusy(false);}}
  async function open(id:string){if(lock.current||!await canLeave()||lock.current)return;setOpening(true);try{await run(async()=>{const l=await lessonApi.get(id);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式':'已儲存');});}finally{setOpening(false);}}
  async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
  async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setDirty(false);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}

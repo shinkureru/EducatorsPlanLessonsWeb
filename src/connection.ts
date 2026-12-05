@@ -17,7 +17,7 @@ export async function checkConnection():Promise<boolean>{
  const r=await fetch('/api/session',{credentials:'same-origin',cache:'no-store',signal:ac.signal,redirect:'manual'});
  if(!r.ok||!r.headers.get('content-type')?.includes('application/json')){set(sessionFailure(r) as ConnectionKind);return false;}
  const data=await r.json();if(data.authenticated!==true||typeof data.accountKey!=='string'||! /^[a-f0-9]{64}$/.test(data.accountKey)){set('unavailable');return false;}
- if(!pin.accept(data.accountKey)){set('changed');return false;}set('ready');return true;
+ if(!navigator.onLine){set('offline');return false;}if(!pin.accept(data.accountKey)){set('changed');return false;}set('ready');return true;
  }catch{set(navigator.onLine?'unavailable':'offline');return false;}finally{clearTimeout(timer);}})();
  try{return await pending;}finally{pending=null;}
 }

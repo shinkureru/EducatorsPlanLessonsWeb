@@ -35,7 +35,11 @@ jobs:
           db.executescript(open('migrations/0003_resources.sql').read())
           db.executescript(open('migrations/0004_planner.sql').read())
           db.executescript(open('migrations/0005_notes.sql').read())
-          assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(5,)
+          db.execute("INSERT INTO workspace_notes(owner_id,slot,body_md) VALUES ('migration-test','home','legacy content')")
+          db.executescript(open('migrations/0006_note_history.sql').read())
+          assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(6,)
+          assert db.execute('SELECT body_md,created_at FROM note_history').fetchone()==('legacy content',None)
+          assert db.execute('SELECT body_md FROM workspace_notes').fetchone()==('legacy content',)
           PY
       - name: Generate both deployment modes and bundle without credentials
         env:

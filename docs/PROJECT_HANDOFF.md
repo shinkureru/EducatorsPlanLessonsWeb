@@ -175,3 +175,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 移除右欄 DOM、drawer、resize、focus state、右欄 prefs 使用；左欄仍可調寬/收合；手機底部導覽維持。主工作區採 document 唯一垂直捲動，nav 不獨立捲動（窄屏抽屜、編輯 dialog、圖片 viewer 本身仍可獨立捲動），高螢幕左欄 sticky，短螢幕隨 document。閱讀頁清單保留於 DOM 但 hidden，開啟即跳頂部、返回清單保留查詢/日期/分頁/原捲動位置，新增/編輯仍原 modal、成功回閱讀、取消保留原選擇、刪除回清單。閱讀狀態是目前分頁記憶體，不是每份文件專屬 URL，瀏覽器上一頁仍是路由歷史，返回清單請用畫面按鈕。閱讀模式收窄文字行長、減少重複外框及標題。保留 Markdown 表格局部水平捲動。
 - 筆記功能集中 /notes，左側、首頁快捷、頂部按鈕皆可進入；原 home/focus 來源資料與歷史 API 完全保留，提供新增筆記及新增快速筆記、全部/隨手記/快速筆記篩選、閱讀/編輯/複製/刪除/匯出。首頁不再直接撈筆記，原教案捷徑由首頁與側欄提供。修正筆記搜尋欄未套樣式。無 schema/依賴/登入/正式資料變更。
 - CI 更新原有所有 reader/notes/手機/草稿/圖片/隔離驗證，新增閱讀時清單隱藏、返回、兩類筆記、無右欄、無主要版面巢狀垂直捲軸；首頁 noteMs 改點筆記入口到完成，不和舊首頁自動讀取比較。CSS raw budget 50KB→54KB 容納版面規則，gzip 18KB 限制不變，JS 預算不變。真實手機/使用者視覺、真實 Staging 尚待驗收。只在 Merge 後發布 Demo，不部署 Production/Staging。永久交接更新。
+
+## v0.7.4 閱讀工作流精修
+- PR #17 已 Merge main 5b93e46f8cb9a415abea157a8746387f6a3bc2e6，Demo 47529737955 / Verify 47529737968 成功。維持先 Demo、使用者 Merge、手動 Staging/Production 暫不部署。
+- 共用 ReaderToolbar/ReaderEnd：八類文件與筆記閱讀頁整合返回/編輯，低頻操作（匯出/列印、另存副本、重讀、刪除）集中「更多操作」原生 details 客製外觀，不是新增 modal；特殊範本套用/GPT 複製仍直接可見，原客製刪除確認及 busy lock 保留。Escape 關閉展開區，手機更多操作在原頁展開，避免視窗爆版；文末返回/回頂。原列印預覽流程保留。清單標題最多顯示兩行，完整原文與閱讀內容未修改。
+- MarkdownPreview 可選 outline，只有閱讀內容啟用（編輯預覽、標題及列印不啟用）；從實際渲染 h1–h6 收集最多 60 個非空標題，至少兩個才出現，折疊在原頁上方，不增加右欄或垂直捲動容器；點選聚焦原 heading 並跳轉，重名標題仍各自定位，不把私人標題放 URL/儲存。維持 safeLink、skipHtml、外部圖禁止。返回清單嘗試恢復先前選中列鍵盤焦點與原捲動位置；刪除後列不存在則回新增按鈕，清單查詢與日期維持。
+- CI 擴充 Demo 目錄跳轉/焦點、回頂、更多操作 Escape/320px、返回清單焦點，筆記複製/刪除仍須原確認。保留 64 項、原資安、migration schema6、staging mock/dry run。無依賴/資料/API/正式部署變更。維持 54KB raw/18KB gzip CSS 原預算，CI 結果依最新 run。尚未進行實機 Safari、真實 Staging、使用者視覺驗收。閱讀仍非文件專屬 URL；沒有新增全域搜尋或永久離線草稿。下一批以 Demo 實際回饋與必要的長文件/跨裝置驗收為先。

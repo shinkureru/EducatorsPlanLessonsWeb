@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.3',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.4',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -71,8 +71,8 @@ try{
   assert.equal(await ev("document.querySelector('main .note-reader').textContent.includes('第二筆獨立測試')"),true);
   await textButton('編輯筆記','main .note-reader');await setText(noteEditor,'第二筆修改後');await textButton('儲存筆記','dialog[open]');
   await until(()=>ev("document.querySelector('main .note-reader')?.textContent.includes('第二筆修改後')"));
-  await textButton('另存新筆記','main .note-reader');await setText(noteEditor,'第三筆副本');await textButton('儲存筆記','dialog[open]');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
-  await textButton('刪除','main .note-reader');await confirmChoice(false);assert.equal(await ev("document.querySelectorAll('main .note-rows .lesson-row').length"),4,'cancel deletion retains note');await textButton('刪除','main .note-reader');await confirmChoice();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===3"));
+  await click('main .note-reader .reader-more summary');await textButton('另存新筆記','main .note-reader');await setText(noteEditor,'第三筆副本');await textButton('儲存筆記','dialog[open]');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
+  await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice(false);assert.equal(await ev("document.querySelectorAll('main .note-rows .lesson-row').length"),4,'cancel deletion retains note');await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===3"));
   await textButton('新增快速筆記','main .note-history');await setText(noteEditor,'快速筆記測試');await textButton('儲存筆記','dialog[open]');await until(()=>visible('main .note-reader'));assert.equal(await ev("document.querySelector('main .note-reader').textContent.includes('快速筆記')"),true);await backNote();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));await textButton('快速筆記','main .note-filters');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===1"));assert.equal(await ev("document.querySelector('main .note-rows').textContent.includes('快速筆記測試')"),true);await textButton('全部','main .note-filters');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
   console.log('Demo note history: dedicated notes, both sources, create, edit, duplicate, delete and filter');
   await route('/lessons');await until(()=>visible('main .lesson-rows .lesson-row'));
@@ -80,6 +80,19 @@ try{
   await until(()=>visible('main .collection-state[data-state="search"]'));await textButton('清除篩選','main .collection-state');await until(()=>visible('main .lesson-rows .lesson-row'));await openSample();
   assert.equal(await visible('main .collection-list'),false,'collection hidden during reading');assert.equal(await visible('main .reader-back'),true);assert.equal(await ev("window.scrollY<=1"),true,'reader opens at top');await textButton('返回清單','main .reader-panel');await until(()=>visible('main .lesson-list'));await openSample();
   assert.equal(await visible('main .reader-body .markdown-table-scroll'),true,'table scroll container');
+  await until(()=>visible('main .reader-panel .reader-outline summary'));
+  assert.equal(await ev("document.querySelector('main .reader-panel .reader-outline').open"),false,'outline collapsed by default');
+  await click('main .reader-panel .reader-outline summary');await textButton('課堂流程','main .reader-panel .reader-outline');
+  assert.equal(await ev("document.activeElement.tagName==='H2'&&document.activeElement.textContent==='課堂流程'"),true,'outline focuses rendered heading');
+  await textButton('回到頂部','main .reader-panel .reader-end');assert.equal(await ev('window.scrollY<=1'),true,'return top');
+  assert.equal(await ev("document.querySelector('main .reader-panel .reader-more').open"),false,'secondary actions collapsed');
+  await click('main .reader-panel .reader-more summary');await overflow();assert.equal(await visible('main .reader-panel .reader-more[open] .reader-more-actions'),true);
+  await ev("document.querySelector('main .reader-panel .reader-more summary').focus()");await escape();await until(()=>ev("!document.querySelector('main .reader-panel .reader-more').open"));
+  await size(320,640);await click('main .reader-panel .reader-more summary');await overflow();await click('main .reader-panel .reader-more summary');await size(390,844);
+  await textButton('返回清單','main .reader-panel .reader-end');await until(()=>visible('main .lesson-list'));
+  assert.equal(await ev("document.activeElement.matches('.lesson-row[data-record-id]')"),true,'return restores selected row focus');await openSample();
+  console.log('READER_WORKFLOW passed: compact actions, outline jump, return top and list focus, narrow overflow');
+
   await size(320,640);await overflow();await size(390,844);
   await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'dark');await overflow();
   await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'light');await overflow();

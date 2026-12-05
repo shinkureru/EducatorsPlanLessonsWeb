@@ -15,6 +15,7 @@ export function dimensions(b,type){
  if(type==='image/webp'&&b.length>=30&&ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP'){const tag=ascii(12,4);if(tag==='VP8X')return [1+b[24]+256*b[25]+65536*b[26],1+b[27]+256*b[28]+65536*b[29]];if(tag==='VP8L'&&b[20]===0x2f){const x=d.getUint32(21,true);return [(x&0x3fff)+1,((x>>>14)&0x3fff)+1];}if(tag==='VP8 '&&b[23]===0x9d&&b[24]===1&&b[25]===0x2a)return [d.getUint16(26,true)&0x3fff,d.getUint16(28,true)&0x3fff];}
  return null;
 }
+/** @param {Blob} blob @returns {Promise<Blob>} */
 export async function makeThumbnail(blob){
  const dim=dimensions(new Uint8Array(await blob.arrayBuffer()),blob.type);
  if(!dim||dim.some(x=>!Number.isInteger(x)||x<1||x>8192)||dim[0]*dim[1]>16000000)throw Error('image_dimensions');

@@ -1,3 +1,4 @@
+import {jsonRequest} from './apiClient';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
 import {sampleLessonId} from './demoSamples';
@@ -8,10 +9,8 @@ export type Attachment={id:string;filename:string;media_type:string;size_bytes:n
 const records=new Map<string,Resource>(),files=new Map<string,{resource:string;file:File;meta:Attachment}>();
 if(publicDemo){for(const [i,kind,title,body] of [[1,'material','故事結構練習素材','## 教材說明\n\n觀察故事人物、事件與轉折。\n\n- 開端\n- 發展\n- 結局'],[2,'film','短片觀察與作文練習','## 引導提問\n\n如果主角做出不同選擇，結局會改變嗎？\n\n## 作文題目\n\n那次勇敢的決定']] as const){const id='00000000-0000-4000-8000-00000000020'+i;records.set(id,{id,kind,title_md:title,body_md:body,category_md:'國語',tags_md:'示範教材',url:'',favorite:0,lesson_id:sampleLessonId,revision:1});}}
 const max=10*1024*1024;
-async function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>):Promise<T>{
- const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),45000);
- try{const r=await fetch('/api/'+path,{method,body,headers,signal:ac.signal,credentials:'same-origin',redirect:'error',cache:'no-store'});if(!r.headers.get('content-type')?.includes('application/json'))throw new ApiError(r.status,'connection_unconfirmed');const data=await r.json();if(!r.ok)throw new ApiError(r.status,data.error||'request_failed');return data;}finally{clearTimeout(timer);}
-}
+function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>):Promise<T>{return jsonRequest<T>('/api/'+path,method,body,headers,45000);}
+
 const j=<T>(p:string,m:string,b:unknown)=>request<T>(p,m,JSON.stringify(b),{'Content-Type':'application/json'});
 export const resourceApi={
  async list(kind:Kind,q:string,favorite:boolean,page:number):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!demo)return request('resources?'+new URLSearchParams({kind,q,favorite:favorite?'1':'0',page:String(page)}));const r=[...records.values()].filter(x=>x.kind===kind&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},

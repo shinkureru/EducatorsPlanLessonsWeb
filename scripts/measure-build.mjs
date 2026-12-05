@@ -1,6 +1,7 @@
 import {readFileSync,readdirSync,rmSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
-const root=new URL('../dist/',import.meta.url),manifestUrl=new URL('.vite/manifest.json',root);
+const dir=process.argv[2]||'dist';if(!['dist','dist-demo'].includes(dir))throw Error('invalid build directory');
+const root=new URL('../'+dir+'/',import.meta.url),manifestUrl=new URL('.vite/manifest.json',root);
 const manifest=JSON.parse(readFileSync(manifestUrl,'utf8')),visited=new Set(),js=new Set(),css=new Set();
 function walk(key){if(visited.has(key))return;visited.add(key);const c=manifest[key];if(!c)throw Error('missing chunk '+key);if(c.file.endsWith('.js'))js.add(c.file);if(c.file.endsWith('.css'))css.add(c.file);for(const f of c.css||[])css.add(f);for(const k of c.imports||[])walk(k);}
 for(const [key,c] of Object.entries(manifest))if(c.isEntry)walk(key);

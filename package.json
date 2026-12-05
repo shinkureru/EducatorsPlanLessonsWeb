@@ -1,6 +1,6 @@
 {
   "name": "educators-plan-lessons-web",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "cf:dev": "npm run build && wrangler dev --config wrangler.jsonc --ip 127.0.0.1",
-    "cf:deploy": "npm run build && wrangler deploy --config wrangler.jsonc"
+    "cf:deploy": "npm run build && wrangler deploy --config wrangler.jsonc",
+    "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo && node scripts/measure-build.mjs dist-demo"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.5",

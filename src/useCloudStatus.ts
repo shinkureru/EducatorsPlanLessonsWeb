@@ -1,9 +1,10 @@
 import {useEffect,useState} from 'react';
+import {demo,publicDemo} from './demoMode';
 type Status={label:string;detail:string};
 export function useCloudStatus():Status {
  const [status,setStatus]=useState<Status>({label:'連線確認中',detail:'正在確認工作台身分'});
  useEffect(()=>{
-  if(import.meta.env.DEV){setStatus({label:'本機預覽',detail:'Vite 展示模式；不連接正式資料'});return;}
+  if(demo){setStatus({label:publicDemo?'公開測試站':'本機預覽',detail:'僅使用虛構資料，重新整理即重置'});return;}
   const controller=new AbortController();
   let active=true;
   const timer=setTimeout(()=>controller.abort(),8000);

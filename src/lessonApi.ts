@@ -3,9 +3,12 @@ export type Lesson=Draft&{created_at:string;updated_at:string};
 export type Summary=Omit<Lesson,'body_md'>;
 export type Filters={q:string;category:string;tag:string;page:number};
 export class ApiError extends Error{constructor(public status:number,public code:string){super(code);}}
-export const demo=import.meta.env.DEV;
+import {demo,publicDemo} from './demoMode';
+import {sampleLesson} from './demoSamples';
+export {demo};
 const records=new Map<string,Lesson>();
 const now=()=>new Date().toISOString();
+if(publicDemo)records.set(sampleLesson.id,{...sampleLesson,created_at:now(),updated_at:now()});
 async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
  const ac=new AbortController();const timer=setTimeout(()=>ac.abort(),12000);
  try{const res=await fetch('/api/lessons'+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',signal:ac.signal,...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});

@@ -169,3 +169,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - CI 新增 config/preflight mock 拒絕 prod ID/公開 bucket/錯誤 Access、benchmark summary/cancel/error、staging build+Chromium mock read-only report、兩種 staging dry run，保留原 60 tests 及兩種原 build/smoke。無 schema/新依賴，最新 CI 以 PR 為準。下一步使用者按 STAGING_SETUP 建立三個獨立資源及 token/env、bootstrap、Access、staging；先驗收再考慮正式。不自動執行任何部署。
 
 - PR #16 初次 CI 47528595924：64/64 單元測試成功，TypeScript 因 JS benchmark callback 未明確宣告參數型別而阻擋 build。補齊 JSDoc 的 read/AbortSignal/progress/sample 型別，不放寬 strict、不略過測試。最新 CI 仍須確認。
+
+## v0.7.3 閱讀優先排版重構
+- PR #16 已 Merge，main 4e6bc20faef6b4ec7033caf3640457af77cfd220。依使用者截圖右欄與外頁多重垂直捲軸、閱讀區被清單推到下方，改兩欄：左側主導覽、單一主內容。參考 Notion sidebar/full width、OneNote page navigation、Planbook lesson layouts（https://www.notion.com/help/navigate-with-the-sidebar 、 https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/navigate-your-notes-with-onenote 、 https://www.planbook.com/teachers ），採文件選擇/閱讀分離，不照搬樣式。原 Aurora Glass、配色、字型、暗色、果凍回饋維持。
+- 移除右欄 DOM、drawer、resize、focus state、右欄 prefs 使用；左欄仍可調寬/收合；手機底部導覽維持。主工作區採 document 唯一垂直捲動，nav 不獨立捲動（窄屏抽屜、編輯 dialog、圖片 viewer 本身仍可獨立捲動），高螢幕左欄 sticky，短螢幕隨 document。閱讀頁清單保留於 DOM 但 hidden，開啟即跳頂部、返回清單保留查詢/日期/分頁/原捲動位置，新增/編輯仍原 modal、成功回閱讀、取消保留原選擇、刪除回清單。閱讀狀態是目前分頁記憶體，不是每份文件專屬 URL，瀏覽器上一頁仍是路由歷史，返回清單請用畫面按鈕。閱讀模式收窄文字行長、減少重複外框及標題。保留 Markdown 表格局部水平捲動。
+- 筆記功能集中 /notes，左側、首頁快捷、頂部按鈕皆可進入；原 home/focus 來源資料與歷史 API 完全保留，提供新增筆記及新增快速筆記、全部/隨手記/快速筆記篩選、閱讀/編輯/複製/刪除/匯出。首頁不再直接撈筆記，原教案捷徑由首頁與側欄提供。修正筆記搜尋欄未套樣式。無 schema/依賴/登入/正式資料變更。
+- CI 更新原有所有 reader/notes/手機/草稿/圖片/隔離驗證，新增閱讀時清單隱藏、返回、兩類筆記、無右欄、無主要版面巢狀垂直捲軸；首頁 noteMs 改點筆記入口到完成，不和舊首頁自動讀取比較。CSS raw budget 50KB→54KB 容納版面規則，gzip 18KB 限制不變，JS 預算不變。真實手機/使用者視覺、真實 Staging 尚待驗收。只在 Merge 後發布 Demo，不部署 Production/Staging。永久交接更新。

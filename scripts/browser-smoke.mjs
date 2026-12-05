@@ -7,14 +7,16 @@ import {tmpdir} from 'node:os';
 import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
-const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];
+const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0;const writes=[];
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
  const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
  const path=demo?fullPath.slice(prefix.length):fullPath;
  if(path.startsWith('/api/')){
-  const data=path==='/api/session'?{authenticated:true,version:'0.6.7'}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
+  if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.0',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -89,6 +91,8 @@ try{
   await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>visible('dialog.confirm-dialog[open]'));console.log('Nested discard dialog opened');await escape();await until(()=>ev("!document.querySelector('dialog.confirm-dialog[open]')"));console.log('Escape dismissed only confirmation');assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value"),'取消修改測試','Escape cancels discard, draft retained');await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice();await until(reader);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length).textContent.includes('從短片學習故事結構')"),true);
   await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));
+  await ev(`(()=>{const e=document.querySelector('dialog.edit-dialog[open] textarea[aria-label="教案標題"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'x'.repeat(513));e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await until(()=>visible('dialog.edit-dialog[open] .notice-error'));assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value"),'從短片學習故事結構','oversized input rejected');
   const importTitle=async(value)=>{await until(()=>ev("!document.querySelector('dialog.edit-dialog[open] .editor[aria-label=\"教案標題\"] textarea')?.disabled"));await ev(`(()=>{const el=document.querySelector('dialog.edit-dialog[open] .editor[aria-label="教案標題"] input[type=file]');const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(value)}],'title.md',{type:'text/markdown'}));el.files=dt.files;el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>visible('dialog.confirm-dialog[open]'));};
   await importTitle('不應覆蓋');await confirmChoice(false);assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value"),'從短片學習故事結構','cancel import retains original');
   await importTitle('測試新標題');await confirmChoice();await until(()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value==='測試新標題'"));
@@ -152,7 +156,19 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>visible('main .lesson-library .empty-lessons'));
  await browserRoute('/lessons');await until(()=>visible('dialog[open] '+title));assert.equal(await ev("document.querySelector('dialog[open] textarea[aria-label=\"教案標題\"]').value"),'草稿保留測試');
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
- await size(390,844);await click('dialog.edit-dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await overflow();
+ await size(390,844);
+ const draftValue=()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value");
+ const saveClick=()=>click('dialog.edit-dialog[open] .edit-dialog-actions .primary');
+ const editorError=()=>visible('dialog.edit-dialog[open] .lesson-error');
+ fault=503;const before=writes.length;await saveClick();await until(editorError);assert.equal(writes.length,before+1,'failed mutation must not retry');assert.equal(await draftValue(),'草稿保留測試');assert.equal(await visible('dialog.edit-dialog[open]'),true);assert.equal(await ev("!document.querySelector('.toast-success')?.textContent.includes('教案已儲存')"),true);
+ fault=401;await saveClick();await until(()=>visible('dialog.edit-dialog[open] .connection-banner'));assert.equal(await draftValue(),'草稿保留測試');assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] .connection-banner').textContent.includes('需要重新登入')"),true);
+ fault=0;await click('dialog.edit-dialog[open] .connection-banner button');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open] .connection-banner')"));assert.equal(await draftValue(),'草稿保留測試');
+ await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});await until(()=>ev("document.querySelector('dialog.edit-dialog[open] .connection-banner')?.textContent.includes('網路已中斷')"));const offlineWrites=writes.length;await saveClick();await until(editorError);assert.equal(writes.length,offlineWrites);assert.equal(await draftValue(),'草稿保留測試');
+ await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});await until(()=>ev("!document.querySelector('dialog.edit-dialog[open] .connection-banner')"));assert.equal(await draftValue(),'草稿保留測試');
+ account='b'.repeat(64);const priorWrites=writes.length;await saveClick();await until(()=>ev("document.querySelector('dialog.edit-dialog[open] .connection-banner')?.textContent.includes('登入帳號已變更')"));assert.equal(writes.length,priorWrites,'different account must not reach write handler');assert.equal(await draftValue(),'草稿保留測試');
+ await saveClick();await until(editorError);assert.equal(writes.length,priorWrites);await overflow();
+ console.log('RELEASE_RECOVERY passed: 503 single write, 401 draft preservation, reconnect, offline protection, account switch write blocked');
+ await click('dialog.edit-dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await overflow();
  await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'dark');
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }

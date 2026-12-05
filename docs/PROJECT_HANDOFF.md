@@ -147,3 +147,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 小手機首次開啟行事曆預設週檢視，月/週可切、切換維持選取日期、前往日期 native date input、當日課程按時間排序；有課程的小點及數量、以 Map 統計，避免每格重掃清單。日期仍是 civil date，原 API 不變。日期輸入系統 UI 保留。
 - 附件縮圖點擊開啟私人 raster viewer，符合畫面/原始尺寸切換及捲動；由原受保護 API 再取原檔，既有 <=2MiB、16MP、8192px、MIME/stream size、owner/CSRF/no-store 保留。無公開 URL，僅 blob URL，關閉/切頁 abort/revoke；舊 Safari 不依賴 AbortSignal.any，使用 controller+15s timer；PDF/SVG/大圖下載。未做自訂 pinch 手勢或伺服器縮圖。
 - PWA 僅規劃 docs/PWA_PLAN.md，未註冊 SW、未新增 manifest 或離線快取，不能宣稱可安裝 App。正式 Google OAuth standalone/Access、iOS Safari/Android 真機、虛擬鍵盤及 safe area 尚待真機驗收。CI Chromium 以真實 touch event、320/390/768/1440 viewport、390x420 高度變化模擬鍵盤、格式選取、儲存區可視、週/月、原圖 viewer、既有資安/備份測試；非 iOS/Android 實機測試。Schema 6、無新依賴、無資料遷移、無 Production 部署。下一批 v0.7.0 先做正式交付前驗收清單與必要修復，不自動上線。
+
+## v0.7.0 交付前候選版與異常恢復
+- PR #13 已 Merge，main bc70887c0d274bc895080e5607de061528547a33；Verify 47526400685 / Demo 47526400645 成功。正式交付仍未獲批准；只允許使用者 Merge 後自動發布 Demo，不執行 Production，不連正式資料。
+- connection store + useSyncExternalStore：初始 session 檢查共用 in-flight、8s timeout，online/visibility/pageshow 重查；區分離線、401/opaque redirect、403、連線未確認、帳號變更。頁面與編輯窗顯示提醒/重新確認；不強制 reload、不自動重試寫入，保留目前草稿及 Markdown 匯出。失敗不顯示成功，應先核對不確定寫入。只讀 transient retry 沿用。
+- Worker /api/session 回傳依 issuer/audience/JWT sub SHA-256 衍生的 accountKey（非憑證、非 email），客戶端僅目前文件記憶體 pin，所有 JSON、附件、備份 HTTP 請求帶 X-Lesson-Account；Worker 在資料 handler 前檢查與實際驗證 JWT owner 相符，409 專用 header，偵測不一致後本頁永久阻止新雲端操作直到重新開啟。維持原 owner、JWT、CSRF、no-store；舊客戶端未帶 header 仍按既有 auth 兼容。舊分頁已讀資料仍在記憶體，不把 session pin 當授權或遠端登出；禁止將帳號 key 持久化。正式舊版與新 Worker 並存需正式驗收。Demo 不發任何 API。
+- 成功/錯誤/資訊 toast 分型；編輯窗同步語意、明暗警示色系，匯入失敗與超限不再用成功提示。保留骨架/客製確認/果凍與 reduced motion。圖片壓縮前驗 raster header <=40MP、單邊<=16384（20MiB input 原限制），下載比對原 metadata 長度，R2 與預覽原限制不變。無新依賴、schema 仍6。
+- CI 增加 session pin/response category、Worker account switch、Chromium mock 503 不重試寫入、401/離線/恢復/換帳號不寫入與草稿保留、超限輸入錯誤。保留原 57 項測試、Demo 隔離、兩種 build、migration 與 dry run。新增 docs/RELEASE_ACCEPTANCE.md 驗收矩陣，最新 CI 結果以 PR 為準；真正 iOS/Android、正式/staging D1/R2、Access 過期與兩帳號驗收、冷暖啟動多次量測未完成，不能宣稱正式可交付。下一步由使用者驗收 Demo，若滿意建立受保護 staging 或針對實機修正，仍不自動 Production。PWA 尚為規劃。

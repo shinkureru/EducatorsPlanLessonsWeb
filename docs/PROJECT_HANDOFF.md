@@ -139,3 +139,11 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 同查詢再進入保留清單，背景刷新，不重複遮罩；新查詢 skeleton；重新前景刷新，錯誤顯示原有訊息。搜尋輸入 debounce 350ms，仍保留搜尋按鈕；預載只在 pointer hover/focus 觸發 JS module，慢速2G/saveData 跳過，無主動 API prefetch。memo 保留頁面，降低 layout/toast rerender。沒有新增依賴。
 - 教材與短片閱讀附件卡片：ready JPEG/PNG/WebP <=2MiB 才自動 lazy preview，IntersectionObserver，沿用已驗證 owner 的 /api/files/:id、same-origin、no-store、MIME 與 stream bytes/size 校驗；前端解析 raster header 且尺寸<=8192、16MP 上限才 decode，480px client thumbnail，blob URL 在卸載/切頁 abort/revoke。PDF、SVG、較大圖不自動預覽，提供下載；外部 Markdown 圖仍禁止自動載入。無 R2 新物件或公開網址；縮圖需先下載符合上限的原檔，因此只降低顯示/記憶體負擔，不是伺服器縮圖流量最佳化。真正 R2 讀寫與 Safari 尚待驗收。
 - 新測試：coalescing、TTL、clone、LRU、generation、錯誤不快取、retry 邊界、排除 inventory/detail、圖片 MIME/size/尺寸，Demo Chromium 本地 PNG 上傳及 480px blob thumbnail，保留 51 項及兩種 build budget/資安/遷移測試。CI mock 效能條件沿用 390x844、150ms RTT、1.6Mbps、4x CPU；非正式站實測。無 schema 變更（6），無正式資料遷移。下一批 v0.6.7 手機與平板使用體驗；如需真正伺服器端縮圖/完整網路 benchmark，需受保護 staging 及獨立資料。
+
+## v0.6.7 手機和平板操作體驗
+- PR #12 已 Merge（main 345c9d48a1afe405e23c920f3829d76128a81c82），Verify 47525202009、Demo 47525202046 成功。只以 Demo 測試，正式部署維持手動且暫停，使用者自己 Merge。
+- <=600px 新增底部總覽/教案/課程/教材/更多，與既有 route、抽屜及預載一致；601–900px 平板仍走抽屜，桌機三欄/拖曳不變。底部固定導覽、toast 上移、viewport-fit=cover、safe-area padding、至少 44px 主要觸控目標。明暗沿用原主題。
+- EditDialog 把原 action strip 移出可捲動區（無複製儲存按鈕），桌機置頂、<=900px 固定底部，儲存優先，其他操作橫捲。visualViewport resize/scroll 計算可視高度、offsetTop，pinch scale >1.05 則使用原 CSS，不禁止使用者縮放；無 VisualViewport 則 dvh fallback。欄位 16px、保留 native dialog focus/inert、客製確認、草稿。Markdown toolbar 文字格式區可水平捲動、匯入/匯出/預覽固定、44px、保留選取並同步 focus 後套格式；所有原功能及大小限制不變。
+- 小手機首次開啟行事曆預設週檢視，月/週可切、切換維持選取日期、前往日期 native date input、當日課程按時間排序；有課程的小點及數量、以 Map 統計，避免每格重掃清單。日期仍是 civil date，原 API 不變。日期輸入系統 UI 保留。
+- 附件縮圖點擊開啟私人 raster viewer，符合畫面/原始尺寸切換及捲動；由原受保護 API 再取原檔，既有 <=2MiB、16MP、8192px、MIME/stream size、owner/CSRF/no-store 保留。無公開 URL，僅 blob URL，關閉/切頁 abort/revoke；舊 Safari 不依賴 AbortSignal.any，使用 controller+15s timer；PDF/SVG/大圖下載。未做自訂 pinch 手勢或伺服器縮圖。
+- PWA 僅規劃 docs/PWA_PLAN.md，未註冊 SW、未新增 manifest 或離線快取，不能宣稱可安裝 App。正式 Google OAuth standalone/Access、iOS Safari/Android 真機、虛擬鍵盤及 safe area 尚待真機驗收。CI Chromium 以真實 touch event、320/390/768/1440 viewport、390x420 高度變化模擬鍵盤、格式選取、儲存區可視、週/月、原圖 viewer、既有資安/備份測試；非 iOS/Android 實機測試。Schema 6、無新依賴、無資料遷移、無 Production 部署。下一批 v0.7.0 先做正式交付前驗收清單與必要修復，不自動上線。

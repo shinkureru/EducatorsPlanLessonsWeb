@@ -14,7 +14,7 @@ const server=createServer((req,res)=>{
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
  const path=demo?fullPath.slice(prefix.length):fullPath;
  if(path.startsWith('/api/')){
-  const data=path==='/api/session'?{authenticated:true,version:'0.6.6'}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.6.7'}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -44,6 +44,14 @@ try{
   await size(390,844);
   await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));
   await until(()=>visible('main .note-history-head'));
+  assert.equal(await visible('.mobile-tabbar'),true,'phone bottom navigation visible');
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  const touch=async selector=>{const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+  await touch('.mobile-tabbar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/lessons'"));await until(()=>visible('main .lesson-list'));
+  await touch('.mobile-tabbar a[href$="#/"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/'"));
+  await touch('.mobile-tabbar [aria-label="更多功能"]');await until(()=>visible('.sidebar.mobile-open'));await click('.sidebar .mobile-close');await until(()=>ev("!document.querySelector('.sidebar.mobile-open')"));
+  assert.equal(await ev("Array.from(document.querySelectorAll('.mobile-tabbar a,.mobile-tabbar button')).every(e=>e.getBoundingClientRect().height>=44)"),true);
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
   // HashRouter uses a same-document #/path; match route suffix robustly across Chrome URL serialization.
   const route=async(path)=>{await click('[aria-label="開啟導覽"]');const selector='.sidebar a[href$="#'+path+'"]';await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
@@ -64,7 +72,20 @@ try{
   await route('/lessons');await openSample();
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');
-  await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));await setText('textarea[aria-label="教案標題"]','取消修改測試');
+
+  await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));
+  await size(320,640);
+  await until(()=>ev("document.querySelector('dialog.edit-dialog[open]').getBoundingClientRect().bottom<=visualViewport.height+1"));
+  const footerVisible=()=>ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]'),a=d.querySelector('.edit-dialog-actions .primary').getBoundingClientRect(),s=d.querySelector('.edit-dialog-scroll');return a.bottom<=visualViewport.height+1&&a.top>=0&&a.left>=0&&a.right<=innerWidth+1&&s.clientHeight>40;})()");
+  assert.equal(await footerVisible(),true,'320px save remains visible');
+  assert.equal(await ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]'),f=d.querySelector('.toolbar-format'),u=d.querySelector('.toolbar-utilities');return f.scrollWidth>f.clientWidth&&u.getBoundingClientRect().right<=d.getBoundingClientRect().right&&[...u.querySelectorAll('button')].every(b=>b.getBoundingClientRect().width>=44);})()"),true,'scrollable formatting with fixed accessible utilities');
+  await setText('textarea[aria-label="教案標題"]','測試文字');
+  await ev("(()=>{const e=document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]');e.focus();e.setSelectionRange(0,4);})()");
+  await click('dialog.edit-dialog[open] .editor[aria-label="教案標題"] [aria-label="粗體"]');
+  await until(()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value==='**測試文字**'"));
+  await size(390,420);await until(footerVisible);await overflow();
+  await size(390,844);await until(footerVisible);await setText('textarea[aria-label="教案標題"]','取消修改測試');
+  console.log('Mobile editor: 320px toolbar, selected Markdown formatting, reduced viewport save and restored viewport verified');
   await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>visible('dialog.confirm-dialog[open]'));console.log('Nested discard dialog opened');await escape();await until(()=>ev("!document.querySelector('dialog.confirm-dialog[open]')"));console.log('Escape dismissed only confirmation');assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value"),'取消修改測試','Escape cancels discard, draft retained');await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice();await until(reader);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length).textContent.includes('從短片學習故事結構')"),true);
   await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));
@@ -74,7 +95,7 @@ try{
 await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);await until(()=>visible('.toast'));assert.equal(await ev("document.querySelector('.toast').textContent.includes('教案已儲存')"),true);assert.equal(await visible('dialog[open]'),false,'save success is nonblocking');
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length).textContent.includes('測試新標題')"),true);
   for(const [path,label] of [['/resources','編輯教材'],['/films','編輯短片'],['/calendar','編輯課程'],['/worksheets','編輯學習單／活動'],['/ideas','編輯靈感／提示詞'],['/templates','編輯範本'],['/reflection','編輯教學反思']]){
-   console.log('Demo reader route: '+path);await route(path);await openSample();await overflow();
+   console.log('Demo reader route: '+path);await route(path);if(path==='/calendar'){await until(()=>visible('.calendar-grid'));assert.equal(await ev("document.querySelector('.calendar-grid').dataset.mode"),'week','phone defaults to week');assert.equal(await ev("document.querySelectorAll('.calendar-grid .calendar-day').length"),7);await textButton('月','main .calendar-controls');await until(()=>ev("document.querySelectorAll('.calendar-grid .calendar-day').length===42"));await textButton('週','main .calendar-controls');await until(()=>ev("document.querySelectorAll('.calendar-grid .calendar-day').length===7"));assert.equal(await visible('[aria-label="前往日期"]'),true);}await openSample();await overflow();
    assert.equal(await ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"),false,'reader should not show editor: '+path);
    await textButton(label,'main .reader-panel');await until(()=>visible('dialog[open] textarea'));await overflow();await textButton('取消編輯','dialog.edit-dialog[open]');await until(reader);
   }
@@ -85,7 +106,13 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await until(()=>visible('main .attachment-preview'));await ev("Array.from(document.querySelectorAll('main .attachment-preview')).find(x=>x.getClientRects().length).scrollIntoView({block:'center'})");
   await until(()=>ev("Array.from(document.querySelectorAll('main .attachment-preview img')).some(x=>x.getClientRects().length&&x.complete&&x.naturalWidth===480&&x.naturalHeight===240&&x.src.startsWith('blob:'))"));
   console.log('Demo lazy attachment thumbnail verified: 480x240, local blob URL, no external image requests');
-  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  await click('main .attachment-preview .preview-open');await until(()=>visible('dialog.image-viewer[open]'));
+  await until(()=>ev("(()=>{const i=document.querySelector('dialog.image-viewer[open] img');return i?.complete&&i.naturalWidth===640&&i.naturalHeight===320&&i.src.startsWith('blob:');})()"));
+  await textButton('原始尺寸','dialog.image-viewer[open]');await until(()=>visible('dialog.image-viewer .actual-size'));
+  await overflow();await textButton('符合畫面','dialog.image-viewer[open]');await escape();await until(()=>ev("!document.querySelector('dialog.image-viewer[open]')"));
+  console.log('Mobile image viewer: authenticated-path original, actual-size toggle, Escape close');
+
+  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();assert.equal(await visible('.mobile-tabbar'),w<=600);}
   // A CDP reload acknowledgement is not a completed navigation. First settle
   // the hash route, then prove the document was actually replaced before reading it.
   await cdp('Page.navigate',{url:url+'#/lessons'});

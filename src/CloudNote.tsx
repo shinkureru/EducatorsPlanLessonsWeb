@@ -1,12 +1,41 @@
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {Plus,Search,RefreshCw,ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
+import EditDialog from './EditDialog';
+import JellyLoading from './JellyLoading';
+import ChunkBoundary from './ChunkBoundary';
+import {downloadBlob} from './lib/download';
 import {workspaceApi} from './workspaceApi';
-import type {Slot,Note} from './workspaceApi';
-import {demo} from './lessonApi';
+import type {Slot,HistoryNote,HistorySummary} from './workspaceApi';
+const Preview=lazy(()=>import('./MarkdownPreview'));
+const eventName='lesson:notes-changed';
+const time=(s:string|null)=>s?new Date(s).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'舊筆記 · 原始時間未知';
+const headline=(s:string)=>s.trim().split('\n')[0].replace(/^\s*[#>\-]+\s*/,'').slice(0,64)||'隨手記';
+const empty=(slot:Slot):HistoryNote=>({id:crypto.randomUUID(),slot,body_md:'',revision:0,created_at:null,updated_at:''});
 export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string)=>void}){
- const [note,setNote]=useState<Note|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
- useEffect(()=>{if(!active||note||lock.current)return;let live=true;void workspaceApi.note(slot).then(n=>{if(live){setNote(n);setError('');}}).catch(()=>{if(live)setError('無法讀取筆記，請重試。');});return()=>{live=false;};},[active,note,slot]);
+ const [rows,setRows]=useState<HistorySummary[]>([]),[more,setMore]=useState(false),[page,setPage]=useState(1),[input,setInput]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState<Slot|''>(slot==='focus'?'focus':'');
+ const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[listError,setListError]=useState(''),[refresh,setRefresh]=useState(0);
+ const lock=useRef(false),sequence=useRef(0);
+ useEffect(()=>{const f=()=>{setPage(1);setRefresh(n=>n+1);};window.addEventListener(eventName,f);return()=>window.removeEventListener(eventName,f);},[]);
+ useEffect(()=>{if(!active)return;const n=++sequence.current;setLoading(true);setListError('');void workspaceApi.listHistory(filter,query,page).then(r=>{if(n===sequence.current){setRows(r.items);setMore(r.hasMore);}}).catch(()=>{if(n===sequence.current)setListError('無法載入筆記，請重新整理清單。');}).finally(()=>{if(n===sequence.current)setLoading(false);});return()=>{sequence.current++;};},[active,filter,query,page,refresh]);
  useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[dirty]);
- async function run(save:boolean){if(lock.current||save&&!note||!save&&dirty&&!window.confirm('放棄未儲存的筆記？'))return;lock.current=true;setBusy(true);setError('');try{const n=save?await workspaceApi.save(slot,note!):await workspaceApi.note(slot);setNote(n);setDirty(false);if(save)notify('筆記已儲存');}catch{setError('讀寫失敗或版本衝突，原稿保留；可匯出後重試。');}finally{lock.current=false;setBusy(false);}}
- return <div className="cloud-note"><div className="lesson-actions"><button className="secondary" disabled={!note||!dirty||busy} onClick={()=>void run(true)}>儲存筆記</button><span className="note-save-state" role="status">{dirty?"尚未儲存":note?.revision?"目前筆記已儲存":"尚無筆記"}</span><button className="secondary" disabled={busy} onClick={()=>void run(false)}>重新讀取</button></div>{error&&<p role="alert" className="lesson-error">{error}</p>}{note?<fieldset className="lesson-fields" disabled={busy}><MarkdownEditor value={note.body_md} label={label} notify={notify} onChange={v=>{if(!lock.current){setNote(n=>n?{...n,body_md:v}:n);setDirty(true);}}} storageLabel={dirty?'尚未儲存':demo?'展示模式':'已儲存'}/></fieldset>:<p role="status">{error?'尚未載入':'讀取筆記中…'}</p>}</div>;
+ function changed(){window.dispatchEvent(new Event(eventName));}
+ async function run(f:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await f();}catch{setError('操作未確認，可能是連線、版本衝突或筆記數量上限。原稿保留，請重試或先匯出。');}finally{lock.current=false;setBusy(false);}}
+ function create(){if(lock.current)return;setDraft(empty(slot));setDirty(false);setError('');}
+ function cancel(){if(lock.current||dirty&&!window.confirm('放棄尚未儲存的筆記？'))return;setDraft(null);setDirty(false);setError('');}
+ async function open(id:string){await run(async()=>setSelected(await workspaceApi.getHistory(id)));}
+ async function save(){if(!draft||!draft.body_md.trim()){setError('請先輸入筆記內容。');return;}await run(async()=>{const n=draft.revision?await workspaceApi.updateHistory(draft):await workspaceApi.createHistory({id:draft.id,slot:draft.slot,body_md:draft.body_md});setSelected(n);setDraft(null);setDirty(false);setQuery('');setInput('');setPage(1);if(slot==='home')setFilter('');changed();notify('筆記已儲存，可在歷史紀錄查看');});}
+ async function remove(){if(!selected||!window.confirm('永久刪除這筆筆記？此操作無法復原。'))return;await run(async()=>{await workspaceApi.removeHistory(selected);setSelected(null);changed();notify('筆記已刪除');});}
+ return <section className={'cloud-note note-history '+(slot==='focus'?'note-compact':'')} aria-label={label}>
+ <div className="note-history-head"><button className="primary" disabled={busy} onClick={create}><Plus size={17}/>新增筆記</button><button className="icon" aria-label="重新載入筆記" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></div>
+ <div className="section-heading"><h3>歷史紀錄</h3><span>每次新增獨立保存</span></div>
+ <form className="note-search" onSubmit={e=>{e.preventDefault();setQuery(input.trim());setPage(1);}}><label className="search-field"><Search size={16}/><input aria-label={label+'搜尋'} maxLength={80} placeholder="搜尋筆記內容…" value={input} onChange={e=>setInput(e.target.value)}/></label><button className="secondary">搜尋</button></form>
+ {slot==='home'&&<div className="note-filters">{([['','全部'],['home','隨手記'],['focus','快速筆記']] as const).map(([v,t])=><button key={v} className="secondary" aria-pressed={filter===v} onClick={()=>{setFilter(v);setPage(1);}}>{t}</button>)}</div>}
+ {loading?<JellyLoading label="載入筆記…"/>:listError?<p role="alert" className="lesson-error">{listError}</p>:rows.length?<div className="note-rows">{rows.map(n=><button className={'lesson-row '+(selected?.id===n.id?'selected':'')} key={n.id} disabled={busy} onClick={()=>void open(n.id)}><StickyNote size={18}/><span className="lesson-row-text">{headline(n.excerpt)}<small>{n.slot==='home'?'隨手記':'快速筆記'} · {time(n.created_at)}</small><small className="note-excerpt">{n.excerpt}</small></span></button>)}</div>:<p className="empty-lessons">沒有符合條件的筆記，新增一筆開始。</p>}
+ <div className="lesson-pagination"><button className="icon" aria-label="筆記上一頁" disabled={page===1||loading} onClick={()=>setPage(n=>n-1)}><ChevronLeft size={16}/></button><span>第 {page} 頁</span><button className="icon" aria-label="筆記下一頁" disabled={!more||loading} onClick={()=>setPage(n=>n+1)}><ChevronRight size={16}/></button></div>
+ {error&&!draft&&<p role="alert" className="lesson-error">{error}</p>}
+ {selected&&<article className="read-document note-reader" aria-label="筆記詳情"><div className="reader-meta"><span>{selected.slot==='home'?'隨手記':'快速筆記'}</span><span>{time(selected.created_at)}</span>{selected.revision>1&&<span>更新 {time(selected.updated_at)}</span>}</div><ChunkBoundary><Suspense fallback={<JellyLoading label="載入筆記內容…"/>}><Preview value={selected.body_md}/></Suspense></ChunkBoundary><div className="lesson-actions"><button className="primary" disabled={busy} onClick={()=>{setDraft({...selected});setDirty(false);setError('');}}>編輯筆記</button><button className="secondary" disabled={busy} onClick={()=>{setDraft({...empty(selected.slot),body_md:selected.body_md});setDirty(true);setError('');}}><Copy size={15}/>另存新筆記</button><button className="secondary" onClick={()=>downloadBlob(new Blob([selected.body_md],{type:'text/markdown;charset=utf-8'}),'teaching-note.md')}><Download size={15}/>匯出</button><button className="secondary danger" disabled={busy} onClick={()=>void remove()}><Trash2 size={15}/>刪除</button></div></article>}
+ {draft&&<EditDialog active={active} title={draft.revision?'編輯筆記':'新增筆記'} busy={busy} onCancel={cancel}><div className="edit-dialog-content"><div className="lesson-actions"><button className="secondary" disabled={busy} onClick={cancel}>取消編輯</button><button className="primary" disabled={busy||!dirty||!draft.body_md.trim()} onClick={()=>void save()}>儲存筆記</button><span role="status">{dirty?'尚未儲存':draft.revision?'已儲存':'新筆記'}</span></div>{error&&<p role="alert" className="lesson-error">{error}</p>}<fieldset disabled={busy} className="lesson-fields"><MarkdownEditor key={draft.id} label={label} value={draft.body_md} onChange={v=>{if(!lock.current){setDraft(d=>d?{...d,body_md:v}:d);setDirty(true);}}} notify={notify} storageLabel={dirty?'尚未儲存':'筆記內容'}/></fieldset>{busy&&<JellyLoading label="儲存筆記…" floating/>}</div></EditDialog>}
+ {busy&&!draft&&active&&<JellyLoading label="處理筆記…" floating/>}
+ </section>;
 }

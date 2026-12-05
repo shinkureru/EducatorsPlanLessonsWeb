@@ -1,6 +1,7 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import type {CSSProperties,PointerEvent,KeyboardEvent} from 'react';
 import ChunkBoundary from './ChunkBoundary';
+import JellyLoading from './JellyLoading';
 import {publicDemo} from './demoMode';
 import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
 import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,PanelRightClose,PanelRightOpen,Plus,ArrowUpRight,CheckCircle2,Menu,X,Layers3,Clock3} from 'lucide-react';
@@ -28,7 +29,7 @@ const pages=[
 const narrowQuery='(max-width: 1150px)';
 const subscribeNarrow=(cb:()=>void)=>{const m=window.matchMedia(narrowQuery);m.addEventListener('change',cb);return()=>m.removeEventListener('change',cb);};
 const getNarrow=()=>window.matchMedia(narrowQuery).matches;
-const waitView=<div role="status" className="list-loading"><span className="spinner"/>載入工作區…</div>;
+const waitView=<JellyLoading label="載入工作區…"/>;
 function readPref(key:string,fallback:string){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function writePref(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* appearance remains in memory */}}
 export default function App(){

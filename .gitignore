@@ -16,3 +16,5 @@ dist/
 /.wrangler-dry-run/
 
 dist-demo/
+
+/wrangler.staging.jsonc

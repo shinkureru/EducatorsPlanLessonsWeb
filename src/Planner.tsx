@@ -26,6 +26,7 @@ export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;n
  const lock=useRef(false),seq=useRef(0),templateCopy=useRef<{source:string;id:string}|null>(null);
  const range=calendarRange(anchor,mode);
  useEffect(()=>{if(!active)return;const visible=()=>{if(!document.hidden)setRefresh(n=>n+1);};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[active]);
+ useEffect(()=>{if(!active||search.trim()===q)return;const t=setTimeout(()=>{setQ(search.trim());setPage(1);},350);return()=>clearTimeout(t);},[active,search,q]);
  const loadedKey=useRef(''),refreshSeen=useRef(refresh);const [retaining,setRetaining]=useState(false);
  useEffect(()=>{if(!active)return;if(refreshSeen.current!==refresh){refreshSeen.current=refresh;invalidateLists();}const key=JSON.stringify([kind,q,page,anchor,mode]);setRetaining(loadedKey.current===key);const n=++seq.current;setLoading(true);setListError('');const r=calendar?calendarRange(anchor,mode):undefined;void plannerApi.list(kind,q,page,r?{from:r.from<'2000-01-01'?'2000-01-01':r.from,to:r.to>'2099-12-31'?'2099-12-31':r.to}:undefined).then(v=>{if(n===seq.current){loadedKey.current=key;setRows(v.items);setMore(v.hasMore);}}).catch(e=>{if(n===seq.current){setRows([]);setMore(false);setListError(detail(e));}}).finally(()=>{if(n===seq.current)setLoading(false);});return()=>{seq.current++;};},[active,kind,q,page,anchor,mode,refresh,calendar]);
  const [optionsBusy,setOptionsBusy]=useState(false);

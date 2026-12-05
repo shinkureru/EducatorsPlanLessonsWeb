@@ -19,7 +19,8 @@ export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;n
  const lock=useRef(false),seq=useRef(0),templateCopy=useRef<{source:string;id:string}|null>(null);
  const range=calendarRange(anchor,mode);
  useEffect(()=>{if(!active)return;const n=++seq.current;setLoading(true);setListError('');const r=calendar?calendarRange(anchor,mode):undefined;void plannerApi.list(kind,q,page,r?{from:r.from<'2000-01-01'?'2000-01-01':r.from,to:r.to>'2099-12-31'?'2099-12-31':r.to}:undefined).then(v=>{if(n===seq.current){setRows(v.items);setMore(v.hasMore);}}).catch(e=>{if(n===seq.current){setRows([]);setMore(false);setListError(detail(e));}}).finally(()=>{if(n===seq.current)setLoading(false);});return()=>{seq.current++;};},[active,kind,q,page,anchor,mode,refresh,calendar]);
- useEffect(()=>{if(!active)return;let live=true;setLessonError('');void lessonApi.list({q:'',category:'',tag:'',page:lp}).then(r=>{if(live){setLessons(r.items);setLm(r.hasMore);}}).catch(()=>{if(live){setLessons([]);setLm(false);setLessonError('無法載入教案選項');}});return()=>{live=false;};},[active,lp,refresh]);
+ const hasDraft=!!draft;
+ useEffect(()=>{if(!active||!hasDraft)return;let live=true;setLessonError('');void lessonApi.list({q:'',category:'',tag:'',page:lp}).then(r=>{if(live){setLessons(r.items);setLm(r.hasMore);}}).catch(()=>{if(live){setLessons([]);setLm(false);setLessonError('無法載入教案選項');}});return()=>{live=false;};},[active,hasDraft,lp,refresh]);
  useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[dirty]);
  const leave=()=>!dirty||window.confirm('放棄目前未儲存的修改？');
  function change(v:Partial<Entry>){if(lock.current)return;setDraft(d=>d?{...d,...v}:d);setDirty(true);}

@@ -4,14 +4,14 @@ import {handleResources,handleFiles} from './resources.mjs';
 import {handleLessons} from './lessons.mjs';
 import {authenticate,config,sameOriginMutation} from './auth.mjs';
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';";
-function secure(response){
+function secure(response,cacheStatic=false){
  const headers=new Headers(response.headers);
  headers.set('Content-Security-Policy',CSP);
  headers.set('X-Content-Type-Options','nosniff');
  headers.set('Referrer-Policy','no-referrer');
  headers.set('X-Frame-Options','DENY');
  headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
- headers.set('Cache-Control','private, no-store');
+ headers.set('Cache-Control',cacheStatic?'private, max-age=3600, immutable':'private, no-store');
  headers.delete('Access-Control-Allow-Origin');
  headers.delete('Access-Control-Allow-Credentials');
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
@@ -46,7 +46,7 @@ export function createHandler(auth=authenticate){
     try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.6.1'});
+   if(path==='/api/session')return json({authenticated:true,version:'0.6.2'});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{
@@ -60,7 +60,12 @@ export function createHandler(auth=authenticate){
   }
   if(!['GET','HEAD'].includes(request.method))return fail(405,'method_not_allowed');
   if(!env.ASSETS)return fail(503,'assets_not_configured');
-  return secure(await env.ASSETS.fetch(request));
+  const asset=await env.ASSETS.fetch(request);
+  // Only successful, fingerprinted build assets may be cached in the user's browser.
+  // Never cache HTML/SPA fallback, API, R2 attachments, errors, or shared responses.
+  const type=(asset.headers.get('content-type')||'').split(';')[0].trim();
+  const cacheStatic=request.method==='GET'&&asset.status===200&&!asset.headers.has('set-cookie')&&/^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|ttf)$/.test(path)&&['text/javascript','application/javascript','text/css','font/woff2','font/woff','font/ttf','application/font-woff'].includes(type);
+  return secure(asset,cacheStatic);
  };
 }
 export default {fetch:createHandler()};

@@ -14,7 +14,8 @@ export default function ResourceLibrary({active,kind,notify}:{active:boolean;kin
  const [search,setSearch]=useState(''),[q,setQ]=useState(''),[fav,setFav]=useState(false),[page,setPage]=useState(1),[more,setMore]=useState(false),[refresh,setRefresh]=useState(0),[listBusy,setListBusy]=useState(false),[listError,setListError]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[keep,setKeep]=useState(false);
  const lock=useRef(false),seq=useRef(0),picker=useRef<HTMLInputElement>(null);
  useEffect(()=>{if(!active)return;const s=++seq.current;setListBusy(true);setListError('');void resourceApi.list(kind,q,fav,page).then(r=>{if(s===seq.current){setRows(r.items);setMore(r.hasMore);}}).catch(e=>{if(s===seq.current){setRows([]);setMore(false);setListError(msg(e));}}).finally(()=>{if(s===seq.current)setListBusy(false);});return()=>{seq.current++;};},[active,kind,q,fav,page,refresh]);
- useEffect(()=>{if(!active)return;let live=true;void lessonApi.list({q:'',category:'',tag:'',page:lessonPage}).then(r=>{if(live){setLessons(r.items);setLessonMore(r.hasMore);}}).catch(()=>{if(live){setLessons([]);setLessonMore(false);}});return()=>{live=false;};},[active,lessonPage,refresh]);
+ const hasDraft=!!draft;
+ useEffect(()=>{if(!active||!hasDraft)return;let live=true;void lessonApi.list({q:'',category:'',tag:'',page:lessonPage}).then(r=>{if(live){setLessons(r.items);setLessonMore(r.hasMore);}}).catch(()=>{if(live){setLessons([]);setLessonMore(false);}});return()=>{live=false;};},[active,hasDraft,lessonPage,refresh]);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
  const leave=()=>!dirty||window.confirm('放棄未儲存的教材修改？');
  function change(p:Partial<Resource>){if(lock.current)return;setDraft(d=>d?{...d,...p}:d);setDirty(true);}

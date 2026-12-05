@@ -18,6 +18,7 @@ function secure(response,cacheStatic=false){
 }
 const json=(data,status=200)=>secure(Response.json(data,{status}));
 const fail=(status,error)=>json({error},status);
+async function accountKey(identity,cfg){const bytes=new TextEncoder().encode(JSON.stringify([cfg.issuer,cfg.audience,identity.owner]));return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 export function createHandler(auth=authenticate){
  return async function handle(request,env){
   const cfg=config(env);
@@ -29,6 +30,12 @@ export function createHandler(auth=authenticate){
   if(!sameOriginMutation(request,cfg.origin))return fail(403,'origin_not_allowed');
   const path=url.pathname;
   if(path==='/api'||path.startsWith('/api/')){
+   // Older deployed clients did not send the header; authorization still uses verified JWT owner.
+   // A current client pins the document to one account to prevent accidental cross-account writes.
+   const expected=request.headers.get('X-Lesson-Account');
+   if(expected!==null&&(!/^[a-f0-9]{64}$/.test(expected)||expected!==await accountKey(identity,cfg))){
+    return secure(Response.json({error:'account_changed'},{status:409,headers:{'X-Lesson-Account-Changed':'1'}}));
+   }
    if(path==='/api/inventory'||path.startsWith('/api/notes/')){
     if(!env.DB)return fail(503,'storage_not_configured');
     try{return secure(await handleWorkspace(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
@@ -46,7 +53,7 @@ export function createHandler(auth=authenticate){
     try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.6.7'});
+   if(path==='/api/session')return json({authenticated:true,version:'0.7.0',accountKey:await accountKey(identity,cfg)});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{

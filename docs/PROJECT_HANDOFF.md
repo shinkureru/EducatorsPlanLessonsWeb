@@ -132,3 +132,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 下一批 v0.6.6 深度效能與真實網路測量規劃，視使用者驗收調整；圖片預覽需 authenticated R2 代理、大小限制、lazy、骨架、錯誤狀態，仍禁止自動外部圖片。
 
 - PR #11 初次 CI run 47523626538：51/51、正式 build/Chromium、Demo build 成功，新增巢狀確認 Escape 測試超時；補上確認視窗顯式 Escape keydown（preventDefault/stopPropagation，取消不傳遞至編輯窗），保留原生 cancel fallback，修正 close 事件的舊 dialog 判斷，並用 CDP rawKeyDown/keyup 重新驗證；匯入測試等待文字欄解除 disabled。未降低任何測試標準，CI 最終結果仍以最新 run 為準。
+
+## v0.6.6 讀取效能、預載與圖片附件縮圖
+- PR #11 已合併 main d16d4666e17cf4a305fe9cc6d4b152521050cccb，Demo run 47524299407 / Verify 47524299470 成功。持續 Demo 優先，使用者 Merge；未執行 Production。
+- 共用 apiClient + readCoordinator：僅 list endpoints (lessons/resources/planner/notes/history) 精確 URL 同時請求合併、10 秒 TTL、LRU 32 筆、structuredClone；記憶體限定，非 HTTP/CDN/LocalStorage/IndexedDB cache。所有 mutation 前後清空，手動刷新、tab hidden/pagehide、BFCache 恢復及 401/403 清空；generation 防舊 in-flight 結果回填 cache。原 request credentials/redirect:error/no-store 與 timeout 維持；只對 list GET 的 TypeError/502/503/504 重試一次（250ms），不重試 mutation、權限或衝突。詳細內容與 inventory/ZIP 備份仍直接讀取、revision 驗證不變。已呈現的資料保留於目前 document 記憶體（和原架構相同），不是跨帳號共享 cache；正式 Access 保護及 CAS 未改，不能把短 TTL 當成授權或即時多裝置推播。
+- 同查詢再進入保留清單，背景刷新，不重複遮罩；新查詢 skeleton；重新前景刷新，錯誤顯示原有訊息。搜尋輸入 debounce 350ms，仍保留搜尋按鈕；預載只在 pointer hover/focus 觸發 JS module，慢速2G/saveData 跳過，無主動 API prefetch。memo 保留頁面，降低 layout/toast rerender。沒有新增依賴。
+- 教材與短片閱讀附件卡片：ready JPEG/PNG/WebP <=2MiB 才自動 lazy preview，IntersectionObserver，沿用已驗證 owner 的 /api/files/:id、same-origin、no-store、MIME 與 stream bytes/size 校驗；前端解析 raster header 且尺寸<=8192、16MP 上限才 decode，480px client thumbnail，blob URL 在卸載/切頁 abort/revoke。PDF、SVG、較大圖不自動預覽，提供下載；外部 Markdown 圖仍禁止自動載入。無 R2 新物件或公開網址；縮圖需先下載符合上限的原檔，因此只降低顯示/記憶體負擔，不是伺服器縮圖流量最佳化。真正 R2 讀寫與 Safari 尚待驗收。
+- 新測試：coalescing、TTL、clone、LRU、generation、錯誤不快取、retry 邊界、排除 inventory/detail、圖片 MIME/size/尺寸，Demo Chromium 本地 PNG 上傳及 480px blob thumbnail，保留 51 項及兩種 build budget/資安/遷移測試。CI mock 效能條件沿用 390x844、150ms RTT、1.6Mbps、4x CPU；非正式站實測。無 schema 變更（6），無正式資料遷移。下一批 v0.6.7 手機與平板使用體驗；如需真正伺服器端縮圖/完整網路 benchmark，需受保護 staging 及獨立資料。

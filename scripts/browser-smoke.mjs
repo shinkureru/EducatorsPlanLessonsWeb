@@ -14,7 +14,7 @@ const server=createServer((req,res)=>{
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
  const path=demo?fullPath.slice(prefix.length):fullPath;
  if(path.startsWith('/api/')){
-  const data=path==='/api/session'?{authenticated:true,version:'0.6.5'}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.6.6'}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -78,6 +78,13 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    assert.equal(await ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"),false,'reader should not show editor: '+path);
    await textButton(label,'main .reader-panel');await until(()=>visible('dialog[open] textarea'));await overflow();await textButton('取消編輯','dialog.edit-dialog[open]');await until(reader);
   }
+  await route('/resources');await openSample();await textButton('編輯教材','main .reader-panel:not(.reader-behind)');await until(()=>visible('dialog.edit-dialog[open]'));
+  await ev(`(async()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=320;const ctx=canvas.getContext('2d');ctx.fillStyle='#93a8c5';ctx.fillRect(0,0,640,320);const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));const input=document.querySelector('dialog.edit-dialog[open] input[accept="image/jpeg,image/png,image/webp,application/pdf"]');const dt=new DataTransfer();dt.items.add(new File([blob],'demo-preview.png',{type:'image/png'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await until(()=>ev("Array.from(document.querySelectorAll('dialog.edit-dialog[open] .attachment-row')).some(x=>x.textContent.includes('demo-preview'))"));
+  await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
+  await until(()=>visible('main .attachment-preview'));await ev("Array.from(document.querySelectorAll('main .attachment-preview')).find(x=>x.getClientRects().length).scrollIntoView({block:'center'})");
+  await until(()=>ev("Array.from(document.querySelectorAll('main .attachment-preview img')).some(x=>x.getClientRects().length&&x.complete&&x.naturalWidth===480&&x.naturalHeight===240&&x.src.startsWith('blob:'))"));
+  console.log('Demo lazy attachment thumbnail verified: 480x240, local blob URL, no external image requests');
   for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
   // A CDP reload acknowledgement is not a completed navigation. First settle
   // the hash route, then prove the document was actually replaced before reading it.
@@ -113,7 +120,9 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('textarea[aria-label=\"教案標題\"]').value==='草稿保留測試'"));
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
+ const lessonReadsBefore=requests.filter(x=>x==='/api/lessons').length;
  await browserRoute('/resources');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await overflow();
+ await until(()=>visible('main .lesson-library .empty-lessons'));
  await browserRoute('/lessons');await until(()=>visible('dialog[open] '+title));assert.equal(await ev("document.querySelector('dialog[open] textarea[aria-label=\"教案標題\"]').value"),'草稿保留測試');
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  await size(390,844);await click('dialog.edit-dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await overflow();

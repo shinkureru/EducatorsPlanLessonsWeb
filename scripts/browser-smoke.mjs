@@ -43,8 +43,8 @@ try{
   await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));
   await until(()=>visible('textarea[aria-label="備課隨手記"]'));
   // HashRouter uses a same-document #/path; match route suffix robustly across Chrome URL serialization.
-  const route=async(path)=>{await click('[aria-label="開啟導覽"]');const selector='.sidebar a[href$="#'+path+'"]';await click(selector);};
-  const textButton=async(label,scope='main')=>{assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
+  const route=async(path)=>{await click('[aria-label="開啟導覽"]');const selector='.sidebar a[href$="#'+path+'"]';await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
+  const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
   const setText=async(selector,value)=>{await until(()=>visible(selector));await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
   const reader=()=>visible('main .reader-panel .reader-body .markdown');
   const openSample=async()=>{await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(x=>x.getClientRects().length)"));const ok=await ev("(()=>{const x=Array.from(document.querySelectorAll('main .lesson-row')).find(x=>x.getClientRects().length);if(!x)return false;x.click();return true;})()");assert.equal(ok,true);await until(reader);};
@@ -57,7 +57,7 @@ try{
   await textButton('編輯教案','main .reader-panel');await setText('textarea[aria-label="教案標題"]','測試新標題');await textButton('儲存教案');await until(reader);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length).textContent.includes('測試新標題')"),true);
   for(const [path,label] of [['/resources','編輯教材'],['/films','編輯短片'],['/calendar','編輯課程'],['/worksheets','編輯學習單／活動'],['/ideas','編輯靈感／提示詞'],['/templates','編輯範本'],['/reflection','編輯教學反思']]){
-   await route(path);await openSample();await overflow();
+   console.log('Demo reader route: '+path);await route(path);await openSample();await overflow();
    assert.equal(await ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"),false,'reader should not show editor: '+path);
    await textButton(label,'main .reader-panel');await until(()=>ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"));await textButton('取消編輯');await until(reader);
   }

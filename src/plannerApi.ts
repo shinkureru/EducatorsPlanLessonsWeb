@@ -1,4 +1,7 @@
 import {demo,ApiError} from './lessonApi';
+import {publicDemo} from './demoMode';
+import {sampleLessonId} from './demoSamples';
+import {todayLocal} from './lib/calendar.mjs';
 export type Kind='calendar'|'template'|'worksheet'|'idea'|'reflection';
 export type Entry={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;scheduled_date:string|null;start_time:string|null;end_time:string|null;status:'planned'|'done';lesson_id:string|null;revision:number};
 export type EntrySummary=Omit<Entry,'body_md'>;
@@ -10,6 +13,7 @@ export const plannerPages:{kind:Kind;path:string;label:string;starter:string}[]=
  {kind:'reflection',path:'/reflection',label:'教學反思',starter:'## 課程觀察\n\n## 有效的教學方法\n\n## 待改善事項\n\n## 下次調整（不記錄學生個資）'}
 ];
 const mem=new Map<string,Entry>();
+if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1);mem.set(id,{id,kind:p.kind,title_md:p.label+'示範',body_md:p.starter+'\n\n以短片故事為例，設計引導提問與寫作練習。',category_md:'國語',tags_md:'展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:40':null,status:'planned',lesson_id:sampleLessonId,revision:1});});
 async function call<T>(p:string,m='GET',body?:unknown):Promise<T>{
  const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),15000);
  try{const r=await fetch('/api/planner'+p,{method:m,credentials:'same-origin',redirect:'error',cache:'no-store',signal:ac.signal,...(body!==undefined?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});if(!r.headers.get('content-type')?.includes('application/json'))throw new ApiError(r.status,'connection_unconfirmed');const data=await r.json();if(!r.ok)throw new ApiError(r.status,data.error||'request_failed');return data;}finally{clearTimeout(timer);}

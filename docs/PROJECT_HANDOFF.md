@@ -181,3 +181,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 共用 ReaderToolbar/ReaderEnd：八類文件與筆記閱讀頁整合返回/編輯，低頻操作（匯出/列印、另存副本、重讀、刪除）集中「更多操作」原生 details 客製外觀，不是新增 modal；特殊範本套用/GPT 複製仍直接可見，原客製刪除確認及 busy lock 保留。Escape 關閉展開區，手機更多操作在原頁展開，避免視窗爆版；文末返回/回頂。原列印預覽流程保留。清單標題最多顯示兩行，完整原文與閱讀內容未修改。
 - MarkdownPreview 可選 outline，只有閱讀內容啟用（編輯預覽、標題及列印不啟用）；從實際渲染 h1–h6 收集最多 60 個非空標題，至少兩個才出現，折疊在原頁上方，不增加右欄或垂直捲動容器；點選聚焦原 heading 並跳轉，重名標題仍各自定位，不把私人標題放 URL/儲存。維持 safeLink、skipHtml、外部圖禁止。返回清單嘗試恢復先前選中列鍵盤焦點與原捲動位置；刪除後列不存在則回新增按鈕，清單查詢與日期維持。
 - CI 擴充 Demo 目錄跳轉/焦點、回頂、更多操作 Escape/320px、返回清單焦點，筆記複製/刪除仍須原確認。保留 64 項、原資安、migration schema6、staging mock/dry run。無依賴/資料/API/正式部署變更。維持 54KB raw/18KB gzip CSS 原預算，CI 結果依最新 run。尚未進行實機 Safari、真實 Staging、使用者視覺驗收。閱讀仍非文件專屬 URL；沒有新增全域搜尋或永久離線草稿。下一批以 Demo 實際回饋與必要的長文件/跨裝置驗收為先。
+
+## v0.7.5 長篇閱讀與跨裝置精修
+- PR #18 已 Merge main f57e342ea157d5e6274b068256e496e663099666，Verify 47531665923 / Demo 47531665940 成功。下一批仍由使用者自行 Merge，不執行 Production 或 Staging 部署。
+- 共用 MarkdownPreview 閱讀目錄移除原 60 標題截斷：依安全渲染後實際非空 heading 收集、保留重名及原順序；超過 20 個時按 20 個分頁、可搜尋所有標題（NFKC/大小寫正規化），無結果提示。文末回目錄並聚焦 summary，跳轉聚焦原 heading；新內容重置搜尋及分頁，不寫 URL/storage、不增 API，不載入外部圖片。保留原短篇折疊目錄、列印/編輯不顯示目錄、Aurora Glass、原確認與草稿。
+- 閱讀內文不建立垂直捲動容器，表格及程式碼仍局部橫捲。新增 85 標題純虛構筆記的 Chromium 測試，涵蓋超過 60、重名、搜尋無結果、返回目錄、320/390/844 landscape/768/1440 viewport、橫向溢出、刪除測試筆記；新增 outlinePage 純函式測試，保留原 CI 門檻、schema6、無新依賴。CI 以本 PR 實際紀錄為準，非實機 Safari 或真實 staging 驗收。
+- 下一批先依 Demo 使用者回饋修正長篇教材閱讀及實機問題；若無 UI 阻擋，按 STAGING_SETUP 及 RELEASE_ACCEPTANCE 逐步完成受保護 staging 與真實驗收，仍需使用者設定獨立雲端資源，正式部署不得自動執行。

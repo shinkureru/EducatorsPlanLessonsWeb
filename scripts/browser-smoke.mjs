@@ -62,8 +62,22 @@ try{
    await textButton(label,'main .reader-panel');await until(()=>ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"));await textButton('取消編輯');await until(reader);
   }
   for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-  await cdp('Page.navigate',{url:url+'#/lessons'});await cdp('Page.reload',{ignoreCache:true});await until(()=>visible('.demo-banner'));await openSample();
-  assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length).textContent.includes('從短片學習故事結構')"),true,'demo refresh resets sample data');
+  // A CDP reload acknowledgement is not a completed navigation. First settle
+  // the hash route, then prove the document was actually replaced before reading it.
+  await cdp('Page.navigate',{url:url+'#/lessons'});
+  await until(()=>ev("document.querySelector('main')?.dataset.route==='/lessons'"));
+  const titleText=()=>ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length)?.textContent.trim()||''");
+  assert.equal(await titleText(),'測試新標題','edited demo data remains until full reload');
+  const previousTimeOrigin=await ev('performance.timeOrigin');
+  const documentCount=requests.filter(x=>x===prefix+'/').length;
+  await cdp('Page.reload',{ignoreCache:true});
+  await until(async()=>{try{return await ev(`performance.timeOrigin!==${previousTimeOrigin} && document.readyState==='complete' && document.querySelector('main')?.dataset.route==='/lessons' && !!document.querySelector('.demo-banner')`);}catch{return false;}});
+  assert.ok(requests.filter(x=>x===prefix+'/').length>documentCount,'reload requested a new HTML document');
+  await until(()=>visible('main .lesson-row'));
+  assert.equal(await ev("Array.from(document.querySelectorAll('main .lesson-row')).filter(x=>x.getClientRects().length).map(x=>x.textContent).some(x=>x.includes('測試新標題'))"),false,'modified title must not survive full reload');
+  await openSample();
+  assert.equal(await titleText(),'從短片學習故事結構','demo refresh resets sample data');
+  console.log('Demo reset verified after a new document: edited title discarded, original fixture restored');
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');
   assert.match(readFileSync(join(root,'index.html'),'utf8'),/connect-src 'none'/);
   console.log('LESSON_DEMO_SMOKE passed: independent Pages base and hash routes, all eight readers, edit cancel/save, demo reset, no API requests, mobile/tablet/desktop');

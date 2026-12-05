@@ -19,15 +19,15 @@ import {downloadBlob} from './lib/download';
 export {downloadBlob};
 export async function exportBackup(progress:Progress){
  const i=await workspaceApi.inventory();if(i.files.some(f=>f.state!=='ready'||!f.resource_id))throw Error('incomplete_attachments');
- const m:Backup={format:'lesson-studio',version:1,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[]};
+ const m:Backup={format:'lesson-studio',version:2,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[]};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
- const count=i.lessons.length+i.resources.length+i.planner.length+i.notes.length+i.files.length;
+ const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length;
  function tick(){progress('備份 '+(++n)+' / '+count);}
  function track(x:unknown){total+=enc.encode(JSON.stringify(x)).length+2;if(total>MANIFEST_LIMIT)throw Error('manifest_limit');}
  for(const x of i.lessons){const l=core(await lessonApi.get(x.id));revision(x.revision,l.revision);track(l);m.lessons.push(l);tick();}
  for(const x of i.resources){const r=resource((await resourceApi.get(x.id)).resource);revision(x.revision,r.revision);track(r);m.resources.push(r);tick();}
  for(const x of i.planner){const p=planner(await plannerApi.get(x.id));revision(x.revision,p.revision);track(p);m.planner.push(p);tick();}
- for(const x of i.notes){const note=await workspaceApi.note(x.slot);revision(x.revision,note.revision);const v={slot:x.slot,body_md:note.body_md};track(v);m.notes.push(v);tick();}
+ for(const x of i.history){const note=await workspaceApi.getHistory(x.id);revision(x.revision,note.revision);track(note);m.history!.push(note);tick();}
  for(const f of i.files){
   const r=await fetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});
   if(!r.ok||r.headers.get('content-type')!==f.media_type)throw Error('attachment_download_failed');
@@ -51,16 +51,13 @@ export async function restoreBackup(checked:Checked,progress:Progress,completed:
  for(const l of m.lessons)lessonIds.set(l.id.toLowerCase(),crypto.randomUUID());
  for(const r of m.resources)resourceIds.set(r.id.toLowerCase(),crypto.randomUUID());
  const related=(id:string|null)=>id?lessonIds.get(id.toLowerCase())!:null;
- let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+m.files.length;
+ let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+(m.history?.length||0)+m.files.length;
  function tick(s:string){completed(s);progress('還原 '+(++done)+' / '+total);}
  for(const l of m.lessons){const id=lessonIds.get(l.id.toLowerCase())!;await lessonApi.save({...l,id,revision:0});tick('教案 '+id);}
  for(const r of m.resources){const id=resourceIds.get(r.id.toLowerCase())!;await resourceApi.save({...r,id,lesson_id:related(r.lesson_id),revision:0});tick('教材 '+id);}
  for(const p of m.planner){const id=crypto.randomUUID();await plannerApi.save({...p,id,lesson_id:related(p.lesson_id),revision:0});tick('教學文件 '+id);}
- for(const n of m.notes){
-  if(i.notes.some(x=>x.slot===n.slot)){
-   const id=crypto.randomUUID();await plannerApi.save({id,kind:'idea',title_md:'備份還原筆記 · '+(n.slot==='home'?'首頁':'右欄'),body_md:n.body_md,category_md:'備份',tags_md:'',scheduled_date:null,start_time:null,end_time:null,status:'planned',lesson_id:null,revision:0});tick('筆記副本 '+id);
-  }else{await workspaceApi.save(n.slot,{body_md:n.body_md,revision:0});tick('筆記 '+n.slot);}
- }
+ for(const n of m.notes){const id=crypto.randomUUID();if(n.body_md.trim()){await workspaceApi.createHistory({id,slot:n.slot,body_md:n.body_md,created_at:null});}tick('舊筆記 '+id);}
+ for(const n of m.history||[]){const id=crypto.randomUUID();await workspaceApi.createHistory({id,slot:n.slot,body_md:n.body_md,created_at:n.created_at});tick('筆記 '+id);}
  for(const f of m.files){const e=zip.get('files/'+f.id);const bytes=await e.read();const a=await resourceApi.upload(resourceIds.get(f.resource_id.toLowerCase())!,new File([bytes],f.filename,{type:f.media_type}));tick('附件 '+a.id);}
  return done;
 }

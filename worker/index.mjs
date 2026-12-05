@@ -46,11 +46,11 @@ export function createHandler(auth=authenticate){
     try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.6.3'});
+   if(path==='/api/session')return json({authenticated:true,version:'0.6.4'});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{
-     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(5).first();
+     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(6).first();
      if(!row)return fail(503,'migration_required');
      await env.FILES.head('__lesson_studio_health_probe__');
      return json({database:'ready',storage:'ready'});

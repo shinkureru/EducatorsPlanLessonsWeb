@@ -78,3 +78,27 @@ html[data-theme=dark] .workspace{background:linear-gradient(140deg,#29354aef,#20
 
 /* v0.6.3: reading surface is distinct from editing controls. */
 .reader-panel{scroll-margin-top:75px}.read-document{min-width:0;display:grid;gap:16px;padding:clamp(14px,2.5vw,28px);border-radius:17px;background:var(--editor);border:1px solid var(--line);overflow-wrap:anywhere}.reader-meta,.reader-tags{display:flex;flex-wrap:wrap;gap:6px}.reader-meta>span,.reader-tags>span{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--muted);max-width:100%;overflow-wrap:anywhere}.read-document .markdown{min-height:0;padding:0;overflow-wrap:anywhere}.reader-title .markdown,.reader-title .markdown p{font-size:clamp(21px,2.5vw,30px);line-height:1.4;font-weight:400;color:var(--text);margin:0}.reader-body{border-top:1px solid var(--line);padding-top:10px}.reader-body .markdown{font-size:16px;line-height:1.85}.reader-body .markdown h2{font-size:20px;margin-top:24px}.reader-body .markdown table{max-width:100%}.reader-attachments{display:grid;gap:8px}.demo-banner{border-radius:14px;border:1px solid var(--line);padding:10px 14px;background:var(--soft);font-size:12px;color:var(--text);margin-bottom:16px}.note-save-state{font-size:12px;color:var(--muted);align-self:center}
+
+/* v0.6.4: native modal top layer, responsive editing surface, reusable jelly loading. */
+html:has(dialog.edit-dialog[open]){overflow:hidden}
+.edit-dialog{box-sizing:border-box;width:min(920px,calc(100vw - 40px));max-width:none;max-height:min(90dvh,1000px);padding:0;border:1px solid var(--line);border-radius:26px;background:var(--base);color:var(--text);box-shadow:0 24px 90px #15233c50;overflow:hidden;animation:editor-pop .38s cubic-bezier(.19,1.22,.32,1) both}
+.edit-dialog[open]{display:flex;flex-direction:column}
+.edit-dialog::backdrop{background:#18243b72;animation:modal-fade .19s ease-out both}
+.edit-dialog-head{display:flex;flex:none;justify-content:space-between;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line);background:var(--glass)}
+.edit-dialog-head h2{font-weight:400;font-size:23px;margin:0}.edit-dialog-head .icon{min-width:44px;min-height:44px}
+.edit-dialog-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:18px 22px 24px;scrollbar-gutter:stable}
+.edit-dialog-content>.section-heading{margin-top:0}.edit-dialog-content>.section-heading h2{display:none}.edit-dialog-content>.lesson-actions{position:sticky;top:0;z-index:3;background:var(--base);padding:8px 0;margin-top:0}
+.edit-dialog .lesson-fields{min-width:0}.edit-dialog .toolbar{flex-wrap:wrap}.edit-dialog .editor textarea{min-height:160px}.edit-dialog .compact-editor textarea{min-height:64px}
+.edit-dialog .jelly-overlay{position:absolute;border-radius:inherit}
+.jelly-loading{display:grid;place-items:center;color:var(--text);min-width:0;z-index:40}.jelly-inline{padding:12px 0;min-height:65px}.jelly-overlay{position:fixed;inset:0;background:#19243b50;pointer-events:auto;animation:modal-fade .16s .10s both}
+.jelly-loading-card{display:flex;align-items:center;gap:12px;padding:12px 20px;max-width:calc(100% - 28px);border:1px solid var(--line);border-radius:18px;background:var(--base);box-shadow:var(--shadow);font-size:13px;animation:editor-pop .38s .10s cubic-bezier(.19,1.22,.32,1) both}
+.jelly-orbit{display:flex;align-items:center;gap:4px;height:24px;flex:none}.jelly-orbit i{display:block;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:jelly-dot .9s ease-in-out infinite;will-change:transform}.jelly-orbit i:nth-child(2){animation-delay:.12s}.jelly-orbit i:nth-child(3){animation-delay:.24s}
+@keyframes editor-pop{0%{opacity:0;transform:translateY(12px) scale(.96)}70%{opacity:1;transform:translateY(-2px) scale(1.01)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes modal-fade{from{opacity:0}to{opacity:1}}
+@keyframes jelly-dot{0%,65%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-7px) scale(.78,1.24)}48%{transform:translateY(0) scale(1.2,.8)}}
+.note-history{display:grid;gap:12px;min-width:0}.note-history-head,.note-filters,.note-search{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.note-history-head{justify-content:space-between}.note-search .search-field{flex:1;min-width:120px}.note-search input{min-width:0;width:100%}.note-rows{display:grid;gap:8px}.note-rows .lesson-row{text-align:left;min-width:0}.note-excerpt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.note-reader{min-width:0}.note-reader .markdown{min-height:0}.note-compact .note-reader{padding:10px}.note-compact .section-heading{flex-wrap:wrap}.note-compact .note-search input{font-size:16px}
+@media(max-width:900px){.edit-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:20px}.edit-dialog-head{padding:12px 14px}.edit-dialog-head h2{font-size:19px}.edit-dialog-scroll{padding:12px 12px max(18px,env(safe-area-inset-bottom))}.edit-dialog .editor textarea{font-size:16px}.edit-dialog-content>.lesson-actions{position:static}.note-search input{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.edit-dialog,.edit-dialog::backdrop,.jelly-loading-card,.jelly-overlay,.jelly-orbit i{animation:none!important}}
+
+.edit-dialog-notice{flex:none;padding:8px 18px;background:var(--soft);color:var(--text);font-size:13px;animation:editor-pop .25s ease-out both}
+@media(prefers-reduced-motion:reduce){.edit-dialog-notice{animation:none!important}}

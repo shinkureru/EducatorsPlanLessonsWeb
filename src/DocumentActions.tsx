@@ -1,10 +1,11 @@
-import {useState} from 'react';
+import {lazy,Suspense,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {MarkdownPreview} from './MarkdownEditor';
-import {downloadBlob} from './backup';
+const MarkdownPreview=lazy(()=>import('./MarkdownPreview'));
+import ChunkBoundary from './ChunkBoundary';
+import {downloadBlob} from './lib/download';
 type Doc={title_md:string;body_md:string;category_md:string;tags_md:string;url?:string;scheduled_date?:string|null;start_time?:string|null;end_time?:string|null};
 export default function DocumentActions({doc,disabled=false}:{doc:Doc;disabled?:boolean}){
  const [show,setShow]=useState(false);
  const md=[doc.title_md,'分類：'+doc.category_md,'標籤：'+doc.tags_md,doc.scheduled_date?'日期：'+doc.scheduled_date+' '+(doc.start_time||'')+' '+(doc.end_time||''):'',doc.url?'來源：'+doc.url:'',doc.body_md].filter(Boolean).join('\n\n');
- return <><button className="secondary" type="button" disabled={disabled} onClick={()=>downloadBlob(new Blob([md],{type:'text/markdown;charset=utf-8'}),'teaching-document.md')}>匯出完整 MD</button><button className="secondary" type="button" disabled={disabled} onClick={()=>setShow(true)}>列印預覽</button>{show&&createPortal(<div className="print-overlay" role="dialog" aria-modal="true" aria-label="教材列印預覽"><div className="print-controls"><button autoFocus className="primary" onClick={()=>window.print()}>列印／另存 PDF</button><button className="secondary" onClick={()=>setShow(false)}>關閉預覽</button></div><article className="print-sheet"><MarkdownPreview value={md}/></article></div>,document.body)}</>;
+ return <><button className="secondary" type="button" disabled={disabled} onClick={()=>downloadBlob(new Blob([md],{type:'text/markdown;charset=utf-8'}),'teaching-document.md')}>匯出完整 MD</button><button className="secondary" type="button" disabled={disabled} onClick={()=>setShow(true)}>列印預覽</button>{show&&createPortal(<div className="print-overlay" role="dialog" aria-modal="true" aria-label="教材列印預覽"><ChunkBoundary><Suspense fallback={<p role="status">載入列印預覽…</p>}><div className="print-controls"><button autoFocus className="primary" onClick={()=>window.print()}>列印／另存 PDF</button><button className="secondary" onClick={()=>setShow(false)}>關閉預覽</button></div><article className="print-sheet"><MarkdownPreview value={md}/></article></Suspense></ChunkBoundary><button className="icon print-close-fallback" aria-label="關閉列印視窗" onClick={()=>setShow(false)}>×</button></div>,document.body)}</>;
 }

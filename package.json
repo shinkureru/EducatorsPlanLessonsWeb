@@ -1,11 +1,11 @@
 {
   "name": "educators-plan-lessons-web",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/measure-build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "cf:dev": "npm run build && wrangler dev --config wrangler.jsonc --ip 127.0.0.1",

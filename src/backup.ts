@@ -15,7 +15,8 @@ const core=(x:Draft)=>({id:x.id,title_md:x.title_md,body_md:x.body_md,category_m
 const resource=(x:Resource):Resource=>({...core(x),kind:x.kind,url:x.url,favorite:x.favorite,lesson_id:x.lesson_id});
 const planner=(x:Entry):Entry=>({...core(x),kind:x.kind,scheduled_date:x.scheduled_date,start_time:x.start_time,end_time:x.end_time,status:x.status,lesson_id:x.lesson_id});
 function revision(expected:number,actual:number){if(expected!==actual)throw Error('workspace_changed');}
-export function downloadBlob(b:Blob,name:string){const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);}
+import {downloadBlob} from './lib/download';
+export {downloadBlob};
 export async function exportBackup(progress:Progress){
  const i=await workspaceApi.inventory();if(i.files.some(f=>f.state!=='ready'||!f.resource_id))throw Error('incomplete_attachments');
  const m:Backup={format:'lesson-studio',version:1,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[]};

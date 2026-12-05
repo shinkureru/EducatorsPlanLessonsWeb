@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.4',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.5',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -74,6 +74,28 @@ try{
   await click('main .note-reader .reader-more summary');await textButton('另存新筆記','main .note-reader');await setText(noteEditor,'第三筆副本');await textButton('儲存筆記','dialog[open]');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
   await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice(false);assert.equal(await ev("document.querySelectorAll('main .note-rows .lesson-row').length"),4,'cancel deletion retains note');await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===3"));
   await textButton('新增快速筆記','main .note-history');await setText(noteEditor,'快速筆記測試');await textButton('儲存筆記','dialog[open]');await until(()=>visible('main .note-reader'));assert.equal(await ev("document.querySelector('main .note-reader').textContent.includes('快速筆記')"),true);await backNote();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));await textButton('快速筆記','main .note-filters');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===1"));assert.equal(await ev("document.querySelector('main .note-rows').textContent.includes('快速筆記測試')"),true);await textButton('全部','main .note-filters');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
+  // A synthetic 85-heading note exercises the same renderer used by every document reader.
+  const longNote=Array.from({length:85},(_,i)=>'## '+(i===22||i===75?'重複標題':'長篇段落 '+String(i+1).padStart(2,'0'))+'\n\n'+('教學內容與引導問題。'.repeat(8))).join('\n\n')+'\n\n```text\n'+('x'.repeat(400))+'\n```\n\n| 欄位一 | 欄位二 | 欄位三 | 欄位四 |\n| --- | --- | --- | --- |\n| '+('教材'.repeat(35))+' | '+('觀察'.repeat(35))+' | '+('討論'.repeat(35))+' | '+('反思'.repeat(35))+' |';
+  await textButton('新增筆記','main .note-history');await setText(noteEditor,longNote);await textButton('儲存筆記','dialog[open]');await until(()=>visible('main .note-reader .reader-outline summary'));
+  const outline='main .note-reader .reader-outline';
+  await click(outline+' summary');
+  assert.equal(await ev("document.querySelector('main .note-reader .reader-outline summary').textContent.includes('85 個標題')"),true);
+  assert.equal(await ev("document.querySelectorAll('main .note-reader .reader-outline nav button').length"),20);
+  await textButton('下一頁',outline);assert.equal(await ev("document.querySelector('main .note-reader .reader-outline nav button').textContent"),'長篇段落 21');
+  const searchOutline=async(value)=>{await ev(`(()=>{const e=document.querySelector('main .note-reader input[aria-label="搜尋本篇目錄"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
+  await searchOutline('找不到');await until(()=>ev("document.querySelector('main .note-reader .reader-outline [role=status]').textContent.includes('沒有符合')"));
+  await searchOutline('重複標題');await until(()=>ev("document.querySelectorAll('main .note-reader .reader-outline nav button').length===2"));
+  await click(outline+' nav button:last-child');
+  assert.equal(await ev("document.activeElement===document.querySelectorAll('main .note-reader .markdown h2')[75]"),true,'duplicate headings retain identity');
+  await textButton('回到本篇目錄','main .note-reader');assert.equal(await ev("document.activeElement.matches('.reader-outline summary')"),true);
+  await searchOutline('長篇段落 85');await textButton('長篇段落 85',outline);assert.equal(await ev("document.activeElement.textContent==='長篇段落 85'"),true,'heading beyond previous 60 cap');
+  for(const [w,h] of [[320,640],[390,844],[844,390],[768,1024],[1440,900]]){
+   await size(w,h);await overflow();
+   assert.equal(await ev("(()=>{const e=document.querySelector('main .note-reader .markdown');return e.scrollHeight<=e.clientHeight+1||!['auto','scroll'].includes(getComputedStyle(e).overflowY)})()"),true,'reader has no nested vertical scroll');
+   assert.equal(await ev("(()=>{const p=document.querySelector('main .note-reader .markdown pre'),t=document.querySelector('main .note-reader .markdown-table-scroll');return p.scrollWidth>p.clientWidth&&t.scrollWidth>t.clientWidth})()"),true,'wide content stays in local horizontal scrolling');
+  }
+  await size(390,844);await textButton('回到本篇目錄','main .note-reader');await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
+  console.log('LONG_READER passed: 85 headings, pagination, search, duplicate identity, five viewport sizes, local overflow');
   console.log('Demo note history: dedicated notes, both sources, create, edit, duplicate, delete and filter');
   await route('/lessons');await until(()=>visible('main .lesson-rows .lesson-row'));
   await ev(`(()=>{const input=Array.from(document.querySelectorAll('main input[aria-label="搜尋教案"]')).find(x=>x.getClientRects().length);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'no-fixture-zz-123');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);

@@ -171,3 +171,5 @@ button,a,.quick-card,.toolbar button{transition-duration:var(--motion-fast),var(
 @media(max-width:900px){.reader-more>summary,.reader-outline button{min-height:44px}.reader-toolbar .reader-main-actions{flex:1}.reader-more[open] .reader-more-actions{width:min(210px,80vw)}}
 @media(max-width:600px){.reader-toolbar .reader-main-actions{justify-content:flex-end}.reader-more[open]{flex:1 1 100%}.reader-more[open] .reader-more-actions{position:static;width:100%;margin-top:6px;box-shadow:none}.reader-more[open]>summary{justify-content:center}}
 @media print{.reader-toolbar,.reader-end,.reader-outline{display:none!important}}
+
+.reader-outline-return{margin-top:16px}.reader-outline .lesson-filters{margin-top:8px}.reader-outline>summary{flex-wrap:wrap}.reader-outline{scroll-margin-top:16px}.read-document{grid-template-columns:minmax(0,1fr)}.read-document .markdown{overflow:visible}

@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.6.4 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；首頁與右側快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.6.5 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；首頁與右側快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -17,3 +17,5 @@ npm run dev
 
 ### 開發測試站
 GitHub Pages 使用 `npm run build:demo` 與 `Publish Lesson Studio Demo` 工作流程，只發布虛構記憶體資料的獨立 `dist-demo`；重整重置。正式 Cloudflare `Deploy Lesson Studio to Cloudflare` 維持手動 Production。公開 Demo 不放私人資料，正式登入保護不得移除。已存文件預設閱讀模式，點編輯才開啟工具列。新增隨手記歷史與 schema 6，舊筆記保留，ZIP v2 相容匯入 v1；新增及編輯使用大型浮動視窗、共用果凍載入回饋。
+
+互動規範：客製確認視窗、局部骨架與處理狀態、非阻擋式成功提示；正式部署仍手動，開發先使用 Demo。

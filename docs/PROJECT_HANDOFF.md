@@ -122,3 +122,13 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 共用 native dialog showModal：8 類文件的新增/編輯與筆記使用大型浮動視窗，背景閱讀清單保留、儲存關閉回閱讀、取消/ESC/關閉確認未存內容、處理中禁止關閉，原生 focus/inert；行動版幾乎滿版、可捲動、44px、16px input。路由切換隱藏 modal 但保留記憶體草稿；列印從閱讀模式使用，編輯中仍可匯出 MD。未啟用離線教材持久快取。動畫遵循 reduced-motion，避免大面積 blur。
 - JellyLoading 統一使用三點柔和果凍彈跳與浮動卡片，按需 chunk、清單、讀取詳情、儲存、附件上下載、Markdown 匯入/預覽、列印預覽、備份與使用量。清單/區塊局部提示，操作浮層；快速請求不額外等待，短暫動畫延遲避免閃爍。圖像自動外連仍禁止，未來 R2 授權縮圖/圖片預覽採懶載入、骨架/動畫與錯誤重試；本批未開放圖片預覽或外部圖片。保留 v0.6.2 bundle budget、CI Chromium 模擬慢網路、真實手機與正式 API 延遲仍需驗收。
 - 新增 CI 驗證 migration 6 legacy body preserved、history ownership/CAS/CSRF/quota/validation、v1/v2 ZIP、Demo 多筆保存/編輯/副本/刪除/兩欄同步、native modal 與保留草稿、實際重整隔離及 loader。最新 CI 結果依 PR 查詢，不先宣稱通過。下一批 v0.6.5 操作動線/資訊架構（可依使用者驗收調整）。
+
+## v0.6.5 客製確認、情境式載入與操作動線
+- PR #10 已合併至 main fd73cfb47a66adffe0f6c78d2e99ac4f70dbbe10，Demo run 47522766400、Verify run 47522766274 成功。持續先 Demo 驗收、使用者 Merge，禁止自動 Production 部署。
+- ConfirmationProvider/useConfirm 共用 async Promise、native dialog top layer（客製 UI，非 window.confirm/alert/prompt），同時只允許一個確認、預設 focus 取消、Escape 取消、背景 inert、關閉恢復原焦點。適用所有教案/教材/短片/課程/學習單/靈感/範本/反思/筆記刪除、附件刪除、放棄未存修改、Markdown 覆蓋匯入、範本套用、ZIP 還原、chunk error 重新整理。危險操作紅色，描述清楚、未確認不執行；沒有修改原 auth/CSRF/owner/CAS。瀏覽器關閉或重整頁面 beforeunload、OS 檔案選擇及列印為瀏覽器原生安全/系統 UI，無法可靠客製，仍保留。
+- LoadingFeedback Skeleton 提供 list/document/workspace/compact，清單、詳情、chunk、Markdown preview、列印及關聯選項/容量載入採局部骨架，短請求不強制延長；脈動延遲250ms，動畫減量模式支援。PendingStatus 局部按鈕區及 aria-busy，保留鎖與 disabled，普通操作不再全畫面遮罩；備份/還原進度在設定頁顯示。Markdown 匯入顯示 footer 處理狀態、避免重複選檔。成功結果沿用非阻擋式 toast/編輯窗通知，錯誤留在原區塊，不冒充已儲存。原 JellyLoading 元件暫保留但不再由業務頁引用，未來不得恢復無必要的全頁 overlay。
+- 操作動線：閱讀頁在編輯時保留原始資料的背景快照；新增取消回原選取項，教材附件快照隨已完成的附件操作更新；移除重複 Demo 提示/清單版本號，保留全站 Demo banner 與正式隱私提醒。配額文字以一般使用者語言呈現。未完成後續完整視覺重設、真正 R2 圖片預覽及正式 E2E。無 schema 變更，仍是 6，無資料遷移或正式部署。
+- CI 擴充：原生對話框禁止靜態檢查；Chromium 驗證刪除取消/確認、巢狀 Escape、草稿保留、Markdown 匯入取消/確認、成功 toast、局部 skeleton、無原生確認/阻擋載入，保留原 50 項、Demo 隔離、響應式、ZIP/migration/dry-run。最新 CI 以 PR 實際紀錄為準。
+- 下一批 v0.6.6 深度效能與真實網路測量規劃，視使用者驗收調整；圖片預覽需 authenticated R2 代理、大小限制、lazy、骨架、錯誤狀態，仍禁止自動外部圖片。
+
+- PR #11 初次 CI run 47523626538：51/51、正式 build/Chromium、Demo build 成功，新增巢狀確認 Escape 測試超時；補上確認視窗顯式 Escape keydown（preventDefault/stopPropagation，取消不傳遞至編輯窗），保留原生 cancel fallback，修正 close 事件的舊 dialog 判斷，並用 CDP rawKeyDown/keyup 重新驗證；匯入測試等待文字欄解除 disabled。未降低任何測試標準，CI 最終結果仍以最新 run 為準。

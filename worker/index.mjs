@@ -46,7 +46,7 @@ export function createHandler(auth=authenticate){
     try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.6.4'});
+   if(path==='/api/session')return json({authenticated:true,version:'0.6.5'});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{

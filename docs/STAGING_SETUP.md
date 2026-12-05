@@ -1,0 +1,18 @@
+# v0.7.2｜獨立 Staging 架設（尚未部署）
+全部在瀏覽器與 GitHub Actions 操作。不需要本機命令。不要修改 Production / Warframe。
+## 1. 建立三項獨立資源
+Cloudflare Dashboard > Workers & Pages：先建立名為 lesson-studio-staging 的空白 Worker，不開放真實資料；D1 建立 lesson-studio-staging-db（可選 APAC），記錄 UUID；R2 建立 lesson-studio-staging-files（private、r2.dev disabled、無 custom domains）。不要複製正式教材。現有正式 D1 ID、AUD 僅作非秘密比對值。
+## 2. 新增專用 token
+建立 Account API token，Individual Workers Editor 限定 lesson-studio-staging；同帳號 D1 Write（遷移）、Account Settings Read、Workers R2 Storage Read（公開設定檢查）、Access Apps Read 或 Access Apps and Policies Read（讀取 Staging Access app），依實際 Cloudflare UI 名稱為準。D1/R2/Access account scope 仍可能涵蓋其他資源，不能稱 token 完全資源隔離；程式固定目的地與 preflight，勿授予廣泛 Workers Editor 或寫入 Access。期限與帳單提醒由使用者設定。不可提供 token 至對話或 repo。
+## 3. GitHub Settings > Environments
+新增 lesson-studio-staging，限定 main。Secrets: CLOUDFLARE_ACCOUNT_ID、STAGING_CLOUDFLARE_API_TOKEN（新 token，不可用正式 token）。Variables:
+- CF_WORKERS_SUBDOMAIN = 現有 Workers 子網域；CF_ACCESS_TEAM = 現有 Zero Trust team slug。
+- STAGING_D1_ID = 新 D1 UUID；PRODUCTION_D1_ID = 現有正式 D1 UUID。
+- STAGING_ACCESS_APP_ID、STAGING_ACCESS_AUD、PRODUCTION_ACCESS_AUD：bootstrap 可暫缺，啟用 staging 前必填；正式 AUD 只作比對，不使用於 staging 驗證。
+## 4. 首次鎖定部署
+PR 合併後 GitHub Actions > Deploy Lesson Studio Staging > Run workflow > main > bootstrap（access_confirmed 不勾）。確認 preflight、migration、部署、anonymous smoke 成功；未設有效 AUD 故 Worker 拒絕匿名請求。切勿執行原 Deploy Lesson Studio to Cloudflare。
+## 5. 啟用獨立 Access
+Zero Trust Workers Access 對 lesson-studio-staging 單一 Worker、All traffic、Google-only、獨立測試 email allowlist，無 bypass/public override。不要選全部 Workers。取得應用 UUID 和 AUD，填上三個 Access variables。Worker Settings > Variables and Secrets 新增 ALLOWED_EMAILS Secret，僅測試帳號。確認 R2 private，再執行 Deploy Lesson Studio Staging mode=staging 並勾 access_confirmed。preflight 讀取 Access app destinations（只接受指定 Worker 或完整 hostname，不接受 wildcard 其他 Worker、path override；若實際 API 回傳格式不同需確認而非降低驗證），確認 AUD 與 secret metadata，不能驗證 secret 值或完整 policy，因此手動確認及登入 E2E 必須執行。匿名 smoke 通過不等於授權政策完整。
+## 6. 真實驗收
+登入預計網址 https://lesson-studio-staging.shinkureru.workers.dev（尚未確認存在）。確認 Staging banner，再用設定頁「雲端效能量測」執行 30 次讀取；5 項各 3 組首次/立即重複讀取，計時包含網路、auth、Worker、JSON 解析；無寫入、無自動 retry、繞過清單 cache。匯出 JSON 僅數字、版本和時間；記錄裝置/網路（手動）。首次不是保證 cold start，需不同新分頁/清快取和重複訪問另外量測。健康檢查不是 R2 上下載吞吐測試。使用虛構資料完成 CRUD、兩個測試帳號隔離、附件傳檔及 ZIP 往返、遷移前後核對；正式資料不動。若有錯誤停止，不擴權或停用驗證。
+官方 API： https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/ 、 https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/get/ 、 https://developers.cloudflare.com/fundamentals/api/reference/permissions/ 。Cloudflare 帳戶層額度與費用需另確認。

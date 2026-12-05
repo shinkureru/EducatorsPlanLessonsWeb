@@ -1,0 +1,75 @@
+name: Deploy Lesson Studio Staging
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'bootstrap = locked Worker; staging = authenticated testing'
+        type: choice
+        options: [bootstrap, staging]
+        default: bootstrap
+        required: true
+      access_confirmed:
+        description: 'Staging only: verify exact Worker All traffic, Google-only policy, private bucket, separate token and secrets'
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: lesson-studio-staging-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'shinkureru/EducatorsPlanLessonsWeb' && github.ref == 'refs/heads/main'
+    environment: lesson-studio-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      STAGING_MODE: ${{ inputs.mode }}
+      ACCESS_CONFIRMED: ${{ inputs.access_confirmed }}
+      STAGING_D1_ID: ${{ vars.STAGING_D1_ID }}
+      STAGING_ACCESS_APP_ID: ${{ vars.STAGING_ACCESS_APP_ID }}
+      STAGING_ACCESS_AUD: ${{ vars.STAGING_ACCESS_AUD }}
+      PRODUCTION_D1_ID: ${{ vars.PRODUCTION_D1_ID }}
+      PRODUCTION_ACCESS_AUD: ${{ vars.PRODUCTION_ACCESS_AUD }}
+      CF_WORKERS_SUBDOMAIN: ${{ vars.CF_WORKERS_SUBDOMAIN }}
+      CF_ACCESS_TEAM: ${{ vars.CF_ACCESS_TEAM }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build:staging
+      - run: npm audit --audit-level=high
+      - name: Generate staging-only configuration
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/staging-config.mjs
+      - name: Verify selected revision
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Preflight isolated resources before migrations
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/staging-preflight.mjs
+          npx --no-install wrangler d1 migrations apply DB --remote --config wrangler.staging.jsonc
+      - name: Deploy isolated staging Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+        run: npx --no-install wrangler deploy --config wrangler.staging.jsonc
+      - name: Check staging anonymous access
+        run: node --input-type=module -e "import {readFileSync} from 'node:fs';import {smoke} from './scripts/deploy-smoke.mjs';await smoke(JSON.parse(readFileSync('wrangler.staging.jsonc','utf8')),process.env.STAGING_MODE)"
+      - name: Remove generated configuration
+        if: always()
+        run: rm -f wrangler.staging.jsonc

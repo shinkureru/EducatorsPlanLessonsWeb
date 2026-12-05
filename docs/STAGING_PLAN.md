@@ -1,5 +1,5 @@
 # Lesson Studio 獨立受保護 staging 規劃
-狀態：設計文件，未建立資源、未部署、未調整正式設定。需使用者確認後才執行。公開 GitHub Pages Demo 仍只含虛構資料。
+狀態：v0.7.2 已實作部署程式與測試；未建立資源、未部署、未調整正式設定。實際操作見 STAGING_SETUP.md。需使用者確認後才執行。公開 GitHub Pages Demo 仍只含虛構資料。
 ## 隔離架構
 | 環境 | Worker | D1 | R2 | Access |
 | --- | --- | --- | --- | --- |
@@ -14,4 +14,4 @@ Staging URL 預計使用同 Workers 子網域下獨立 worker name，是否可�
 4. 準備虛構資料，執行真實登入、兩帳號隔離、session 到期、網路故障、D1 migration 5→6、R2 upload/download/preview、ZIP v1/v2、資料一致性；比較冷暖各至少三次，紀錄裝置、地區、網路、樣本數、median/range，不把三次當可靠 p95。清理測試資料，禁止紀錄教材內容或憑證。
 5. 驗收真實 Safari/Android，確認鍵盤、中文輸入法、響應式與列印；正式上線仍需使用者明確批准。正式 schema migration 前備份，復原方案須另確認，staging 不等於 production 完成。
 ## 邊界與成本
-D1/R2 額度及 Cloudflare 帳單按帳號/方案可能共用；實際費率與權限須在建立前核對官方文件及帳號設定。不同資源避免資料互通但不保證帳號配額隔離。模型在聊天內不保證能登入 Access；應使用使用者操作或受控自動化（不得分享登入 cookie/Google 密碼）。目前 production deploy-config 仍固定既有資源，沒有 staging 功能，請勿以改變 production secrets 的方式充當 staging。
+D1/R2 額度及 Cloudflare 帳單按帳號/方案可能共用；實際費率與權限須在建立前核對官方文件及帳號設定。不同資源避免資料互通但不保證帳號配額隔離。模型在聊天內不保證能登入 Access；應使用使用者操作或受控自動化（不得分享登入 cookie/Google 密碼）。目前 production deploy-config 仍固定既有資源，另有獨立 staging workflow，請勿以改變 production secrets 的方式充當 staging。

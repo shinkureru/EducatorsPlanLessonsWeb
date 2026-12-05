@@ -6,7 +6,7 @@ import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
+const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false;const writes=[];
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.1',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.2',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -43,9 +43,11 @@ try{
  const size=async(w,h)=>{await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<=900});await wait(200);};
  const overflow=async()=>assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth+1'),true,'horizontal overflow');
  await cdp('Page.enable');await cdp('Network.enable');await cdp('Network.setCacheDisabled',{cacheDisabled:true});
- if(demo){
+ if(staging){
+  await size(390,844);await cdp('Page.navigate',{url:url+'settings'});await until(()=>visible('.staging-metrics'));assert.equal(await visible('.staging-banner'),true);assert.equal(await visible('.demo-banner:not(.staging-banner)'),false);await click('.staging-metrics .primary');await until(()=>visible('.staging-metrics tbody tr'),40000);assert.equal(await ev("document.querySelectorAll('.staging-metrics tbody tr').length"),5);assert.equal(writes.length,0);await overflow();console.log('STAGING_METRICS passed: isolated banner, authenticated read-only report, five targets, no writes');
+ }else if(demo){
   await size(390,844);
-  await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));
+  await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
   await until(()=>visible('main .note-history-head'));
   assert.equal(await visible('.mobile-tabbar'),true,'phone bottom navigation visible');
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});

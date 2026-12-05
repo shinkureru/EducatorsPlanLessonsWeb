@@ -161,3 +161,11 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Aurora Glass 延續現有淡色/深色玻璃材質，集中 panel/control radius、spacing、動畫時長；改善主按鈕對比、清單、選中狀態、閱讀標題、分類/收藏/時間/關聯標記、內文段落/標題/清單/引用/程式碼、可鍵盤操作且區域橫捲的 Markdown 表格。保留 skipHtml/safeLink/禁止外部圖片。手機輸入16px、主要操作44px，既有底部導覽、原生 dialog、reduced-motion/contrast、列印規則不變，未加入額外 backdrop-filter。首頁常用區增加行事曆與靈感入口，不再一直提示建立第一份教案。
 - 新增 docs/STAGING_PLAN.md，獨立 Worker/D1/R2/Access AUD/GitHub environment 與最小權限規劃；本批只寫規劃，沒有建立任何雲端資源、沒有改 production workflow、沒有驗證實際帳單/權限。實際建立時須先查官方文件與使用者帳號設定；勿共用 production 資源/secret，勿影響 Warframe。正式部署仍需明確批准。
 - Chromium 新增搜尋無結果→清除篩選、選取狀態、閱讀表格、320/390 明暗與 overflow、mock 清單503→重試→空白新增；保留 60 項與原 recovery、Demo isolation、手機、schema6、build budget、audit/dry-run。最新 CI 以 PR 實際紀錄為準。無 schema/依賴變更。真機、正式/受保護 staging E2E、暖冷多次量測、使用者視覺驗收仍未完成；不宣稱全站實際視覺 QA 已完成。下一批可依使用者 Demo 意見修 UI 或實作 staging 安全配置/測試（需建立獨立資源），不自動部署。
+
+## v0.7.2 獨立 staging 部署與效能量測
+- PR #15 已 Merge，main bc8264fbf64d38afb27cda737477e1210ffbf5fe；Verify 47527878421、Demo 47527878455 成功。維持使用者 Merge、只自動發布 Demo、正式不部署。
+- 新增 staging-config/preflight、手動 .github/workflows/staging.yml、獨立 environment lesson-studio-staging 與 STAGING_CLOUDFLARE_API_TOKEN。固定 Worker/D1/R2 名稱，production D1 UUID/AUD 非秘密參照值比對、拒絕重複、bootstrap invalid AUD；preflight D1 name/UUID、R2 managed disabled/custom domains empty、Access 唯一 staging destination/no public override/AUD、secret metadata；只在通過後遷移，anonymous smoke。真正 policy、token scope、secret 值仍需人確認；D1/R2 account scope 非完全資源隔離，實際 Access API 格式尚未驗證。正式 workflow/config 不改。未建立資源或部署。詳見 docs/STAGING_SETUP.md。
+- npm run build:staging 使用獨立 Vite mode，非 demo、真實 API，明確 staging banner/noindex；設定頁 lazy metrics 只在 staging。固定 5 個 GET、三組首次/立即重複共30次，繞過 coordinator/no-store、保留 account pin，單次15s abort、可取消、失敗停止，不重試不寫入。僅報告 timing/版本/時間、目前 navigation 完成值，不保存資料內容或 credentials。首次不保證 cold、健康不等於 R2 傳輸，真正冷暖、實機、CRUD、兩帳號、R2/ZIP 整合仍未完成。
+- CI 新增 config/preflight mock 拒絕 prod ID/公開 bucket/錯誤 Access、benchmark summary/cancel/error、staging build+Chromium mock read-only report、兩種 staging dry run，保留原 60 tests 及兩種原 build/smoke。無 schema/新依賴，最新 CI 以 PR 為準。下一步使用者按 STAGING_SETUP 建立三個獨立資源及 token/env、bootstrap、Access、staging；先驗收再考慮正式。不自動執行任何部署。
+
+- PR #16 初次 CI 47528595924：64/64 單元測試成功，TypeScript 因 JS benchmark callback 未明確宣告參數型別而阻擋 build。補齊 JSDoc 的 read/AbortSignal/progress/sample 型別，不放寬 strict、不略過測試。最新 CI 仍須確認。

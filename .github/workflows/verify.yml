@@ -57,3 +57,24 @@ jobs:
             npx --no-install wrangler deploy --dry-run --config wrangler.jsonc --outdir .wrangler-dry-run
           done
           rm -f wrangler.jsonc
+      - name: Staging build and isolated deployment dry run
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_ACCOUNT_ID: '11111111111111111111111111111111'
+          STAGING_D1_ID: '00000000-0000-4000-8000-000000000002'
+          PRODUCTION_D1_ID: '00000000-0000-4000-8000-000000000001'
+          STAGING_ACCESS_APP_ID: '00000000-0000-4000-8000-000000000003'
+          STAGING_ACCESS_AUD: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          PRODUCTION_ACCESS_AUD: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          CF_WORKERS_SUBDOMAIN: 'example'
+          CF_ACCESS_TEAM: 'example-team'
+          ACCESS_CONFIRMED: 'true'
+        run: |
+          set -euo pipefail
+          npm run build:staging
+          node scripts/browser-smoke.mjs --staging
+          for mode in bootstrap staging; do
+            STAGING_MODE="$mode" node scripts/staging-config.mjs
+            npx --no-install wrangler deploy --dry-run --config wrangler.staging.jsonc --outdir .wrangler-dry-run
+          done
+          rm -f wrangler.staging.jsonc

@@ -34,7 +34,7 @@ try{
  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const click=async selector=>{assert.equal(await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||!e.getClientRects().length)return false;e.click();return true;})()`),true,selector);};
- const visible=s=>ev(`!!document.querySelector(${JSON.stringify(s)})?.getClientRects().length`);
+ const visible=s=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(s)})).some(x=>x.getClientRects().length)`);
  const size=async(w,h)=>{await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<=900});await wait(200);};
  const overflow=async()=>assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth+1'),true,'horizontal overflow');
  await cdp('Page.enable');await cdp('Network.enable');await cdp('Network.setCacheDisabled',{cacheDisabled:true});

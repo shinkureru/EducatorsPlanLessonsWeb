@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
-const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0;const writes=[];
+const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false;const writes=[];
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
  const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
@@ -16,7 +16,8 @@ const server=createServer((req,res)=>{
  if(path.startsWith('/api/')){
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.0',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.1',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -71,7 +72,15 @@ try{
   await click('[aria-label="切換快速筆記"]');await textButton('新增筆記','aside .note-history');await setText('dialog[open] textarea[aria-label="快速筆記"]','右欄測試筆記');await textButton('儲存筆記','dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
   await click('[aria-label="關閉快速筆記面板"]');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
   console.log('Demo note history: create twice, edit, duplicate, delete, synchronize focus and home');
-  await route('/lessons');await openSample();
+  await route('/lessons');await until(()=>visible('main .lesson-rows .lesson-row'));
+  await ev(`(()=>{const input=Array.from(document.querySelectorAll('main input[aria-label="搜尋教案"]')).find(x=>x.getClientRects().length);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'no-fixture-zz-123');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await until(()=>visible('main .collection-state[data-state="search"]'));await textButton('清除篩選','main .collection-state');await until(()=>visible('main .lesson-rows .lesson-row'));await openSample();
+  assert.equal(await ev("Array.from(document.querySelectorAll('main .lesson-row[aria-pressed=true]')).some(x=>x.getClientRects().length)"),true);
+  assert.equal(await visible('main .reader-body .markdown-table-scroll'),true,'table scroll container');
+  await size(320,640);await overflow();await size(390,844);
+  await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'dark');await overflow();
+  await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'light');await overflow();
+  console.log('PRODUCT_POLISH: no-result clear, selected state, contained table, both themes verified');
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');
 
@@ -146,7 +155,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});await cdp('Emulation.setCPUThrottlingRate',{rate:1});
  await click('[aria-label="切換快速筆記"]');await until(()=>visible('aside .note-history .skeleton-list'));assert.equal(await visible('.jelly-overlay'),false,'loading must not block screen');await until(()=>visible('aside .note-history .empty-lessons'));assert.equal(historyScopes.includes('focus'),true);await overflow();
  await click('[aria-label="關閉快速筆記面板"]');
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('.lesson-list .primary'));await click('.lesson-list .primary');
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('.lesson-list .primary'));await until(()=>visible('main .lesson-library .collection-state[data-state="empty"]'));listFault=true;await click('main .lesson-list [aria-label="重新載入清單"]');await until(()=>visible('main .lesson-list .collection-state[data-state="error"]'));listFault=false;await click('main .lesson-list .collection-state button');await until(()=>visible('main .lesson-list .collection-state[data-state="empty"]'));await click('main .lesson-list .collection-state button');
  const title='textarea[aria-label="教案標題"]';await until(()=>visible(title));await ev(`(()=>{const e=document.querySelector('${title}');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'草稿保留測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await until(()=>ev("document.querySelector('textarea[aria-label=\"教案標題\"]').value==='草稿保留測試'"));
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');

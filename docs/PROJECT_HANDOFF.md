@@ -154,3 +154,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Worker /api/session 回傳依 issuer/audience/JWT sub SHA-256 衍生的 accountKey（非憑證、非 email），客戶端僅目前文件記憶體 pin，所有 JSON、附件、備份 HTTP 請求帶 X-Lesson-Account；Worker 在資料 handler 前檢查與實際驗證 JWT owner 相符，409 專用 header，偵測不一致後本頁永久阻止新雲端操作直到重新開啟。維持原 owner、JWT、CSRF、no-store；舊客戶端未帶 header 仍按既有 auth 兼容。舊分頁已讀資料仍在記憶體，不把 session pin 當授權或遠端登出；禁止將帳號 key 持久化。正式舊版與新 Worker 並存需正式驗收。Demo 不發任何 API。
 - 成功/錯誤/資訊 toast 分型；編輯窗同步語意、明暗警示色系，匯入失敗與超限不再用成功提示。保留骨架/客製確認/果凍與 reduced motion。圖片壓縮前驗 raster header <=40MP、單邊<=16384（20MiB input 原限制），下載比對原 metadata 長度，R2 與預覽原限制不變。無新依賴、schema 仍6。
 - CI 增加 session pin/response category、Worker account switch、Chromium mock 503 不重試寫入、401/離線/恢復/換帳號不寫入與草稿保留、超限輸入錯誤。保留原 57 項測試、Demo 隔離、兩種 build、migration 與 dry run。新增 docs/RELEASE_ACCEPTANCE.md 驗收矩陣，最新 CI 結果以 PR 為準；真正 iOS/Android、正式/staging D1/R2、Access 過期與兩帳號驗收、冷暖啟動多次量測未完成，不能宣稱正式可交付。下一步由使用者驗收 Demo，若滿意建立受保護 staging 或針對實機修正，仍不自動 Production。PWA 尚為規劃。
+
+## v0.7.1 產品體驗精修
+- PR #14 已 Merge，main 32055b5b444b5c4f3a65075e40bc186eab5fadcb，Verify 47527209511 / Demo 47527209501 成功。先 Demo、使用者 Merge、正式 Production 保持手動暫停。
+- CollectionState 統一教案、教材/短片、課程/各類教學文件、首頁與右欄筆記的空白/搜尋無結果/清單錯誤狀態；可直接新增、清除關鍵字及篩選、重新載入，行事曆空白可新增所選日期。保留 disabled、原本客製編輯/確認、安全與錯誤提示，選取列 aria-pressed。這是視覺與動線精修，不增資料功能。
+- Aurora Glass 延續現有淡色/深色玻璃材質，集中 panel/control radius、spacing、動畫時長；改善主按鈕對比、清單、選中狀態、閱讀標題、分類/收藏/時間/關聯標記、內文段落/標題/清單/引用/程式碼、可鍵盤操作且區域橫捲的 Markdown 表格。保留 skipHtml/safeLink/禁止外部圖片。手機輸入16px、主要操作44px，既有底部導覽、原生 dialog、reduced-motion/contrast、列印規則不變，未加入額外 backdrop-filter。首頁常用區增加行事曆與靈感入口，不再一直提示建立第一份教案。
+- 新增 docs/STAGING_PLAN.md，獨立 Worker/D1/R2/Access AUD/GitHub environment 與最小權限規劃；本批只寫規劃，沒有建立任何雲端資源、沒有改 production workflow、沒有驗證實際帳單/權限。實際建立時須先查官方文件與使用者帳號設定；勿共用 production 資源/secret，勿影響 Warframe。正式部署仍需明確批准。
+- Chromium 新增搜尋無結果→清除篩選、選取狀態、閱讀表格、320/390 明暗與 overflow、mock 清單503→重試→空白新增；保留 60 項與原 recovery、Demo isolation、手機、schema6、build budget、audit/dry-run。最新 CI 以 PR 實際紀錄為準。無 schema/依賴變更。真機、正式/受保護 staging E2E、暖冷多次量測、使用者視覺驗收仍未完成；不宣稱全站實際視覺 QA 已完成。下一批可依使用者 Demo 意見修 UI 或實作 staging 安全配置/測試（需建立獨立資源），不自動部署。

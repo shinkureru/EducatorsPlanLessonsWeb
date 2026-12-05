@@ -1,4 +1,4 @@
-# v0.7.0 正式交付前驗收（Release candidate）
+# v0.7.1 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -15,3 +15,5 @@
 - [ ] PWA 目前只是規劃，不是此候選版的完成項目。
 ## 剩餘風險
 舊分頁原本就會保留已讀教材與草稿在記憶體；登入失效不會抹除草稿，也不自動重新整理。帳號改變後禁止此分頁的新雲端讀寫，需匯出後重新開啟。舊版客戶端未帶 account pin，伺服器維持 JWT owner 驗證以兼容。安全措施不代表完整第三方滲透測試。附件縮圖在裝置端生成，無 server-side thumbnail；無真實 Safari 或正式雲端效能測試。ZIP 還原若中斷可能部分寫入，需核對後再操作。
+
+- v0.7.1 新增空白/搜尋/錯誤重試與閱讀排版自動檢查；實際視覺與實機仍待使用者驗收。獨立 staging 規劃詳見 STAGING_PLAN.md，尚未架設。

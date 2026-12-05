@@ -72,6 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run build:staging
+          node scripts/browser-smoke.mjs --staging
           for mode in bootstrap staging; do
             STAGING_MODE="$mode" node scripts/staging-config.mjs
             npx --no-install wrangler deploy --dry-run --config wrangler.staging.jsonc --outdir .wrangler-dry-run

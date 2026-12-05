@@ -1,10 +1,10 @@
 import {lazy,Suspense} from 'react';
 import type {ReactNode} from 'react';
 import ChunkBoundary from './ChunkBoundary';
-import JellyLoading from './JellyLoading';
+import {Skeleton} from './LoadingFeedback';
 const Preview=lazy(()=>import('./MarkdownPreview'));
 type Doc={title_md:string;body_md:string;category_md:string;tags_md:string;revision:number;scheduled_date?:string|null;start_time?:string|null;end_time?:string|null;status?:string;favorite?:number;url?:string;lesson_id?:string|null};
 export default function ReadDocument({doc,children}:{doc:Doc;children?:ReactNode}){
  const url=(()=>{try{const u=new URL(doc.url||'');return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}})();
- return <article className="read-document" aria-label="閱讀內容"><div className="reader-meta"><span>{doc.category_md||'未分類'}</span>{doc.favorite===1&&<span>已收藏</span>}{doc.status&&<span>{doc.status==='done'?'已完成':'待處理'}</span>}{doc.scheduled_date&&<span>{doc.scheduled_date}{doc.start_time?' · '+doc.start_time+'–'+doc.end_time:''}</span>}{doc.lesson_id&&<span>已關聯教案</span>}</div><ChunkBoundary><Suspense fallback={<JellyLoading label="載入閱讀內容…"/>}><div className="reader-title"><Preview value={doc.title_md}/></div>{doc.tags_md&&<div className="reader-tags">{doc.tags_md.split(/\r?\n/).filter(Boolean).map((tag,i)=><span key={i}>{tag}</span>)}</div>}<div className="reader-body"><Preview value={doc.body_md||'尚未填寫內容。'}/></div></Suspense></ChunkBoundary>{url&&<a className="secondary external-link" href={url} target="_blank" rel="noopener noreferrer nofollow">開啟原始來源</a>}{children}</article>;
+ return <article className="read-document" aria-label="閱讀內容"><div className="reader-meta"><span>{doc.category_md||'未分類'}</span>{doc.favorite===1&&<span>已收藏</span>}{doc.status&&<span>{doc.status==='done'?'已完成':'待處理'}</span>}{doc.scheduled_date&&<span>{doc.scheduled_date}{doc.start_time?' · '+doc.start_time+'–'+doc.end_time:''}</span>}{doc.lesson_id&&<span>已關聯教案</span>}</div><ChunkBoundary><Suspense fallback={<Skeleton variant="document" label="載入閱讀內容…"/>}><div className="reader-title"><Preview value={doc.title_md}/></div>{doc.tags_md&&<div className="reader-tags">{doc.tags_md.split(/\r?\n/).filter(Boolean).map((tag,i)=><span key={i}>{tag}</span>)}</div>}<div className="reader-body"><Preview value={doc.body_md||'尚未填寫內容。'}/></div></Suspense></ChunkBoundary>{url&&<a className="secondary external-link" href={url} target="_blank" rel="noopener noreferrer nofollow">開啟原始來源</a>}{children}</article>;
 }

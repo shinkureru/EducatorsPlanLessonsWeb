@@ -1,7 +1,7 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import type {CSSProperties,PointerEvent,KeyboardEvent} from 'react';
 import ChunkBoundary from './ChunkBoundary';
-import JellyLoading from './JellyLoading';
+import {Skeleton} from './LoadingFeedback';
 import {publicDemo} from './demoMode';
 import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
 import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,PanelRightClose,PanelRightOpen,Plus,ArrowUpRight,CheckCircle2,Menu,X,Layers3,Clock3} from 'lucide-react';
@@ -29,7 +29,7 @@ const pages=[
 const narrowQuery='(max-width: 1150px)';
 const subscribeNarrow=(cb:()=>void)=>{const m=window.matchMedia(narrowQuery);m.addEventListener('change',cb);return()=>m.removeEventListener('change',cb);};
 const getNarrow=()=>window.matchMedia(narrowQuery).matches;
-const waitView=<JellyLoading label="載入工作區…"/>;
+const waitView=<Skeleton variant="workspace" label="載入工作區…"/>;
 function readPref(key:string,fallback:string){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function writePref(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* appearance remains in memory */}}
 export default function App(){
@@ -49,7 +49,7 @@ export default function App(){
  useEffect(()=>{if(focusVisible)setFocusVisited(true);},[focusVisible]);
  useEffect(()=>{if(!narrow)setFocusOpen(false);},[narrow]);
  useEffect(()=>{const m=window.matchMedia('(max-width: 900px)');const close=()=>{if(!m.matches)setMobileOpen(false);};m.addEventListener('change',close);return()=>m.removeEventListener('change',close);},[]);
- useEffect(()=>{if(!mobileOpen&&!focusOpen)return;const previous=document.body.style.overflow;document.body.style.overflow='hidden';const close=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog.edit-dialog[open]')){setMobileOpen(false);setFocusOpen(false);}};window.addEventListener('keydown',close);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',close);};},[mobileOpen,focusOpen]);
+ useEffect(()=>{if(!mobileOpen&&!focusOpen)return;const previous=document.body.style.overflow;document.body.style.overflow='hidden';const close=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setMobileOpen(false);setFocusOpen(false);}};window.addEventListener('keydown',close);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',close);};},[mobileOpen,focusOpen]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;writePref('lesson-theme',theme);},[theme]);
  useEffect(()=>{writePref('lesson-left',String(left));writePref('lesson-right',String(right));},[left,right]);
  useEffect(()=>()=>clearTimeout(toastTimer.current),[]);

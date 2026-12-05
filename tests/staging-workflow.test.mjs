@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+test('staging workflow defaults to read-only check, every remote write requires explicit deploy',()=>{
+ const wf=readFileSync(new URL('../.github/workflows/staging.yml',import.meta.url),'utf8');
+ assert.match(wf,/operation:\s*\n\s*description:[^\n]+\n\s*type: choice\n\s*options: \[check, deploy\]\n\s*default: check/);
+ assert.match(wf,/github\.ref == 'refs\/heads\/main'/);
+ assert.match(wf,/environment: lesson-studio-staging/);
+ assert.match(wf,/cancel-in-progress: false/);
+ const steps=wf.split(/\n      - /).slice(1);
+ const remote=steps.filter(s=>/wrangler (?:d1 migrations apply|deploy)\b/.test(s));
+ assert.equal(remote.length,2);
+ for(const step of remote)assert.match(step,/if: inputs\.operation == 'deploy'/);
+ const preflight=steps.find(s=>s.includes('node scripts/staging-preflight.mjs'));
+ assert.ok(preflight);assert.doesNotMatch(preflight,/wrangler|inputs\.operation/);
+ const smoke=steps.find(s=>s.includes('scripts/deploy-smoke.mjs'));
+ assert.ok(smoke);assert.match(smoke,/if: inputs\.operation == 'deploy'/);
+ assert.ok(steps.indexOf(preflight)<steps.indexOf(remote[0]));
+});

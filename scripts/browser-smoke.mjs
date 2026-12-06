@@ -151,16 +151,30 @@ try{
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');
   await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  // Pause the active CSS sweep so interruption assertions cannot pass merely by waiting for completion.
+  const pauseSweep=async()=>{await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>a.animationName==='aurora-sweep')"));await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').forEach(a=>a.pause())");};
+  await click('[aria-label="切換明暗主題"]');await pauseSweep();
+  await ev("window.dispatchEvent(new WheelEvent('wheel',{deltaY:80,bubbles:true}))");
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');await pauseSweep();
+  await ev("document.querySelector('.sidebar a').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'}))");
+  await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');await pauseSweep();
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  await cdp('Emulation.setEmulatedMedia',{features:[]});
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  console.log('SWEEP_INTERRUPT passed: wheel, pointer, live reduced motion');
   const motionSamples=[];
   for(let cycle=0;cycle<3;cycle++){
-   await ev("window.__motionFrames=[];window.__motionStart=performance.now();window.__motionSample=true;requestAnimationFrame(function sample(t){window.__motionFrames.push(t);if(window.__motionSample)requestAnimationFrame(sample)})");
+   await ev("(()=>{cancelAnimationFrame(window.__motionRaf||0);const frames=[];window.__motionFrames=frames;function sample(t){if(window.__motionFrames!==frames)return;frames.push(t);window.__motionRaf=requestAnimationFrame(sample)}window.__motionRaf=requestAnimationFrame(sample)})()");
    await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
    await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await overflow();
    await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);await overflow();
    await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
-   motionSamples.push(await ev("(()=>{window.__motionSample=false;const a=window.__motionFrames.slice(1).map((t,i)=>t-window.__motionFrames[i]);return {frames:a.length,medianMs:Math.round(a.slice().sort((a,b)=>a-b)[Math.floor(a.length/2)]||0),over50ms:a.filter(t=>t>50).length,maxMs:Math.round(Math.max(0,...a))}})()"));
+   motionSamples.push(await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;const a=frames.slice(1).map((t,i)=>t-frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(t=>t<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(.95*a.length)-1)]||0),over50ms:a.filter(t=>t>50).length,maxMs:Math.round(Math.max(0,...a))}})()"));
   }
-  assert.ok(motionSamples.every(x=>x.frames>0&&x.maxMs<1500),'no multi-second motion stalls');
+  assert.ok(motionSamples.every(x=>x.frames>0&&x.nonIncreasing===0&&x.medianMs>0&&x.maxMs<1500),'no multi-second motion stalls');
   const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
   const firstSpot=await ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')");

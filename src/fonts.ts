@@ -1,2 +1,2 @@
-import '@fontsource/noto-sans-tc/400.css';
+import '@fontsource/huninn/400.css';
 export {};

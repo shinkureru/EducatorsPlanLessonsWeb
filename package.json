@@ -1,6 +1,6 @@
 {
   "name": "educators-plan-lessons-web",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,8 +14,7 @@
     "build:staging": "tsc --noEmit && vite build --mode staging && node scripts/measure-build.mjs"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.2.5",
-    "@fontsource/noto-sans-tc": "^5.2.5",
+    "@fontsource/huninn": "5.3.1",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

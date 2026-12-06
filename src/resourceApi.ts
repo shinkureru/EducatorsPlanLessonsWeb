@@ -9,13 +9,20 @@ export type ResourceSummary=Pick<Resource,'id'|'kind'|'title_md'|'category_md'|'
 export type Attachment={id:string;filename:string;media_type:string;size_bytes:number;state:string};
 const records=new Map<string,Resource>(),files=new Map<string,{resource:string;file:File;meta:Attachment}>();
 if(publicDemo)sampleResources.forEach((s,i)=>{const id='00000000-0000-4000-8000-00000000020'+(i+1);records.set(id,{id,kind:s.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n示範教材',url:'',favorite:i===0?1:0,lesson_id:sampleLessonId,revision:2});});
+const seeded=new Map<string,Promise<void>>();
+async function seedAttachment(r:Resource){
+ if(!publicDemo||!['00000000-0000-4000-8000-000000000201','00000000-0000-4000-8000-000000000202'].includes(r.id))return;
+ let job=seeded.get(r.id);
+ if(!job){job=(async()=>{const {makeDemoAttachment}=await import('./demoAttachments');const file=await makeDemoAttachment(r.kind);const id='00000000-0000-4000-8000-00000000050'+(r.kind==='material'?'1':'2');files.set(id,{resource:r.id,file,meta:{id,filename:file.name,media_type:file.type,size_bytes:file.size,state:'ready'}});})();seeded.set(r.id,job);}
+ try{await job;}catch(e){seeded.delete(r.id);throw e;}
+}
 const max=10*1024*1024;
 function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>):Promise<T>{return jsonRequest<T>('/api/'+path,method,body,headers,45000);}
 
 const j=<T>(p:string,m:string,b:unknown)=>request<T>(p,m,JSON.stringify(b),{'Content-Type':'application/json'});
 export const resourceApi={
  async list(kind:Kind,q:string,favorite:boolean,page:number):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!demo)return request('resources?'+new URLSearchParams({kind,q,favorite:favorite?'1':'0',page:String(page)}));const r=[...records.values()].filter(x=>x.kind===kind&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},
- async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!demo)return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
+ async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!demo)return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');await seedAttachment(r);return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
  async save(r:Resource):Promise<Resource>{const {id,revision,kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id}=r;const data={kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id};if(!demo)return (await j<{resource:Resource}>('resources'+(revision?'/'+id:''),revision?'PUT':'POST',revision?{...data,revision}:{...data,id})).resource;const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');const n={...r,revision:revision+1};records.set(id,n);return n;},
  async remove(r:Resource){if(!demo){await j('resources/'+r.id,'DELETE',{revision:r.revision});return;}if([...files.values()].some(f=>f.resource===r.id))throw new ApiError(409,'attachments_or_revision_conflict');records.delete(r.id);},
  async upload(id:string,f:File):Promise<Attachment>{if(f.size>max)throw new Error('file_too_large');if(!demo)return (await request<{file:Attachment}>('files/'+id,'POST',f,{'Content-Type':f.type,'X-File-Name':encodeURIComponent(f.name)})).file;const meta={id:crypto.randomUUID(),filename:f.name,media_type:f.type,size_bytes:f.size,state:'ready'};files.set(meta.id,{resource:id,file:f,meta});return meta;},

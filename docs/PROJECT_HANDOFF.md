@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.5｜高三圖文 Demo、清單優先與字級
+更新：2026-12-06｜v0.8.6｜投影大字與示範圖片附件
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -247,3 +247,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 課程選普通型高中國語文加深加廣「專題閱讀與研究」，高三開設例參考 https://aade.project.edu.tw/example/4391 與 https://www.csghs.tp.edu.tw/school_day_desc/sday_1132/113-2%E8%AA%B2%E7%A8%8B%E8%A8%88%E7%95%AB/ ，課綱來源 https://www.naer.edu.tw/PageSyllabus?fid=19 。自製校園閱讀角情境、雙文本、評量表、分鏡、日曆、學習單、提示詞、範本、反思、隨手記/快速筆記及總覽紀錄；非官方教案、非真人/真實班級、不聲稱全國高三固定同一單元。固定 demo-figure 白名單生成原創 SVG data image，僅 publicDemo 渲染，保留所有外部圖片阻擋與 CSP；沒有實際短片或出版社 PDF。資料仍為記憶體 Demo，刷新重置，正式模式不植入樣本。
 - 四個 collection 元件離開清除閱讀選取，延遲中的操作結束再清理；未儲存/開啟的編輯視窗保留，避免損失草稿，既有瀏覽器返回草稿測試保留。行事曆返回原月/週主入口，總覽與設定不是文件清單。列表篩選仍保留，ReaderNavigation 離開清除舊焦點/捲動記錄。
 - 側欄、按鈕、列表、摘要、搜尋及閱讀正文略放大（閱讀桌機18/窄屏17px），筆記按鈕/標題/搜尋/篩選間距修正。保留 Huninn、Aurora Sweep、動效、原 budget 與 schema/API；新增圖文閱讀、再進入清單與間距/字級回歸測試，原數量及刷新測試同步。CI 以本 PR 為準；真機、實際投影、真實 Staging 尚未驗收。使用者自行 Merge，不部署 Production/Staging。
+
+## v0.8.6 投影大字與示範圖片附件
+- PR #29 已 Merge main de4a727175c465b98a4ee621b94e58137d19457d；PR Verify 47600900969、main Verify 47601119933 / Demo 47601120043 成功。main job 145929314760 production JS 301897/97661、CSS 56584/12234 bytes，CSS budget 57000；Demo 三輪 rAF 中位17/17/17ms、p95 67/67/50ms、>50ms 9/9/7、最大117/117/100ms，較先前合成量測差，不宣稱效能提升或實機 FPS。
+- 自行選擇投影需求深化：ReaderToolbar 更多操作加入投影大字 toggle，僅當前 reader-panel / note-reader，正文22–28、表格18–24px、段落標題1.2em；離開卸載即清理，不影響編輯或 print（@media screen），不新增持久偏好。保留原清單導覽、粉圓與 Aurora Sweep。
+- Demo 教材與影片分鏡各加一份真正 PNG File（800x450），第一回讀取才 lazy import 並將固定原創 SVG 轉 PNG，使用既有記憶體 files/縮圖/原圖/下載/刪除流程；同 id 共用 Promise，刪除不重建，刷新恢復。僅 publicDemo，無網路、無 API/CSP/schema 變更。固定圖 data URI 快取最多5種，避免重複編碼。非實際影片或出版社 PDF。
+- Chromium 增加投影切換與320/390/1440檢查、預置 PNG 縮圖/原圖/下載連結（攔截 anchor，不聲稱實際存檔）、刪除後不重建，保留原上傳與圖像測試。維持原 CSS/JS/font budget，CI 以本 PR 為準。實際投影、Safari/Android/120Hz、Staging 未驗收，不部署 Production/Staging；使用者自行 Merge。

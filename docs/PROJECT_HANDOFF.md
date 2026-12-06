@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.6｜投影大字與示範圖片附件
+更新：2026-12-06｜v0.8.7｜正文優先編輯器
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -253,3 +253,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 自行選擇投影需求深化：ReaderToolbar 更多操作加入投影大字 toggle，僅當前 reader-panel / note-reader，正文22–28、表格18–24px、段落標題1.2em；離開卸載即清理，不影響編輯或 print（@media screen），不新增持久偏好。保留原清單導覽、粉圓與 Aurora Sweep。
 - Demo 教材與影片分鏡各加一份真正 PNG File（800x450），第一回讀取才 lazy import 並將固定原創 SVG 轉 PNG，使用既有記憶體 files/縮圖/原圖/下載/刪除流程；同 id 共用 Promise，刪除不重建，刷新恢復。僅 publicDemo，無網路、無 API/CSP/schema 變更。固定圖 data URI 快取最多5種，避免重複編碼。非實際影片或出版社 PDF。
 - Chromium 增加投影切換與320/390/1440檢查、預置 PNG 縮圖/原圖/下載連結（攔截 anchor，不聲稱實際存檔）、刪除後不重建，保留原上傳與圖像測試。維持原 CSS/JS/font budget，CI 以本 PR 為準。實際投影、Safari/Android/120Hz、Staging 未驗收，不部署 Production/Staging；使用者自行 Merge。
+
+## v0.8.7 正文優先編輯器
+- PR #30 已 Merge main cb2dff1c44ec63957c82705ad408f73a2a86a679；PR Verify 47601808038、main Verify 47616134170 / Demo 47616134131 成功。使用者提供編輯器與總覽截圖，要求縮短標題/分類/標籤、減少操作列、增加正文面積、移除本週備課紀錄、改善間距及搜尋開源動效。
+- 共用 MarkdownEditor 短欄位預設隱藏完整工具列與 footer，保留文字輸入、格式與匯入展開、byte 限制與確認；正文保留完整工具列、高度桌機300–680px/窄屏260–520px（視窗相對）、17px 文字。Lesson/Resource/Planner 的分類、標籤、關聯、時間等放入原生 details，預設收合。儲存、取消保留在固定操作列，原匯出、另存、重新讀取、刪除、收藏等依功能放更多；原操作 handler、草稿、資料與確認不改。筆記沿用共用正文尺寸。移除總覽 DemoOverview 引用，保留各文件圖文、快速開始與 hero，增加16px區塊間距；新 CSS 由 lazy EditDialog 引入，保留初始 budget。
+- Chromium 增加1440px編輯幾何、更多/資料展收、總覽移除、既有320px格式及縮短視窗儲存回歸；CI 以本 PR 為準。開源動效候選 Motion layout/shared element、Motion Primitives、Anime.js stagger/spring、Animate.css 微動畫；先供使用者挑選，不安裝新套件、不改 Aurora Sweep。實際視覺、真機、投影及 Staging 仍未驗收。使用者自行 Merge，不部署 Production/Staging。

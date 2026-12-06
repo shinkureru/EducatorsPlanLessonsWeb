@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.7.8｜Aurora Motion 穩定性與效能精修
+更新：2026-12-06｜v0.7.9｜Staging 安全驗收與版本一致性
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -204,3 +204,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #21 已 Merge main 867c97303d1d5fbaf2563465a54e69ea10e1d796；PR Verify 47588553847、main Verify 47589093531 / Demo 47589093491 成功。無其他未合併 PR。使用者要求繼續下一批，本批自行選定動態生命週期及大型閱讀區繪製成本為重點；仍由使用者 Merge，暫不部署 Production/Staging。
 - 光暈維持 mouse-only/rAF、無 React 每幀 state；新增 blur、visibility、resize、scroll、pointercancel、即時 reduced-motion change 清除，rAF 實際命中檢查防止版面改變後殘留。頁面動畫使用 WeakMap 取消同元素舊動畫，動畫結束清除媒體監聽；不動畫超過兩倍 viewport 高或完全離開 viewport 的內容區，保留標題及短內容淡入。主題高成本/不支援 View Transition 時只淡入標題，避免整個長文主區分層；原圓形揭示及意圖切換保留，即時 reduced-motion 可中止進行中 transition，處理 updateCallbackDone rejection。
 - Chromium Demo 增加 blur/即時 reduced-motion 光暈清除與抑制、三次快速主題切換與 CSS 變數清理驗證；保留原三輪 frame timing、所有 build budgets、原測試、schema 6、無新依賴/資料/API/正式部署變更。版本同步 package/lock/README。CI 結果以本 PR 最終 run 為準；未實測 Safari/iOS/Android、120Hz 或真實 staging，不聲稱穩定 60/120 FPS。下一批依實際 Demo 回饋修正，無 UI 阻擋則回到受保護 Staging 驗收。
+
+## v0.7.9 Staging 安全驗收與版本一致性
+- PR #22 已 Merge main a3671a14583d520a3ea0b6ebf4974fc3393feb00；PR Verify 47589435640、main Verify 47589600700 / Demo 47589600674 成功。無未合併 PR；使用者要求繼續，無新 UI 回饋，依上批交接回到 Staging 驗收準備。
+- 發現部署後匿名 smoke 未覆蓋實際打包資產、Worker session 與 staging report 版本仍寫死 0.7.7。本批新增 staging-smoke：由當次 dist/index.html 與 dist/assets 取入口 JS、另一 JS（若有）、入口 CSS、抽樣 WOFF2；缺少必要檔案拒絕，目的地固定 staging，沿用匿名 GET/不跟隨 redirect/拒絕規則及原首頁/API 探測。只在手動 deploy 後執行，check-only 無遠端寫入或匿名探測；Production workflow 與原預設探測路徑不改。
+- package.json 為版本單一來源，Worker session、StagingMetrics 顯示/JSON 與 browser mock 同步；Worker JSON import 由 Node 22 與 Wrangler bundle 驗證。API 欄位及資料模型不改，無依賴/schema/預算變更。新增 mock tests 驗證實際路徑、缺檔、公開資產拒絕、非 staging 拒絕、bootstrap/staging 差異；原測試、部署 dry run、UI 及動畫規範保留。CI 結果以本 PR 為準。
+- 尚無實際 Cloudflare staging 資源、token/environment 或登入的確認；未部署、未執行遠端 check 或匿名探測。抽樣不等於完整資安或真實使用驗收。下一批優先依 STAGING_SETUP 由使用者確認獨立資源、environment、check/bootstrap，再手動部署及驗收；仍不可自行 Merge、部署正式站、要求提供密鑰。
+- CI staging build 後另執行 --validate-build，以實際產物確認可選出匿名探測路徑，不讀憑證、不發網路請求。

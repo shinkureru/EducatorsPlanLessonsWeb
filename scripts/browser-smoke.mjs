@@ -1,5 +1,6 @@
 // Chromium smoke and synthetic performance test; no credentials or real cloud data.
 import assert from 'node:assert/strict';
+import packageInfo from '../package.json' with {type:'json'};
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
@@ -17,7 +18,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.7',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -44,7 +45,7 @@ try{
  const overflow=async()=>assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth+1'),true,'horizontal overflow');
  await cdp('Page.enable');await cdp('Network.enable');await cdp('Network.setCacheDisabled',{cacheDisabled:true});
  if(staging){
-  await size(390,844);await cdp('Page.navigate',{url:url+'settings'});await until(()=>visible('.staging-metrics'));assert.equal(await visible('.staging-banner'),true);assert.equal(await visible('.demo-banner:not(.staging-banner)'),false);await click('.staging-metrics .primary');await until(()=>visible('.staging-metrics tbody tr'),40000);assert.equal(await ev("document.querySelectorAll('.staging-metrics tbody tr').length"),5);assert.equal(writes.length,0);await overflow();console.log('STAGING_METRICS passed: isolated banner, authenticated read-only report, five targets, no writes');
+  await size(390,844);await cdp('Page.navigate',{url:url+'settings'});await until(()=>visible('.staging-metrics'));assert.equal(await visible('.staging-banner'),true);assert.equal(await visible('.demo-banner:not(.staging-banner)'),false);await click('.staging-metrics .primary');await until(()=>visible('.staging-metrics tbody tr'),40000);assert.equal(await ev("document.querySelectorAll('.staging-metrics tbody tr').length"),5);assert.equal(await ev("document.querySelector('.staging-metrics').innerText.includes("+JSON.stringify('版本：'+packageInfo.version)+")"),true,'report version matches package');assert.equal(writes.length,0);await overflow();console.log('STAGING_METRICS passed: isolated banner, authenticated read-only report, five targets, no writes');
  }else if(demo){
   await size(390,844);
   await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);

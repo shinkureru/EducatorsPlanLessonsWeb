@@ -87,7 +87,7 @@ jobs:
         run: npx --no-install wrangler deploy --config wrangler.staging.jsonc
       - name: Check staging anonymous access
         if: inputs.operation == 'deploy'
-        run: node --input-type=module -e "import {readFileSync} from 'node:fs';import {smoke} from './scripts/deploy-smoke.mjs';await smoke(JSON.parse(readFileSync('wrangler.staging.jsonc','utf8')),process.env.STAGING_MODE)"
+        run: node scripts/staging-smoke.mjs
       - name: Remove generated configuration
         if: always()
         run: rm -f wrangler.staging.jsonc

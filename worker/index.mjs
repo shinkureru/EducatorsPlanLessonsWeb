@@ -1,3 +1,4 @@
+import packageInfo from '../package.json' with {type:'json'};
 import {handleWorkspace} from './workspace.mjs';
 import {handlePlanner} from './planner.mjs';
 import {handleResources,handleFiles} from './resources.mjs';
@@ -53,7 +54,7 @@ export function createHandler(auth=authenticate){
     try{return secure(await handleLessons(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(request.method!=='GET')return fail(405,'method_not_allowed');
-   if(path==='/api/session')return json({authenticated:true,version:'0.7.7',accountKey:await accountKey(identity,cfg)});
+   if(path==='/api/session')return json({authenticated:true,version:packageInfo.version,accountKey:await accountKey(identity,cfg)});
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{

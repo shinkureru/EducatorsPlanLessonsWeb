@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.8｜ZIP v3 分類備份與安全合併
+更新：2026-12-06｜v0.9.9｜規劃編輯按需載入與樣式清理
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -325,3 +325,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #41 第二輪 Verify 47649274586 成功，Merge main ebf0a8f9fa640d2ee588a4685d7df53fe53932f8、main Verify 47650239485 / Demo 47650239398 成功。job 146084368890 production initial JS303659/98110、CSS56836/12291、lazy JS289736/102839、lazy CSS3359/1282 bytes；staging lazy JS294093/105084，gzip 接近110KB上限。慢網路 shell3340/FCP3156/note808ms、fallback deadline/0ms、字型0/0；相較 v0.9.6 3225/3264/2431ms，筆記改善而首屏略退步。三輪 median17/P95 67/67/67/max100/100/83ms；editor P95 17/max267ms。HOME_GEOMETRY 1440×900、1280×900、1920×1080 scrollHeight 分別900/900/1080，短視窗可捲動；CATEGORY_SETTINGS / PLAIN_FIELDS 成功。合成數據非真機保證。
 - 補 v0.9.7 缺口：ZIP manifest v3 必含 categories:string[]（不含來源 owner/revision），保留未使用及空選項，仍驗證 v1/v2。匯出前後讀取分類與 inventory，revision 或內容差異拒絕；非原子快照，仍須停止其他裝置編輯。還原先檢查文件容量、合併目標分類（同名精確去重、保留目標順序/選項）、100個上限，再依目標 revision CAS 保存；revision 0 推導清單先固化（含空），避免匯入舊文章分類自動變新選項。v1/v2 不修改分類設定；v3 無新選項且已保存時不寫。分類寫入先於文件副本，衝突停止，不覆蓋舊文件。中斷可能留下已合併分類或部分文件，原 log 保留，不承諾跨資源交易/自動回滾。設定頁同步 category event，驗證保存回應；新增 ZIP 舊版/空/非法/容量、SQLite 兩帳號與 revision 衝突測試。schema 7/API/安全政策不變，無新增套件、動畫、CSS 或容量放寬。
 - 本批自選優先補資料保護；完整 ZIP 實際下載/上傳、Staging/Production、真機未驗收。CI 以本 PR 為準；使用者自行 Merge，不部署 Production/Staging。
+
+## v0.9.9 規劃編輯按需載入與樣式清理
+- PR #42 Verify 47651178529、Merge main 0af487867e9fe65453d31ebecb87b8921a6c413a、main Verify 47651387101 / Demo 47651387129 全部成功。job 146088015574 production initial JS303662/98107、CSS56836/12291、lazy JS291172/103418、lazy CSS3359/1282 bytes；staging lazy JS295529/105634。受限 shell3243/FCP3260/note798ms、fallback timeout431ms、字型1/1；三輪 median17/P95 67/50/50/max100/83/83ms，editor P95 17/max250ms。合成非真機保證。
+- 自選延續模組責任：PlannerEditor 移至 src/features/planner/PlannerEditor.tsx，五類共用按需載入，原 Planner 持有草稿、日期、關聯教案、確認、儲存、範本套用及提示詞複製。首次載入使用既有 Skeleton/ChunkBoundary 與取消。建置將 Planner 加入 static graph gate，單元測試與 Chromium 首次課程編輯耗時/五類共用 chunk/純欄位測試；原全部操作與速度 gate 保留。
+- 全部 MarkdownEditor 現只用於正文（原 maxBytes 大欄位），刪除 compact tools state/條件分支及已無引用的 compact CSS，保留 Markdown 正文格式、匯入/匯出/預覽與 bytes 驗證。保留仍使用的 .compact-editor 純欄位外框。備份專用 CSS 從 style.css 移至 src/features/settings/backup-panel.css 並由 BackupPanel import；保留全站 [hidden]、print styles 及其餘樣式。無新增套件、動效、schema/API/資料或效能門檻放寬。首次 planner editor 可能增加等待，CSS/chunk 實際容量及真機效能待驗證；實際雲端備份、Staging/Production 未驗收。使用者自行 Merge，不部署 Production/Staging。

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.2｜字型請求優先序與首屏效能
+更新：2026-12-06｜v0.9.3｜模組責任與首屏依賴精修
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -292,3 +292,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #35 Verify 47638483624、Merge main f1703764608adc39a0f5b51085d98b50c51922df、main Verify 47638732754 / Demo 47638732706 均成功，無未合併 PR。main job 146047960646 production initial JS306693/99127、CSS56775/12268、font CSS110409/38395、lazy JS273480/92733、lazy CSS2024/760 bytes raw/gzip，fontFiles222/WOFF2 2473240，實際預載單一 huninn-122 WOFF2 42028 bytes、覆蓋固定首屏41字元。慢網路 shell4067/FCP3908/note1914ms、fallback/wait154ms，相較 v0.9.0 3924/3868/1770ms 未改善；三輪 median17、P95 67/67/67、max117/117/117、>50ms 11/10/8；editor median17/P95 17/max283ms。單次合成測試，不證明因果或真機FPS。
 - 自行選定回退無效預載：移除 v0.9.1 HTML font hints 及其已無用途的生成器/單元測試，build gate 改禁止 font CSS 進入 initial manifest 或 HTML 提前引用 font CSS/JS/WOFF，保留獨立 font budget、原222檔、所有其他 JS/CSS budget。主程式先下載，再依原首屏字型路徑準備 Huninn；1400ms/3200ms 時間上限不放寬，若剩餘<250ms直接固定 fallback，不 import fonts。其他情況仍嘗試載入，已開始的 import/字型請求不能保證取消。記錄 fontReason ready/deadline/timeout/error、waitMs 與初始/筆記載入後字型請求數。可能增加極慢網路 fallback 機率，正常載入仍使用 Huninn；不宣稱已加速。
 - Chromium 替換原 preload 存在測試為 app 阻塞時零字型流量，故意延遲至3300ms 驗證 fallback 無請求及正常刷新恢復；原冷載入、重整、字型停住、晚換字防護、動畫、草稿、資安、響應式、速度 gate 保留。無新依賴、動畫、API、schema、資料、CSP/正式部署變更。CI 以本 PR 為準；真機、實際 zoom、投影與 Staging 未驗收，使用者自行 Merge。
+
+## v0.9.3 模組責任與首屏依賴精修
+- PR #36 Verify 47639577382、Merge main f6a289cebda40f7fd01d801cbaa5c71bb36bf071、main Verify 47639910118 / Demo 47639910060 全數成功，無未合併 PR。main job 146051681186 production initial JS306807/99176、CSS56775/12268、lazy JS273480/92761、CSS2024/760、font CSS110409/38395 bytes；慢網路 shell3224/FCP3244/note2189ms、fallback timeout/wait846ms、初始7/到筆記10次字型請求；v0.9.1 4067/3908/1914ms，首屏改善但筆記較慢。三輪 median17/P95 33/33/33/max50/50/50ms、>50ms 1/0/0；editor P95 17/max233ms。單次合成非實機證明。
+- 使用者詢問資料夾分類是否有助協作，非明確要求大搬移。自行選定小範圍、有實際依賴效益的起點：將 plannerPages/Kind 純設定抽至 src/features/planner/pages.ts，App/Planner 直接引用，plannerApi 仍保留相容 re-export；App 不再為路由設定靜態載入 plannerApi、其相依的 lessonApi/Demo 記錄。新增 docs/PROJECT_STRUCTURE.md 說明現況與漸進式目標，其他檔案不搬移。Vite generateBundle 驗證實際 static entry chunk graph（遞迴 imports、只檢查 renderedLength>0），禁止完整文件功能/API/Demo samples，單元測試涵蓋 dynamic vs static、循環、Windows 路徑與 tree-shaken。原 lazy/initial/font 等 gate 不變，可能改變 chunk 分布，待 CI 驗證。
+- 字型補充：import fonts CSS 返回時若已過原 deadline 或頁面已決定備援，不再追加明確 document.fonts.load；已開始的請求或 CSS 自動載入不能保證取消。原等待時間與固定 fallback 不變。無新依賴、動畫、UI、資料/API/schema/CSP 變更。實際加速須新 CI 與真機確認，未驗收 Staging/Production、投影與實際 zoom；使用者自行 Merge。

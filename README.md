@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.9.5 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.9.6 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -71,3 +71,5 @@ Aurora Motion II：桌機編輯視窗入口變形、側欄單一共享選取背�
 筆記清單、閱讀及編輯按需載入：`src/features/notes/NoteEditor.tsx` 為首個獨立編輯模組，草稿仍由清單元件掌管；建置驗證筆記清單不靜態包含編輯器或 Markdown 預覽。第一次編輯可能需等待 chunk，保留取消與原草稿保護。
 
 教案編輯器亦獨立按需載入（`src/features/lessons/LessonEditor.tsx`），保留原草稿狀態、確認及儲存流程；建置檢查教案清單不得靜態包含完整編輯器或 Markdown 預覽。
+
+教材與影片共用獨立按需編輯器 `src/features/resources/ResourceEditor.tsx`；附件操作、關聯教案及草稿仍由 ResourceLibrary 管理。建置驗證首屏與三類清單不靜態載入完整編輯器或 Markdown 預覽，瀏覽器量測首次教材編輯及影片重用。

@@ -24,3 +24,10 @@ test('lesson list and reader do not statically import the editor',()=>{
  assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
  bundle['reader.js'].imports=['edit.js'];assert.throws(()=>assertEntryBoundaries(bundle),/lesson list/);
 });
+
+test('resource and film collection excludes the shared editor from its static graph',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['resources.js']),'resources.js':chunk(module('/repo/src/ResourceLibrary.tsx'),['reader.js'],false,['editor.js']),'reader.js':chunk(module('/repo/src/ReadDocument.tsx'),[],false,['preview.js']),'preview.js':chunk(module('/repo/src/MarkdownPreview.tsx')),'editor.js':chunk(module('/repo/src/features/resources/ResourceEditor.tsx'),['edit.js']),'edit.js':chunk(module('/repo/src/EditDialog.tsx'))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['reader.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/resource list/);
+ bundle['reader.js'].imports=[];bundle['main.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/static entry/);
+});

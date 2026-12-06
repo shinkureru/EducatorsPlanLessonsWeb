@@ -1,4 +1,4 @@
-# v0.9.5 正式交付前驗收（Release candidate）
+# v0.9.6 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -57,3 +57,5 @@
 - [ ] v0.9.4 筆記編輯按需載入：build static note graph 不含 NoteEditor/EditDialog/MarkdownEditor/MarkdownPreview；Chrome 首次閱讀未請求 NoteEditor、首次新增請求並可取消；保留原新增/編輯/複製/刪除/篩選及草稿確認。記錄 coldEditorMs（非真機指標），不放寬任何原效能 gate。另驗收慢速或斷線首次編輯，無正式部署。
 
 - [ ] v0.9.5 教案編輯按需載入：static lesson graph 不含完整編輯器/Markdown 預覽；首次閱讀不請求 LessonEditor，首次編輯請求並可取消，記錄 coldEditorMs；保留原新增、修改、另存、刪除、匯入、投影、草稿確認及所有效能門檻。首次編輯慢網路與斷線需實機驗收。
+
+- [ ] v0.9.6 教材/影片共用編輯按需載入：static resource graph 不含完整編輯器及 Markdown 預覽，入口亦禁止；首次閱讀不請求 ResourceEditor、首次編輯載入及量測、影片重用同一 chunk。保留原附件上傳/下載/刪除/縮圖與原圖、關聯教案、草稿確認及效能 gate。真機及慢網路首次編輯另驗收。

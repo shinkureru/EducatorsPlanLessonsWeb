@@ -6,6 +6,7 @@
 - src/features/planner/pages.ts：純規劃路由設定，第一個功能分類模組；不匯入 API、Demo 或 React。
 - src/features/notes/NoteEditor.tsx：獨立延遲載入筆記編輯視窗，草稿由 CloudNote 管理；清單不靜態載入編輯器或 Markdown 預覽。
 - src/features/lessons/LessonEditor.tsx：教案編輯視窗獨立延遲載入，LessonLibrary 保留草稿與資料操作。
+- src/features/resources/ResourceEditor.tsx：教材、影片共用按需載入編輯視窗，ResourceLibrary 保留草稿、關聯教案及附件操作；檔案選擇器留在編輯視窗內。
 - src/features/lessons、resources、planner、notes（持續逐批）：畫面、專屬元件、資料操作、功能內型別。
 - src/components（未來）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/lib：共用純工具與政策。動畫、主題、字型等外框責任日後可獨立整理；現有檔案仍在 src 根層。

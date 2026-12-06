@@ -11,5 +11,6 @@ export async function saveCategories(v:Catalog):Promise<Catalog>{
  let next:Catalog;
  if(demo){if(v.revision!==memory.revision)throw new ApiError(409,'revision_conflict');memory={names:[...v.names],revision:v.revision+1};next=copy(memory);}
  else next=await jsonRequest<Catalog>('/api/categories','PUT',JSON.stringify(v),{'Content-Type':'application/json'});
+ if(!validCategoryUpdate(next)||next.revision!==v.revision+1||JSON.stringify(next.names)!==JSON.stringify(v.names))throw new ApiError(503,'invalid_category_response');
  window.dispatchEvent(new Event(categoryEvent));return next;
 }

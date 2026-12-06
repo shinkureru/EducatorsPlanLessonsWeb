@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {makeZip,openZip,crc32} from '../src/lib/zip.mjs';import {validateBackup,checkCapacity} from '../src/lib/backupValidation.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {makeZip,openZip,crc32} from '../src/lib/zip.mjs';import {validateBackup,checkCapacity,planCategoryRestore} from '../src/lib/backupValidation.mjs';
 const id='00000000-0000-4000-8000-000000000001',rid='00000000-0000-4000-8000-000000000002',fid='00000000-0000-4000-8000-000000000003';
 const png=new Uint8Array([137,80,78,71,13,10,26,10,1]);
 const lesson={id,title_md:'作文',body_md:'## 引導',category_md:'國語',tags_md:'',revision:1};
@@ -10,3 +10,18 @@ test('manifest rejects injected ownership, invalid relations, note duplicates, h
 test('preflight counts existing reserved bytes and note copies',()=>{const empty={lessons:[],resources:[],planner:[],files:[],notes:[]};assert.doesNotThrow(()=>checkCapacity(manifest,empty));assert.throws(()=>checkCapacity(manifest,{...empty,files:[{size_bytes:250*1024*1024}]}));assert.throws(()=>checkCapacity(manifest,{...empty,history:Array.from({length:500},()=>({id:'x'}))}));});
 
 test('v2 history ZIP retains entries and legacy unknown timestamps, rejects injected ownership and duplicates',async()=>{const n={id,slot:'home',body_md:'筆記',revision:2,created_at:null,updated_at:'2026-12-01T00:00:00Z'};const m={...manifest,version:2,notes:[],history:[n]};const z=await openZip(await zip(m));assert.deepEqual(await validateBackup(m,z),m);for(const h of [[{...n,owner_id:'b'}],[n,n],[{...n,created_at:'bad'}]])await assert.rejects(validateBackup({...m,history:h},z));assert.throws(()=>checkCapacity(m,{lessons:[],resources:[],planner:[],files:[],notes:[],history:Array(500).fill({})}));});
+
+test('v3 ZIP saves unused categories, strict validation and compatibility with v1/v2',async()=>{
+ const m={...manifest,version:3,notes:[],history:[],categories:['國語','尚未使用的分類']};const z=await openZip(await zip(m));assert.deepEqual(await validateBackup(m,z),m);
+ for(const categories of [null,[''],['a','a'],['  a'],['a\nb'],['字'.repeat(172)],Array.from({length:101},(_,i)=>String(i)),{names:['a'],owner_id:'b'}])await assert.rejects(validateBackup({...m,categories},z));
+ const {categories,...missing}=m;await assert.rejects(validateBackup(missing,z));await assert.rejects(validateBackup({...manifest,categories},z));await assert.rejects(validateBackup({...m,owner_id:'b'},z));
+ const empty={...m,categories:[]};assert.deepEqual(await validateBackup(empty,await openZip(await zip(empty))),empty);
+});
+test('category restore preserves target names, deduplicates exact matches, handles empty/inferred and capacity before writes',()=>{
+ const m={version:3,categories:['共同','新增']};assert.deepEqual(planCategoryRestore(m,{names:['原有','共同'],revision:5}),{names:['原有','共同','新增'],revision:5});
+ assert.equal(planCategoryRestore(m,{names:['共同','新增'],revision:2}),null);
+ assert.deepEqual(planCategoryRestore({version:3,categories:[]},{names:[],revision:0}),{names:[],revision:0});
+ assert.equal(planCategoryRestore({version:3,categories:[]},{names:['原有'],revision:2}),null);
+ assert.equal(planCategoryRestore(manifest,{names:['原有'],revision:2}),null);assert.equal(planCategoryRestore({version:2},{names:[],revision:0}),null);
+ assert.throws(()=>planCategoryRestore(m,{names:Array.from({length:100},(_,i)=>String(i)),revision:1}),/restore_category_quota/);
+});

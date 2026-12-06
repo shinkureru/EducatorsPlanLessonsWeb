@@ -226,7 +226,11 @@ try{
   await textButton('回到頂部','main .reader-panel .reader-end');assert.equal(await ev('window.scrollY<=1'),true,'return top');
   assert.equal(await ev("document.querySelector('main .reader-panel .reader-more').open"),false,'secondary actions collapsed');
   await click('main .reader-panel .reader-more summary');await overflow();assert.equal(await visible('main .reader-panel .reader-more[open] .reader-more-actions'),true);
-  await ev("document.querySelector('main .reader-panel .reader-more summary').focus()");await escape();await until(()=>ev("!document.querySelector('main .reader-panel .reader-more').open"));
+  await ev("document.querySelector('main .reader-panel .reader-more-actions button').focus()");await escape();await until(()=>ev("!document.querySelector('main .reader-panel .reader-more').open"));
+  assert.equal(await ev("document.activeElement.matches('main .reader-panel .reader-more summary')"),true,'Escape restores reader menu focus');
+  await click('main .reader-panel .reader-more summary');await wait(80);
+  await ev("document.querySelector('main .reader-body').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'}))");await until(()=>ev("!document.querySelector('main .reader-panel .reader-more').open"));
+  console.log('READER_MORE_DISMISS passed: keyboard focus and outside pointer');
   await size(320,640);await click('main .reader-panel .reader-more summary');await overflow();await click('main .reader-panel .reader-more summary');await size(390,844);
   await textButton('返回清單','main .reader-panel .reader-end');await until(()=>visible('main .lesson-list'));
   assert.equal(await ev("document.activeElement.matches('.lesson-row[data-record-id]')"),true,'return restores selected row focus');await openSample();
@@ -346,9 +350,13 @@ try{
   const moreGeometry=()=>ev("(()=>{const d=document.querySelector('dialog[open]'),a=d.querySelector('.edit-dialog-actions').getBoundingClientRect(),b=d.querySelector('.editor-more summary').getBoundingClientRect();return {height:a.height,width:b.width}})()");
   const closedMore=await moreGeometry();await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));
   const openMore=await moreGeometry();assert.ok(Math.abs(openMore.height-closedMore.height)<=1&&Math.abs(openMore.width-closedMore.width)<=1&&openMore.width<180,'more menu must not grow or push editor content');
-  await click('dialog[open] .editor-more summary');await until(()=>ev("!document.querySelector('.editor-more[open]')"));
+  await ev("document.querySelector('dialog[open] .editor-more-items button').focus()");await escape();await until(()=>ev("!document.querySelector('.editor-more[open]')&&!!document.querySelector('dialog.edit-dialog[open]')"));
+  assert.equal(await ev("document.activeElement.matches('dialog[open] .editor-more summary')"),true,'Escape closes only the menu and restores focus');
   const interaction=await endInteractionSample();console.log('EDITOR_INTERACTION_METRICS '+JSON.stringify(interaction));
   assert.ok(interaction.frames>10&&interaction.nonIncreasing===0&&interaction.medianMs>0&&interaction.medianMs<=34&&interaction.p95Ms<=150&&interaction.maxMs<350&&interaction.longTaskSupported&&interaction.maxTaskMs<350,'editor synthetic motion and long-task budgets');
+  await click('dialog[open] .editor-more summary');await wait(80);
+  await ev("document.querySelector('dialog[open] .plain-field').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'}))");await until(()=>ev("!document.querySelector('.editor-more[open]')&&!!document.querySelector('dialog.edit-dialog[open]')"));
+  console.log('EDITOR_MORE_DISMISS passed: keyboard focus, modal remains open, outside pointer');
   // Reduced motion keeps disclosure state synchronous and suppresses the animation.
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await click('dialog[open] .editor-meta summary');assert.equal(await ev("document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"),true);

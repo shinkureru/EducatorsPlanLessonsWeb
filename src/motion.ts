@@ -60,7 +60,7 @@ export function animatePage(content:HTMLElement){
 export function revealTheme(active:RefObject<ViewTransition|null>,apply:()=>void){
  const root=document.documentElement;
  if(active.current){active.current.skipTransition();apply();return;}
- if(reduced()){apply();return;}
+ if(reduced()||document.hidden){apply();return;}
  if(typeof document.startViewTransition!=='function'||!CSS.supports('mask-image','linear-gradient(black,transparent)')||innerWidth*innerHeight*devicePixelRatio**2>8500000){
   apply();const heading=document.querySelector<HTMLElement>('.main .page-heading');
   if(heading)play(heading,[{opacity:.85},{opacity:1}],{duration:180,easing:'ease-out'});return;
@@ -69,11 +69,21 @@ export function revealTheme(active:RefObject<ViewTransition|null>,apply:()=>void
  root.dataset.themeReveal='sweep';
  const media=preference();
  const stop=()=>{if(media.matches)active.current?.skipTransition();};
- const resize=()=>active.current?.skipTransition();
- const visibility=()=>{if(document.hidden)resize();};
- const clear=()=>{media.removeEventListener('change',stop);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);delete root.dataset.themeReveal;};
+ const interrupt=()=>active.current?.skipTransition();
+ const visibility=()=>{if(document.hidden)interrupt();};
+ // The snapshot must yield to live content as soon as the user interacts.
+ const action=(e:Event)=>{if(!(e.target instanceof Element&&e.target.closest('[data-theme-toggle]')))interrupt();};
+ const key=(e:globalThis.KeyboardEvent)=>{if(e.key==='Shift'||e.key==='Control'||e.key==='Alt'||e.key==='Meta')return;if((e.key==='Enter'||e.key===' ')&&e.target instanceof Element&&e.target.closest('[data-theme-toggle]'))return;interrupt();};
+ const clear=()=>{
+  media.removeEventListener('change',stop);window.removeEventListener('resize',interrupt);document.removeEventListener('visibilitychange',visibility);
+  document.removeEventListener('pointerdown',action,true);document.removeEventListener('click',action,true);document.removeEventListener('keydown',key,true);
+  window.removeEventListener('wheel',interrupt,true);window.removeEventListener('touchmove',interrupt,true);window.removeEventListener('scroll',interrupt,true);
+  delete root.dataset.themeReveal;
+ };
  try{
-  const t=document.startViewTransition(apply);active.current=t;media.addEventListener('change',stop);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);
+  const t=document.startViewTransition(apply);active.current=t;media.addEventListener('change',stop);window.addEventListener('resize',interrupt);document.addEventListener('visibilitychange',visibility);
+  document.addEventListener('pointerdown',action,true);document.addEventListener('click',action,true);document.addEventListener('keydown',key,true);
+  for(const type of ['wheel','touchmove','scroll'])window.addEventListener(type,interrupt,{capture:true,passive:true});
   void t.ready.catch(()=>{});void t.updateCallbackDone.catch(()=>{});void t.finished.catch(()=>{}).finally(()=>{if(active.current===t){active.current=null;clear();}});
  }catch{clear();apply();}
 }

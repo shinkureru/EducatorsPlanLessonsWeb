@@ -1,4 +1,4 @@
-# v0.8.2 正式交付前驗收（Release candidate）
+# v0.8.3 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -31,3 +31,5 @@
 - [ ] v0.8.1 離線遷移演練：CI 以合成 schema 5 SQLite 檔案備份、升級、在獨立檔案復原及重新升級；比對所有舊表、revision、外鍵、筆記歸屬及舊客戶端衝突/配額回滾，驗證遷移筆記 ZIP v2 格式。實際 D1 migration history、R2 實體檔案、雲端備份復原仍必須獨立驗收；不可將 SQLite 檔案複製當成 D1 復原指令。
 
 - [ ] v0.8.2 Aurora Sweep：桌機／手機側欄 Workspace 與控制共列、首項功能緊貼，不恢復品牌空盒；雙向明暗以 720ms 斜向柔邊色帶掃過，快速重複操作、原地捲動、切換系統減少動態、resize 與不支援遮罩/高像素成本回退。真機視覺及幀時間另行驗收，Chromium 不保證 60/120 FPS。
+
+- [ ] v0.8.3 Sweep 操作優先：轉場途中捲動、觸控滑動、點選功能、鍵盤操作或路由變更，應立即讓位給實際頁面；非主題操作不被攔截，快速連點主題維持最後意圖。CI 每輪獨立 rAF，拒絕非遞增時間戳，記錄中位、p95 幀間隔及長間隔；是合成整輪交互樣本，不是實機 FPS 或單次動畫耗時。

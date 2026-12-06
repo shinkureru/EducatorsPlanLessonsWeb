@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.2｜Aurora Sweep 與導覽頂部精修
+更新：2026-12-06｜v0.8.3｜Aurora Sweep 操作優先與量測修正
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -229,3 +229,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 使用者選 Aurora Sweep，取代原硬邊圓形 reveal。原生 View Transition 仍作底層快照引擎，視覺改為 720ms 斜向雙柔邊 CSS mask，舊/新快照互補遮罩的過渡區露出薄荷/淡紫/淡藍漸層，暗色使用低亮度配色。無全頁 blur、WebGL、粒子或新增動畫套件；mask-position 可能觸發繪製，不能保證純 GPU 或真機 60/120 FPS。設計選擇：固定左上至右下掃掠，雙向同節奏。
 - 保留快速連點最終意圖、即時 reduced motion、8.5MP 高像素成本與不支援 View Transition/mask 的標題淡入回退；新增 resize/背景分頁中止與清理。原草稿、鍵盤焦點、游標光暈、單一垂直捲動、粉圓及選取規則不變。
 - Chromium Demo 增加實際 sweep CSS 動畫、快速切換後無殘留、禁用 native transition 回退、桌機/手機頂部緊湊幾何及原三輪 frame timing。維持原 JS/CSS/font budgets，無依賴/schema/API/資料變更。CI 以本 PR 為準；使用者需 Demo 驗收實際視覺與 Safari/Android/120Hz 流暢度。自行 Merge 後只發布 Demo，不部署 Production/Staging。
+
+## v0.8.3 Aurora Sweep 操作優先與量測修正
+- PR #26 已 Merge main aa489a820ccbbe86c36fc0b9220e7d56287ed36c；PR Verify 47593732471、main Verify 47594050833 / Demo 47594050775 成功。無未合併 PR。main CI job 145906810947 production initial JS raw 300225/gzip 97077、CSS raw 56312/gzip 12182 bytes；原三輪 frame median 17/0/0 ms，後兩輪存在重複 timestamp（前輪 rAF callback 可能被下一輪共用旗標復活），不可採為 FPS 證據。
+- 保留使用者選定 720ms 左上至右下雙柔邊 Aurora Sweep、色帶、緊湊側欄與全部原規範。本批自行選擇操作優先：快照在非主題 pointerdown/click、鍵盤（純 modifier 例外）、wheel/touchmove/scroll、路由變更時 skipTransition，不 preventDefault、不攔截事件；主題按鈕 data-theme-toggle 保留 rapid intent 處理。所有新監聽只在轉場期間存在且清除，背景分頁不啟動 sweep。無全頁 blur、CSS 或依賴增加。
+- Chromium Demo 新增暫停 sweep 後觸發 wheel/pointer/即時 reduced-motion，驗證最終主題與清理，避免自然完成造成假陽性。每輪 rAF 使用獨立陣列識別與明確 cancel，拒絕非遞增 timestamp/0 中位；新增 p95 幀間隔，保留既有最大間隔門檻。數值屬 CI 整輪操作樣本，非真機 FPS，未宣稱性能提升幅度。
+- 無 schema/API/資料/CSS/budget 變更。CI 以本 PR 為準，使用者自行 Merge 後發布 Demo；實機 Safari/Android/120Hz 視覺與真實 Staging 仍待驗收，不部署 Production/Staging。

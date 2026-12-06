@@ -1,7 +1,7 @@
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import {explainOperation,invalidateLists} from './apiClient';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,Plus,Search,Save,Trash2,RefreshCw,Copy,BookOpen,Clipboard,CheckCircle2} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
 import EditDialog from './EditDialog';
@@ -57,6 +57,9 @@ export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;n
  const shown=calendar?rows.filter(e=>e.scheduled_date===selected).sort((a,b)=>(a.start_time||'99:99').localeCompare(b.start_time||'99:99')||a.title_md.localeCompare(b.title_md)):rows;
  const counts=new Map<string,number>();if(calendar)for(const r of rows)if(r.scheduled_date)counts.set(r.scheduled_date,(counts.get(r.scheduled_date)||0)+1);
  const chooseMode=(next:'month'|'week')=>{setAnchor(selected);setMode(next);};
+ // Reset the reader on departure, but preserve in-progress modal drafts and filters.
+ const leftCollection=useRef(false);
+ useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setDraft(null);original.current=null;setError('');leftCollection.current=false;},[active,editing,busy,opening]);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}

@@ -1,7 +1,7 @@
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import {explainOperation,invalidateLists} from './apiClient';
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Plus,Search,RefreshCw,ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
 import EditDialog from './EditDialog';
@@ -35,6 +35,9 @@ export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:st
  async function save(){if(!draft||!draft.body_md.trim()){setError('請先輸入筆記內容。');return;}await run(async()=>{const n=draft.revision?await workspaceApi.updateHistory(draft):await workspaceApi.createHistory({id:draft.id,slot:draft.slot,body_md:draft.body_md});setSelected(n);setDraft(null);setDirty(false);setQuery('');setInput('');setPage(1);if(slot==='home')setFilter('');changed();notify('筆記已儲存，可在歷史紀錄查看');});}
  async function remove(){if(!selected||!await ask(deletion('這筆筆記將永久刪除，且無法復原。')))return;await run(async()=>{await workspaceApi.removeHistory(selected);setSelected(null);changed();notify('筆記已刪除');});}
  function backToList(){if(lock.current||draft)return;setSelected(null);setError('');}
+ // Reset the reader on departure, but preserve in-progress modal drafts and filters.
+ const leftCollection=useRef(false);
+ useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(draft){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setSelected(null);setError('');leftCollection.current=false;},[active,draft,busy,opening]);
  const reading=opening||!!selected;const rememberList=useReadingNavigation(active,reading);
  return <section data-reading={reading} className={'cloud-note note-history '+(slot==='focus'?'note-compact':'')} aria-label={label}>
  <div className="glass-section collection-list note-collection" hidden={reading}><div className="note-history-head"><button className="primary" disabled={busy} onClick={()=>create()}><Plus size={17}/>新增筆記</button>{slot==='home'&&<button className="secondary" disabled={busy} onClick={()=>create('focus')}><Plus size={17}/>新增快速筆記</button>}<button className="icon" aria-label="重新載入筆記" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></div>

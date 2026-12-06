@@ -1,7 +1,7 @@
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import {explainOperation,invalidateLists} from './apiClient';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Plus,Search,Star,Save,Trash2,Upload,Download,Link2,RefreshCw,ChevronLeft,ChevronRight,FileText,Film} from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
 import EditDialog from './EditDialog';
@@ -43,6 +43,9 @@ export default function ResourceLibrary({active,kind,notify}:{active:boolean;kin
  async function upload(file:File){if(!draft?.revision||dirty)return;await run(async()=>{const f=await prepareImage(file,keep);await resourceApi.upload(draft.id,f);const r=await resourceApi.get(draft.id);setAttachments(r.files);originalAttachments.current=r.files;notify('附件已上傳');});}
  async function deleteFile(id:string){if(!draft||!await ask(deletion('此附件將永久刪除，無法復原。')))return;await run(async()=>{await resourceApi.deleteFile(id);setAttachments(a=>a.filter(f=>f.id!==id));originalAttachments.current=originalAttachments.current.filter(f=>f.id!==id);notify('附件已移除');});}
  const input=(k:'title_md'|'body_md'|'category_md'|'tags_md',label:string,maxBytes:number)=>draft&&<MarkdownEditor key={draft.id+k} value={draft[k]} onChange={v=>change({[k]:v})} label={label} notify={notify} maxBytes={maxBytes} storageLabel={dirty?'尚未儲存':demo?'展示模式':'已儲存'}/>;
+ // Reset the reader on departure, but preserve in-progress modal drafts and filters.
+ const leftCollection=useRef(false);
+ useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setDraft(null);original.current=null;setError('');setAttachments([]);originalAttachments.current=[];leftCollection.current=false;},[active,editing,busy,opening]);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  function backToList(){if(lock.current||editing)return;setDraft(null);setAttachments([]);original.current=null;setError('');}

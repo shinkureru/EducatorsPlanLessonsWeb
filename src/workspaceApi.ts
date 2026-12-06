@@ -1,7 +1,7 @@
 import {jsonRequest} from './apiClient';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
-import {sampleNote} from './demoSamples';
+import {sampleNote,sampleQuickNote} from './demoSamples';
 import type {Draft} from './lessonApi';
 import type {Resource,Attachment} from './resourceApi';
 import type {Entry} from './plannerApi';
@@ -15,7 +15,7 @@ const local:Record<Slot,Note>={home:publicDemo?{body_md:sampleNote,revision:1}:{
 function call<T>(p:string,m='GET',body?:unknown):Promise<T>{return jsonRequest<T>('/api/'+p,m,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},30000);}
 
 const history=new Map<string,HistoryNote>();
-if(publicDemo){const id='00000000-0000-4000-8000-000000000401',now=new Date().toISOString();history.set(id,{id,slot:'home',body_md:sampleNote,revision:1,created_at:now,updated_at:now});}
+if(publicDemo){const id='00000000-0000-4000-8000-000000000401',now=new Date().toISOString();history.set(id,{id,slot:'home',body_md:sampleNote,revision:2,created_at:now,updated_at:now});const quick='00000000-0000-4000-8000-000000000402';history.set(quick,{id:quick,slot:'focus',body_md:sampleQuickNote,revision:1,created_at:'2026-11-26T08:00:00Z',updated_at:'2026-11-26T08:00:00Z'});}
 export const workspaceApi={
  async listHistory(slot:Slot|'',q:string,page:number):Promise<{items:HistorySummary[];hasMore:boolean}>{if(!demo)return call('notes/history?'+new URLSearchParams({slot,q,page:String(page)}));const a=[...history.values()].filter(n=>(!slot||slot===n.slot)&&n.body_md.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)||b.id.localeCompare(a.id));return {items:a.slice((page-1)*20,page*20).map(({body_md,...n})=>({...n,excerpt:body_md.slice(0,200)})),hasMore:a.length>page*20};},
  async getHistory(id:string):Promise<HistoryNote>{if(!demo)return (await call<{note:HistoryNote}>('notes/history/'+id)).note;const n=history.get(id);if(!n)throw new ApiError(404,'not_found');return {...n};},

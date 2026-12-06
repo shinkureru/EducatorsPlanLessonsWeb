@@ -2,13 +2,13 @@ import {jsonRequest,authenticatedFetch} from './apiClient';
 import {boundedImage,canPreview,dimensions} from './lib/imagePreview.mjs';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
-import {sampleLessonId} from './demoSamples';
+import {sampleLessonId,sampleResources} from './demoSamples';
 export type Kind='material'|'film';
 export type Resource={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;url:string;favorite:number;lesson_id:string|null;revision:number};
 export type ResourceSummary=Pick<Resource,'id'|'kind'|'title_md'|'category_md'|'tags_md'|'favorite'|'revision'>;
 export type Attachment={id:string;filename:string;media_type:string;size_bytes:number;state:string};
 const records=new Map<string,Resource>(),files=new Map<string,{resource:string;file:File;meta:Attachment}>();
-if(publicDemo){for(const [i,kind,title,body] of [[1,'material','故事結構練習素材','## 教材說明\n\n觀察故事人物、事件與轉折。\n\n- 開端\n- 發展\n- 結局'],[2,'film','短片觀察與作文練習','## 引導提問\n\n如果主角做出不同選擇，結局會改變嗎？\n\n## 作文題目\n\n那次勇敢的決定']] as const){const id='00000000-0000-4000-8000-00000000020'+i;records.set(id,{id,kind,title_md:title,body_md:body,category_md:'國語',tags_md:'示範教材',url:'',favorite:0,lesson_id:sampleLessonId,revision:1});}}
+if(publicDemo)sampleResources.forEach((s,i)=>{const id='00000000-0000-4000-8000-00000000020'+(i+1);records.set(id,{id,kind:s.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n示範教材',url:'',favorite:i===0?1:0,lesson_id:sampleLessonId,revision:2});});
 const max=10*1024*1024;
 function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>):Promise<T>{return jsonRequest<T>('/api/'+path,method,body,headers,45000);}
 

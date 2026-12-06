@@ -38,7 +38,7 @@ function readPref(key:string,fallback:string){try{return localStorage.getItem(ke
 function writePref(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* appearance remains in memory */}}
 export default function App(){
  const cloud=useCloudStatus();
- const [theme,setTheme]=useState(()=>readPref('lesson-theme','light')==='dark'?'dark':'light');
+ const [theme,setTheme]=useState(()=>(document.documentElement.dataset.themeBoot==='true'?document.documentElement.dataset.theme:readPref('lesson-theme','light'))==='dark'?'dark':'light');
  const [left,setLeft]=useState(()=>clamp(Number(readPref('lesson-left','232'))||232,184,310));
  const [collapsed,setCollapsed]=useState(false),[mobileOpen,setMobileOpen]=useState(false),[mobileLayout,setMobileLayout]=useState(()=>window.matchMedia('(max-width: 900px)').matches);
  const drawerOpen=mobileLayout&&mobileOpen;
@@ -71,7 +71,7 @@ export default function App(){
   }
  },[drawerOpen]);
  useEffect(()=>{if(!drawerOpen)return;const previous=document.body.style.overflow;document.body.style.overflow='hidden';const close=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();setMobileOpen(false);}};window.addEventListener('keydown',close);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',close);};},[drawerOpen]);
- useLayoutEffect(()=>{document.documentElement.dataset.theme=theme;writePref('lesson-theme',theme);},[theme]);
+ useLayoutEffect(()=>{const root=document.documentElement;root.dataset.theme=theme;if(root.dataset.themeBoot==='true'){root.style.removeProperty('background-color');root.style.removeProperty('color-scheme');delete root.dataset.themeBoot;}writePref('lesson-theme',theme);},[theme]);
  useEffect(()=>{const timer=setTimeout(()=>writePref('lesson-left',String(left)),180);return()=>clearTimeout(timer);},[left]);
  useEffect(()=>()=>clearTimeout(toastTimer.current),[]);
  const notify=useCallback((msg:string,kind:'success'|'error'|'info'='success')=>{window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg,kind}}));setToastKind(kind);setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3200);},[]);

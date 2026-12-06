@@ -9,6 +9,8 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false;const writes=[];
+let holdEntry=false;const heldEntries=[];
+function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
  const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
@@ -21,9 +23,10 @@ const server=createServer((req,res)=>{
   const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
- const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
+ const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
  if(!file.startsWith(root+'/')||!existsSync(file)){res.writeHead(404);return res.end();}
- res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));
+ const send=()=>{if(res.destroyed)return;res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));};
+ if(holdEntry&&path.startsWith('/assets/')&&path.endsWith('.js')){heldEntries.push(send);return;}send();
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+prefix+'/',profile=mkdtempSync(join(tmpdir(),'lesson-chrome-'));
@@ -49,6 +52,19 @@ try{
  }else if(demo){
   await size(390,844);
   await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
+  // Block the actual app bundle on reload; verify the theme is already applied without React.
+  await ev("localStorage.setItem('lesson-theme','dark')");
+  holdEntry=true;
+  try{
+   await cdp('Page.reload',{ignoreCache:true});
+   await until(async()=>heldEntries.length>0&&await ev("document.documentElement.dataset.themeBoot==='true'&&document.documentElement.dataset.theme==='dark'&&document.querySelector('#root')?.childElementCount===0"));
+   assert.equal(await ev("getComputedStyle(document.documentElement).backgroundColor"),'rgb(21, 29, 29)','dark background before React');
+   assert.equal(await ev("getComputedStyle(document.documentElement).colorScheme"),'dark');
+  }finally{releaseEntries();}
+  await until(()=>visible('.demo-banner'));
+  assert.equal(await ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeBoot&&!document.documentElement.dataset.themeReveal&&!document.documentElement.style.backgroundColor"),true,'React handoff clears temporary styles without a theme transition');
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  console.log('THEME_STARTUP passed: saved dark before React, CSP-safe same-origin script, handoff and normal toggle');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
   assert.equal(await visible('.mobile-tabbar'),true,'phone bottom navigation visible');
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
@@ -304,4 +320,4 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }
-}finally{ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}
+}finally{releaseEntries();ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

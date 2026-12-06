@@ -328,13 +328,6 @@ try{
   await until(()=>ev("!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('MOTION_EXCLUSION passed: bounded page surfaces, paused shared selection cleared before theme');
-  // Reuse the shared cancellation scope after theme completion. A single input
-  // clears concurrent navigation/page animations, including frozen animations.
-  await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));
-  await ev("(()=>{document.querySelectorAll('[data-interaction-motion]').forEach(x=>x.getAnimations().forEach(a=>a.pause()));document.dispatchEvent(new Event('wheel',{bubbles:true}))})()");
-  await until(()=>ev("!document.querySelector('[data-interaction-motion], [data-nav-selection-layer]')"));
-  await click('.sidebar a[href$="#/notes"]');await until(()=>ev("document.querySelector('main').dataset.route==='/notes'"));await until(()=>ev("!document.querySelector('[data-interaction-motion]')"));
-  console.log('MOTION_SCOPE passed: concurrent motion interruption and subsequent navigation');
   // Smaller CSS viewport and higher device scale simulate enlarged desktop layout.
   await cdp('Emulation.setDeviceMetricsOverride',{width:1100,height:700,deviceScaleFactor:1.5,mobile:false});await wait(350);
   await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));
@@ -368,11 +361,17 @@ try{
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await click('dialog[open] .editor-meta summary');assert.equal(await ev("document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"),true);
   await click('dialog[open] .editor-meta summary');await cdp('Emulation.setEmulatedMedia',{features:[]});
-  // Shared input cancellation restores temporary inline state but leaves the disclosure open.
-  await click('dialog[open] .editor-meta summary');await until(()=>ev("!!document.querySelector('.editor-meta[data-interaction-motion=disclosure]')"));
-  await ev("(()=>{document.querySelector('.editor-meta').getAnimations().forEach(a=>a.pause());document.dispatchEvent(new Event('keydown',{bubbles:true}))})()");
-  await until(()=>ev("document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')&&!document.querySelector('.editor-meta').style.overflow"));
-  await click('dialog[open] .editor-meta summary');await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));
+  // The shared scope must interrupt an actually active, paused WAAPI animation
+  // on successive registrations, independent of route-dependent nav geometry.
+  for(const event of ['keydown','wheel']){
+   await click('dialog[open] .editor-meta summary');
+   await until(()=>ev("!!document.querySelector('.editor-meta[open][data-interaction-motion=disclosure]')"));
+   const state=await ev(`(()=>{const d=document.querySelector('.editor-meta[open][data-interaction-motion=disclosure]');if(!d)return null;const animations=d.getAnimations();if(!animations.length)return null;animations.forEach(a=>a.pause());const before={count:animations.length,overflow:d.style.overflow};document.dispatchEvent(new Event(${JSON.stringify(event)},{bubbles:true}));return {before,open:d.open,motion:!!d.dataset.interactionMotion,overflow:d.style.overflow,playStates:animations.map(a=>a.playState),dialogOpen:!!document.querySelector('dialog.edit-dialog[open]')};})()`);
+   assert.ok(state&&state.before.count>0&&state.before.overflow==='hidden','live disclosure before '+event+' '+JSON.stringify(state));
+   assert.ok(state.open&&state.dialogOpen&&!state.motion&&!state.overflow&&state.playStates.every(x=>x==='idle'),'shared interruption clears paused animation synchronously: '+event+' '+JSON.stringify(state));
+   await click('dialog[open] .editor-meta summary');await until(()=>ev("!document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"));
+  }
+  console.log('MOTION_SCOPE passed: repeated keydown/wheel cancellation, inline cleanup and disclosure state retained');
   // Rapid disclosure reversal and modal teardown must not leave inline clipping or live animations.
   await click('dialog[open] .editor-meta summary');
   await until(()=>ev("!!document.querySelector('.editor-meta[data-interaction-motion=disclosure]')"));

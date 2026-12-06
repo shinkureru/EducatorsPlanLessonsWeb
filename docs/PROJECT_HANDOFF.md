@@ -279,3 +279,6 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 ### PR #34 同批 CI 修正
 - 首次 Verify 47624318753/job 146002222679：unit、production build、受限網路 smoke、Demo build、FONT_STARTUP、原動效與新增 1100×700 DPR1.5 裁切/720 breakpoint 檢查均執行成功；在 browser-smoke.mjs line 267 切回1440px後呼叫僅適用手機的 route helper，找不到「開啟導覽」而中止。修正 helper 依900px media query 選擇抽屜或桌機直接導覽，驗證抽屜語意及清理、桌機選取狀態；保留原全部效能與 UI assertions，不跳過其餘測試。
 - 首輪 production initial JS 306579/99081、CSS56775/12268 bytes，受限 shell4002/FCP4016/note1810ms、fontStatus fallback；上一版2473/2488/711ms。仍在 gate 內但速度退步，後續優先研究更輕量的首屏粉圓預載，不把通過預算當作改善。Demo 三輪 P95 67/67/67ms。未確認完整 CI 或真機結果；維持 v0.9.0 與 PR #34，使用者自行 Merge，未部署。
+
+### PR #34 第二次 CI 修正
+- Verify 47627347835/job 146011726055：unit、production build 及容量通過；production Chromium responsive and synthetic performance smoke 在 line 379 首次導覽尚無 documentElement 時讀 dataset，引發 TypeError，未取得速度數據，Demo 及後續檢查尚未執行。統一 fontVisible poll，必須具備 html/root/h1、實際可見及有效 fontStatus 才通過；正常/延遲/恢復重整額外確認 performance.timeOrigin 已更新，避免舊頁面假陽性；主題啟動等待亦防空節點。不捕捉或忽略一般 JS 例外，不延長既有等待與效能上限。僅改測試與交接，不改正式程式、版本或部署；完整 CI 尚待重跑。

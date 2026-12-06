@@ -27,7 +27,7 @@ Environment variables 非秘密；不要在這裡放 token 或 email 名單。Gi
 
 ## 3. 初始鎖定部署
 Repository > Actions > Deploy Lesson Studio to Cloudflare > Run workflow。Branch main、mode bootstrap、access_confirmed 保持未勾，手動執行。
-流程：npm ci / tests / build / audit -> 生成忽略於 git 的 Wrangler JSON -> 確認 main SHA / Cloudflare D1 ID 與名稱 -> 執行 Wrangler migrations apply DB --remote（依 migration history，初次套用 0001～0005）-> deploy -> 匿名 smoke。
+流程：npm ci / tests / build / audit -> 生成忽略於 git 的 Wrangler JSON -> 確認 main SHA / Cloudflare D1 ID 與名稱 -> 執行 Wrangler migrations apply DB --remote（依 migration history，初次套用 0001～0007）-> deploy -> 匿名 smoke。
 bootstrap 強制不合法 ACCESS_AUD，即使存在 email Secret 也拒絕所有應用請求。預期首頁與 API 返回 503 configuration_required（若已有 Access，可能先被登入攔截）；此時不能正式使用。不要把 bootstrap 用於正常更新，會讓既有網站鎖定。部署 workflow 不因 PR 或 merge 自動執行。
 確認 Cloudflare Workers & Pages 出現 lesson-studio、D1 資料表出現、R2 公開 URL 仍 disabled。首次真實部署的 API token/網路/服務行為以 Actions 日誌為準；若失敗先檢查哪一步，migration/部署可能已部分完成，不要刪除資料庫。勿貼含憑證的 log。
 

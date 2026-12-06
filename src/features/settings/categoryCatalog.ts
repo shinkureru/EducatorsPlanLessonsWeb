@@ -5,7 +5,7 @@ export type Catalog={names:string[];revision:number};
 export const categoryEvent='lesson:categories-changed';
 let memory:Catalog={names:publicDemo?['高三國語文']:[],revision:0};
 const copy=(v:Catalog):Catalog=>({names:[...v.names],revision:v.revision});
-export async function getCategories():Promise<Catalog>{return demo?copy(memory):jsonRequest<Catalog>('/api/categories');}
+export async function getCategories():Promise<Catalog>{const v=demo?copy(memory):await jsonRequest<Catalog>('/api/categories');if(!validCategoryUpdate(v))throw new ApiError(503,'invalid_category_response');return v;}
 export async function saveCategories(v:Catalog):Promise<Catalog>{
  if(!validCategoryUpdate(v))throw new ApiError(400,'invalid_categories');
  let next:Catalog;

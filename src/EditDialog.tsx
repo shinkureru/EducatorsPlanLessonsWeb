@@ -6,6 +6,7 @@ import './editor-layout.css';
 import {morphDialog,toggleDisclosure,cancelInteractionMotion} from './motion';
 export function EditorMore({children,busy=false}:{children:ReactNode;busy?:boolean}){
  const ref=useRef<HTMLDetailsElement>(null);
+ useEffect(()=>{const outside=(e:globalThis.PointerEvent)=>{const d=ref.current;if(d?.open&&e.target instanceof Node&&!d.contains(e.target))d.open=false;};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[]);
  return <details ref={ref} className="editor-more" onKeyDown={e=>{if(e.key==='Escape'&&ref.current?.open){e.preventDefault();e.stopPropagation();cancelInteractionMotion(ref.current);ref.current.open=false;ref.current.querySelector('summary')?.focus({preventScroll:true});}}}><summary className="secondary" aria-disabled={busy} onClick={e=>{e.preventDefault();if(!busy&&ref.current)ref.current.open=!ref.current.open;}}><MoreHorizontal size={16}/>更多</summary><div className="editor-more-items" onClick={e=>{const b=e.target instanceof Element?e.target.closest('button'):null;if(b&&!b.disabled&&ref.current){cancelInteractionMotion(ref.current);ref.current.open=false;if(document.activeElement===b)ref.current.querySelector('summary')?.focus({preventScroll:true});}}}>{children}</div></details>;
 }
 export function EditorMeta({children}:{children:ReactNode}){

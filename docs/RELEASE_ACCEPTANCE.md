@@ -1,4 +1,4 @@
-# v0.9.8 正式交付前驗收（Release candidate）
+# v0.9.9 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 7 migration、Worker dry run 全數成功。
@@ -63,3 +63,5 @@
 - [ ] v0.9.7 桌機首頁 1440×900、1920×1080 無額外文件捲軸，短視窗仍自然捲動；更多浮動選單開關不改工具列高度、窄視窗可操作；標題/標籤簡單文字、分類下拉、正文保留 Markdown 格式/匯入確認；分類設定新增/改名/刪除、Demo 重置、舊分類保留、私有 owner/revision 及 schema 7 migration。ZIP v2 獨立分類清單尚未納入，正式交付前補備份/還原及雲端實測。原效能/安全門檻不放寬。
 
 - [ ] v0.9.8 ZIP v3 分類清單：實際 Staging 匯出/匯入含未使用分類、空清單、舊文件分類保留、兩帳號隔離、同名合併、100 個超限未寫入、並行修改 revision 衝突、備份期間分類變更拒絕、舊 v1/v2 相容及中斷核對。合成 ZIP/SQLite 不代表正式雲端測試；原 schema 7、所有效能/資安 gate 維持。
+
+- [ ] v0.9.9 規劃編輯按需載入：static planner graph 不含 editor/preview，首次課程閱讀無 PlannerEditor 請求、首次編輯載入及耗時、四種其他規劃頁重用；原日曆、日期時間、關聯、分類、範本、提示詞及草稿流程保留。正文完整 Markdown、非正文原 plain controls；備份專用 CSS 延遲載入，確認正式備份畫面與容量進度樣式。原速度/容量/動畫 gate 不放寬，真機、Staging 待驗收。

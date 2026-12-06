@@ -31,3 +31,10 @@ test('resource and film collection excludes the shared editor from its static gr
  bundle['reader.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/resource list/);
  bundle['reader.js'].imports=[];bundle['main.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/static entry/);
 });
+
+test('all planner routes keep their common editor out of the static collection graph',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['planner.js']),'planner.js':chunk(module('/repo/src/Planner.tsx'),['reader.js'],false,['editor.js']),'reader.js':chunk(module('/repo/src/ReadDocument.tsx'),[],false,['preview.js']),'preview.js':chunk(module('/repo/src/MarkdownPreview.tsx')),'editor.js':chunk(module('/repo/src/features/planner/PlannerEditor.tsx'),['edit.js']),'edit.js':chunk(module('/repo/src/EditDialog.tsx'))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['reader.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/planner list/);
+ bundle['reader.js'].imports=[];bundle['main.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/static entry/);
+});

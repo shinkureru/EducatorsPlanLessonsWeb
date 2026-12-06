@@ -192,10 +192,13 @@ try{
   await click(outline+' summary');
   assert.equal(await ev("document.querySelector('main .note-reader .reader-outline summary').textContent.includes('85 個標題')"),true);
   assert.equal(await ev("document.querySelectorAll('main .note-reader .reader-outline nav button').length"),20);
+  // Keep a live reference and horizontal scroll state of the real Markdown table.
+  assert.equal(await ev("(()=>{const table=document.querySelector('main .note-reader .markdown-table-scroll');table.scrollLeft=60;window.__readerTable={node:table,left:table.scrollLeft};return table.scrollLeft>0})()"),true,'wide table has horizontal scroll');
   await textButton('下一頁',outline);assert.equal(await ev("document.querySelector('main .note-reader .reader-outline nav button').textContent"),'長篇段落 21');
   const searchOutline=async(value)=>{await ev(`(()=>{const e=document.querySelector('main .note-reader input[aria-label="搜尋本篇目錄"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
   await searchOutline('找不到');await until(()=>ev("document.querySelector('main .note-reader .reader-outline [role=status]').textContent.includes('沒有符合')"));
   await searchOutline('重複標題');await until(()=>ev("document.querySelectorAll('main .note-reader .reader-outline nav button').length===2"));
+  assert.equal(await ev("(()=>{const table=document.querySelector('main .note-reader .markdown-table-scroll'),previous=window.__readerTable;delete window.__readerTable;return table===previous.node&&table.scrollLeft===previous.left})()"),true,'outline pagination and search preserve Markdown table node and scroll');
   await click(outline+' nav button:last-child');
   assert.equal(await ev("document.activeElement===document.querySelectorAll('main .note-reader .markdown h2')[75]"),true,'duplicate headings retain identity');
   await textButton('回到本篇目錄','main .note-reader');assert.equal(await ev("document.activeElement.matches('.reader-outline summary')"),true);
@@ -206,7 +209,7 @@ try{
    assert.equal(await ev("(()=>{const p=document.querySelector('main .note-reader .markdown pre'),t=document.querySelector('main .note-reader .markdown-table-scroll');return p.scrollWidth>p.clientWidth&&t.scrollWidth>t.clientWidth})()"),true,'wide content stays in local horizontal scrolling');
   }
   await size(390,844);await textButton('回到本篇目錄','main .note-reader');await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===5"));
-  console.log('LONG_READER passed: 85 headings, pagination, search, duplicate identity, five viewport sizes, local overflow');
+  console.log('LONG_READER passed: 85 headings, pagination, search, preserved table identity and scroll, duplicate identity, five viewport sizes, local overflow');
   console.log('Demo note history: dedicated notes, both sources, create, edit, duplicate, delete and filter');
   await route('/lessons');await until(()=>visible('main .lesson-rows .lesson-row'));
   await ev(`(()=>{const input=Array.from(document.querySelectorAll('main input[aria-label="搜尋教案"]')).find(x=>x.getClientRects().length);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'no-fixture-zz-123');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);

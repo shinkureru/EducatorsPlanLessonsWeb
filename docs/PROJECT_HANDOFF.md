@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.5｜教案編輯按需載入
+更新：2026-12-06｜v0.9.6｜教材與影片編輯按需載入
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -307,3 +307,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #38 Verify 47642113967、Merge main edac569e4edde4f9b391c3feb8b7862210f08e4c、main Verify 47642545186 / Demo 47642545105 全數成功，無未合併 PR。main job 146059967132 production JS303194/97923、CSS56775/12268、lazy JS279044/96312、lazy CSS2024/760 bytes；受限 shell3269/FCP3260/note429ms、fallback timeout648ms、font requests1/1；v0.9.3 shell3310/FCP3264/note855ms。Demo 首次筆記編輯317ms/1 request；三輪 median17/P95 50/50/50/max67/83/83ms，editor P95 17/max300ms。單次合成測試，非真機保證。
 - 延續筆記分類，自行選擇教案編輯 UI 拆分為 src/features/lessons/LessonEditor.tsx，原 JSX、欄位與操作保留，LessonLibrary 管理所有草稿、資料、確認及導覽。首次載入使用現有 Skeleton、取消及 ChunkBoundary；首次編輯可能延遲，其他功能不變。新增 Rollup 靜態教案依賴 gate 及傳遞依賴測試、Chrome 首次讀者無 LessonEditor 請求/編輯後有請求/取消及耗時紀錄。原動效及其測試不放寬；更新目錄指南。
 - 無新增依賴、動畫、API/schema/資料/CSP、正式部署或預算放寬。CI 以本 PR 為準；未確認新版速度及真機、實際 zoom、投影、Staging，使用者自行 Merge。
+
+## v0.9.6 教材與影片編輯按需載入
+- PR #39 Verify 47643098365、Merge main e9aed5885211729edfb73509d9af61e8fc33d1dc、main Verify 47644574159 / Demo 47644574153 全數成功，無未合併 PR。main job 146066433500 production initial JS303332/98005、CSS56775/12268、lazy JS281181/97917、lazy CSS2024/760 bytes；staging lazy JS285313/99979。受限 shell3276/FCP3244/note739ms、fallback timeout684ms、font requests1/1；v0.9.4 3269/3260/429ms，筆記回升。Demo 首次筆記312ms、教案321ms，各1 request；三輪 median17/P95 34/33/33/max50/83/67ms，editor P95 17/max200ms。單次合成非真機保證。
+- 自行選定教材、影片共用 ResourceEditor 拆至 src/features/resources/ResourceEditor.tsx，保留原 JSX、欄位、資料操作；ResourceLibrary 持有草稿、確認、附件、關聯教案與原上傳壓縮/安全 HTTPS 邏輯，透過 props 傳遞，僅 file input ref 移到視窗內。首次編輯等待可取消，使用既有 Skeleton/ChunkBoundary。建置統一 note/lesson/resource graph 檢查且入口禁止 editor/preview；單元測試靜態傳遞與入口違例，Chrome 驗證教材首次閱讀未請求、首次編輯請求與耗時、影片共用 chunk，原附件流程測試保留。首次編輯可能額外等待，未證明新版加速。
+- 無新增套件、動畫、CSS、資料/API/schema/CSP 或正式部署，原容量/速度/幀時間/草稿與資安 gate 不放寬。CI 以本 PR 為準，真機、實際 zoom、投影及 Staging 未驗收；使用者自行 Merge。

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.10.0｜共用更多選單與樣式整理
+更新：2026-12-06｜v0.10.1｜動畫生命週期與效能整理
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -335,3 +335,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #43 Verify 47652401324、Merge main 34b0b7a8a3a8a21fd12a5a45d20e4fb23f311364、main Verify 47654240436 / Demo 47654240370 全數成功。job 146096911908 production initial JS303574/98070、CSS56325/12184、lazy JS292728/104683、lazy CSS3192/1375 bytes；staging lazy JS297085/106818。受限 shell3280/FCP3260/note441ms、fallback timeout610ms、字型1/1；三輪 median17/P95 50/50/33/max83/83/67ms，editor P95 17/max200ms；首次 planner 編輯321ms/1 request。相較 v0.9.8 首屏略慢、筆記及動畫量測改善，非真機保證。
 - 自選小批共用元件整理：MoreActions.tsx 統一 ReaderToolbar/EditorMore，保留 native details/summary、原 class/文字/icon尺寸、既有動效與各 action。外部 pointerdown 僅開啟期間註冊（toggle/卸載清除），Escape 在選單內攔截並還原焦點，操作後關閉不搶走已轉移至外部的焦點，點外部不強制焦點回跳，busy 禁止開啟但可關閉；DOM contains 防 portal 內 action 被誤認為選單 action。保留讀者 projection ref 與原編輯 modal/draft。Chrome 新增兩種選單 Escape/焦點、外部 pointer、編輯視窗不被關閉，原幾何/投影/確認與效能測試保留。右欄已不存在，移除舊 right-panel/right-toggle/right-resizer/focus-drawer-header 專用 CSS，保留仍使用的 focus-card、手機 safe-area。未搬動 motion.ts，下一批再整理動效生命週期。
 - 無新依賴、動畫、schema/API/資料、正式部署或預算放寬；實際打包與新版 CI 待驗證，真機觸控/鍵盤、Staging、雲端備份未驗收。使用者自行 Merge，不部署 Production/Staging。
+
+## v0.10.1 動畫生命週期與效能整理
+- PR #44 Verify 47655468037、Merge main afc45a7876a8facdaeb708586a7bdc9d78031d10、main Verify 47655907154 / Demo 47655907108 全數成功。job 146102121304 production initial JS303574/98063、CSS56012/12118、lazy JS292601/104626、lazy CSS3192/1375 bytes；staging lazy JS296959/106855。受限 shell3271/FCP3260/note533ms、fallback timeout660ms、字型1/1；三輪 median17/P95 33/33/33/max67/67/50ms、editor P95 17/max200ms。READER_MORE_DISMISS / EDITOR_MORE_DISMISS 通過。合成非真機保證。
+- 自選小批動效整理：src/motion/interruptions.mjs 單一全域暫態 WAAPI 中斷 scope，原每動畫各 8 種 listeners 改為整組活躍動畫共用 8 種，第一個註冊/最後一個停止時釋放，保留原 capture/passive 與所有事件類型；cancel finally cleanup，重複 stop 安全。matchMedia lazy singleton 共用，原 spotlight/主題及 nav geometry 特殊中斷規則保留；未改動任何 keyframes/時長/easing/視覺、React 路由或 CSS。單元驗證 listeners 數與8種事件及重複週期；Chromium 暫停導航動畫後 wheel 清理/重新導航、暫停 disclosure 後 keydown 清理 overflow 保留 open，原 theme 排斥、zoom、reduced、快速反轉與 teardown 保留。實際效能改善待 CI，不能從監聽數推論 FPS。
+- 無新增套件、動畫、CSS、schema/API/資料、正式部署或預算放寬。真機、Safari/Android、投影、Staging 與實際雲端備份尚未驗收；使用者自行 Merge，不部署 Production/Staging。

@@ -1,6 +1,8 @@
 import {useCallback,useEffect,useRef,useLayoutEffect} from 'react';
 import type {PointerEvent,RefObject} from 'react';
-const preference=()=>window.matchMedia('(prefers-reduced-motion: reduce)');
+import {createInterruptionScope} from './motion/interruptions.mjs';
+let motionPreference:MediaQueryList|undefined;
+const preference=()=>motionPreference??=window.matchMedia('(prefers-reduced-motion: reduce)');
 const reduced=()=>preference().matches;
 export function useNavSpotlight(){
  const frame=useRef(0),pending=useRef<{element:HTMLElement;x:number;y:number}|null>(null),active=useRef<HTMLElement|null>(null);
@@ -76,18 +78,21 @@ export function revealTheme(active:RefObject<ViewTransition|null>,apply:()=>void
 /** Bounded, interruptible interaction motion. No per-frame JS or React renders. */
 function canMove(){return !reduced()&&!document.hidden&&!document.documentElement.dataset.themeReveal&&innerWidth*innerHeight*devicePixelRatio**2<=8500000;}
 const interactions=new Map<HTMLElement,()=>void>();
+let interruptionScope:ReturnType<typeof createInterruptionScope>|undefined;
+function ensureInterruptionScope(){
+ interruptionScope??=createInterruptionScope({document,window,media:preference()},()=>cancelInteractionMotion());
+ interruptionScope.start();
+}
 export function cancelInteractionMotion(root?:HTMLElement){for(const [el,stop] of [...interactions])if(!root||root===el||root.contains(el))stop();}
 function transient(el:HTMLElement,kind:string,frames:Keyframe[],duration:number,done:()=>void=()=>{}){
  interactions.get(el)?.();
  if(!canMove()||typeof el.animate!=='function'){done();return;}
- const media=preference();let animation:Animation;
+ let animation:Animation;
  try{animation=el.animate(frames,{duration,easing:'cubic-bezier(.22,.82,.25,1)'});}catch{done();return;}
  let live=true;
- const cancel=()=>{animation.cancel();cleanup();};
- const cleanup=()=>{if(!live)return;live=false;for(const event of ['pointerdown','keydown','wheel','touchmove'])document.removeEventListener(event,cancel,true);window.removeEventListener('resize',cancel);window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',cancel);media.removeEventListener('change',cancel);if(interactions.get(el)===cancel){interactions.delete(el);delete el.dataset.interactionMotion;}done();};
- interactions.set(el,cancel);el.dataset.interactionMotion=kind;
- for(const event of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(event,cancel,{capture:true,passive:true});
- window.addEventListener('resize',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',cancel);media.addEventListener('change',cancel);
+ const cancel=()=>{try{animation.cancel();}finally{cleanup();}};
+ const cleanup=()=>{if(!live)return;live=false;if(interactions.get(el)===cancel){interactions.delete(el);delete el.dataset.interactionMotion;}if(!interactions.size)interruptionScope?.stop();done();};
+ interactions.set(el,cancel);el.dataset.interactionMotion=kind;ensureInterruptionScope();
  void animation.finished.then(cleanup,cleanup);return cancel;
 }
 export function useNavSelection(ref:RefObject<HTMLElement|null>,route:string,mobile:boolean,collapsed:boolean,left:number){

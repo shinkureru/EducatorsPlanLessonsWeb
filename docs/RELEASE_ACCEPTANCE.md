@@ -1,4 +1,4 @@
-# v0.10.0 正式交付前驗收（Release candidate）
+# v0.10.1 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 7 migration、Worker dry run 全數成功。
@@ -67,3 +67,5 @@
 - [ ] v0.9.9 規劃編輯按需載入：static planner graph 不含 editor/preview，首次課程閱讀無 PlannerEditor 請求、首次編輯載入及耗時、四種其他規劃頁重用；原日曆、日期時間、關聯、分類、範本、提示詞及草稿流程保留。正文完整 Markdown、非正文原 plain controls；備份專用 CSS 延遲載入，確認正式備份畫面與容量進度樣式。原速度/容量/動畫 gate 不放寬，真機、Staging 待驗收。
 
 - [ ] v0.10.0 共用更多選單：讀者及編輯器 Escape 關閉後焦點還原、編輯器仍保持開啟、點擊外部關閉、原投影/匯出/列印/刪除確認與草稿保留；窄視窗浮動選單不擠版，清除右欄殘留 CSS。原容量、速度、動效、資料安全 gate 不放寬；真機鍵盤及觸控、Staging 待驗收。
+
+- [ ] v0.10.1 動效共用生命週期：單元測試一組監聽/全 8 種中斷/重複註冊釋放，Chromium 暫停 shared selection 後 wheel 清理及重新導覽、暫停 disclosure 後 keydown 清理 overflow 並維持 open；原 theme sweep、zoom、reduced motion、快速反轉、modal teardown、容量與幀時間門檻保留。真機及 Safari/Android 另驗收。

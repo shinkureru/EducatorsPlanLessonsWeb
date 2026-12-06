@@ -140,6 +140,10 @@ try{
   assert.equal(await visible('main .collection-list'),false,'collection hidden during reading');assert.equal(await visible('main .reader-back'),true);assert.equal(await ev("window.scrollY<=1"),true,'reader opens at top');await textButton('返回清單','main .reader-panel');await until(()=>visible('main .lesson-list'));await openSample();
   await until(()=>ev("Array.from(document.querySelectorAll('main .reader-body img.demo-figure')).some(x=>x.complete&&x.naturalWidth===800)"));
   assert.ok(await ev("parseFloat(getComputedStyle(document.querySelector('main .reader-body .markdown')).fontSize)>=17"));
+  await click('main .reader-panel .reader-more summary');await textButton('投影大字','main .reader-panel');await until(()=>ev("document.querySelector('main .reader-panel[data-projection=true]')&&parseFloat(getComputedStyle(document.querySelector('main .reader-body .markdown')).fontSize)>=22"));await overflow();
+  await size(320,640);await overflow();await size(1440,900);await overflow();assert.equal(await ev("parseFloat(getComputedStyle(document.querySelector('main .reader-body .markdown')).fontSize)"),28);
+  await click('main .reader-panel .reader-more summary');await textButton('投影大字','main .reader-panel');await until(()=>ev("!document.querySelector('main .reader-panel[data-projection]')&&parseFloat(getComputedStyle(document.querySelector('main .reader-body .markdown')).fontSize)===18"));await size(390,844);
+  console.log('PROJECTION_READER passed: toggle, mobile/desktop, normal reading restored');
   assert.equal(await visible('main .reader-body .markdown-table-scroll'),true,'table scroll container');
   await until(()=>visible('main .reader-panel .reader-outline summary'));
   assert.equal(await ev("document.querySelector('main .reader-panel .reader-outline').open"),false,'outline collapsed by default');
@@ -257,18 +261,29 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    assert.equal(await ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"),false,'reader should not show editor: '+path);
    await textButton(label,'main .reader-panel');await until(()=>visible('dialog[open] textarea'));await overflow();await textButton('取消編輯','dialog.edit-dialog[open]');await until(reader);await route('/');await route(path);await until(()=>visible('main .collection-list'));assert.equal(await reader(),false,'re-entry shows list: '+path);
   }
-  await route('/resources');if(await reader())await textButton('返回清單','main .reader-panel');await openSample();await textButton('編輯教材','main .reader-panel:not(.reader-behind)');await until(()=>visible('dialog.edit-dialog[open]'));
+  await route('/resources');if(await reader())await textButton('返回清單','main .reader-panel');await openSample();
+  const seedSelector='main .attachment-tile:has(img[alt="閱讀角空間與動線.png"])';
+  await until(()=>visible('main .attachment-tile'));await ev("document.querySelector('main .attachment-tile').scrollIntoView({block:'center'})");
+  await until(()=>ev("Array.from(document.querySelectorAll('main .attachment-preview img')).some(x=>x.complete&&x.naturalWidth===480&&x.src.startsWith('blob:')&&x.alt==='閱讀角空間與動線.png')"));
+  await click(seedSelector+' .preview-open');await until(()=>ev("document.querySelector('dialog.image-viewer[open] img')?.naturalWidth===800"));await escape();await until(()=>ev("!document.querySelector('dialog.image-viewer[open]')"));
+  await ev("(()=>{const click=HTMLAnchorElement.prototype.click;window.__seedDownload=null;HTMLAnchorElement.prototype.click=function(){window.__seedDownload={name:this.download,url:this.href};HTMLAnchorElement.prototype.click=click;};document.querySelector('.attachment-tile .attachment-row button').click()})()");
+  await until(()=>ev("window.__seedDownload?.name==='閱讀角空間與動線.png'&&window.__seedDownload.url.startsWith('blob:')"));
+  console.log('DEMO_ATTACHMENT passed: seeded real PNG, lazy thumbnail, original viewer, download link');
+  await textButton('編輯教材','main .reader-panel:not(.reader-behind)');await until(()=>visible('dialog.edit-dialog[open]'));
   await ev(`(async()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=320;const ctx=canvas.getContext('2d');ctx.fillStyle='#93a8c5';ctx.fillRect(0,0,640,320);const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));const input=document.querySelector('dialog.edit-dialog[open] input[accept="image/jpeg,image/png,image/webp,application/pdf"]');const dt=new DataTransfer();dt.items.add(new File([blob],'demo-preview.png',{type:'image/png'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await until(()=>ev("Array.from(document.querySelectorAll('dialog.edit-dialog[open] .attachment-row')).some(x=>x.textContent.includes('demo-preview'))"));
   await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
-  await until(()=>visible('main .attachment-preview'));await ev("Array.from(document.querySelectorAll('main .attachment-preview')).find(x=>x.getClientRects().length).scrollIntoView({block:'center'})");
+  await until(()=>visible('main .attachment-preview'));await ev("Array.from(document.querySelectorAll('main .attachment-tile')).find(x=>x.getClientRects().length&&x.textContent.includes('demo-preview')).scrollIntoView({block:'center'})");
   await until(()=>ev("Array.from(document.querySelectorAll('main .attachment-preview img')).some(x=>x.getClientRects().length&&x.complete&&x.naturalWidth===480&&x.naturalHeight===240&&x.src.startsWith('blob:'))"));
   console.log('Demo lazy attachment thumbnail verified: 480x240, local blob URL, no external image requests');
-  await click('main .attachment-preview .preview-open');await until(()=>visible('dialog.image-viewer[open]'));
+  await ev("Array.from(document.querySelectorAll('main .attachment-tile')).find(x=>x.getClientRects().length&&x.textContent.includes('demo-preview')).querySelector('.preview-open').click()");await until(()=>visible('dialog.image-viewer[open]'));
   await until(()=>ev("(()=>{const i=document.querySelector('dialog.image-viewer[open] img');return i?.complete&&i.naturalWidth===640&&i.naturalHeight===320&&i.src.startsWith('blob:');})()"));
   await textButton('原始尺寸','dialog.image-viewer[open]');await until(()=>visible('dialog.image-viewer .actual-size'));
   await overflow();await textButton('符合畫面','dialog.image-viewer[open]');await escape();await until(()=>ev("!document.querySelector('dialog.image-viewer[open]')"));
   console.log('Mobile image viewer: authenticated-path original, actual-size toggle, Escape close');
+  await textButton('編輯教材','main .reader-panel:not(.reader-behind)');await until(()=>visible('dialog[open]'));
+  await click('dialog[open] [aria-label="刪除 閱讀角空間與動線.png"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog[open] [aria-label=\"刪除 閱讀角空間與動線.png\"]')"));await textButton('取消編輯','dialog.edit-dialog[open]');await until(reader);
+  await route('/');await route('/resources');await openSample();assert.equal(await ev("Array.from(document.querySelectorAll('main .attachment-tile')).some(x=>x.textContent.includes('閱讀角空間與動線.png'))"),false,'deleted seed must not resurrect on re-entry');
 
   for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();assert.equal(await visible('.mobile-tabbar'),w<=600);assert.equal(await ev("document.querySelector('.right-panel')===null"),true);assert.equal(await ev("['.workspace','.main','.content','.sidebar','.nav-scroll'].every(s=>{const e=document.querySelector(s);return !e.getClientRects().length||!['auto','scroll'].includes(getComputedStyle(e).overflowY)||e.scrollHeight<=e.clientHeight+1;})"),true,'no nested vertical layout scrolling');}
   // A CDP reload acknowledgement is not a completed navigation. First settle

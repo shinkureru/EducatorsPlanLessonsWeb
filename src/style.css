@@ -189,3 +189,5 @@ html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:li
 @media(prefers-reduced-motion:reduce){.sidebar,.sidebar.mobile-open,.sidebar :is(a,.theme-btn)::before{transition:none!important}.sidebar :is(a,.theme-btn)::before{display:none}.sidebar a.active{animation:none!important}}
 
 .demo-figure{display:block;width:100%;max-width:800px;height:auto;border-radius:12px;margin:12px auto;object-fit:contain}.note-collection .section-heading h3{font-size:17px}
+
+@media screen{[data-projection] :is(.reader-body,.note-reader) .markdown,[data-projection].note-reader .markdown{font-size:clamp(22px,3vw,28px)}[data-projection] .markdown :is(h1,h2,h3){font-size:1.2em}[data-projection] .markdown .markdown-table-scroll table{font-size:clamp(18px,2.5vw,24px)}}

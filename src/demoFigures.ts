@@ -6,10 +6,13 @@ const diagrams={
  timeline:{title:'教學節奏｜50 分鐘',labels:['導入 10','閱讀 20','討論 15','收束 5'],art:'<rect x="65" y="160" width="134" height="100" rx="16" fill="#9abed2"/><rect x="199" y="160" width="268" height="100" fill="#a3cdbb"/><rect x="467" y="160" width="201" height="100" fill="#c5b3e0"/><rect x="668" y="160" width="67" height="100" rx="12" fill="#e5bc94"/>'},
  reflection:{title:'課後回饋｜虛構資料',labels:['主張辨識','證據引用','反方回應'],art:'<path d="M110 125V350H720" stroke="#667787" stroke-width="4" fill="none"/><rect x="165" y="155" width="110" height="195" rx="9" fill="#9abed2"/><rect x="345" y="205" width="110" height="145" rx="9" fill="#a3cdbb"/><rect x="525" y="245" width="110" height="105" rx="9" fill="#c5b3e0"/>'}
 } as const;
+const generated=new Map<string,string>();
 export function demoFigure(url:string){
  const key=url.slice('demo-figure:'.length);
  if(!url.startsWith('demo-figure:')||!Object.hasOwn(diagrams,key))return '';
+ const cached=generated.get(key);if(cached)return cached;
  const d=diagrams[key as keyof typeof diagrams],n=d.labels.length;
  const labels=d.labels.map((label,i)=>'<text x="'+(60+(i+.5)*680/n)+'" y="405" font-size="23" text-anchor="middle">'+label+'</text>').join('');
- return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450"><rect width="800" height="450" rx="22" fill="#f1f5f4"/><g fill="#233d4a" font-family="sans-serif"><text x="40" y="60" font-size="30" font-weight="bold">'+d.title+'</text><text x="40" y="90" font-size="18">LESSON STUDIO · 自製教學示意</text>'+d.art+labels+'</g></svg>');
+ const image='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450"><rect width="800" height="450" rx="22" fill="#f1f5f4"/><g fill="#233d4a" font-family="sans-serif"><text x="40" y="60" font-size="30" font-weight="bold">'+d.title+'</text><text x="40" y="90" font-size="18">LESSON STUDIO · 自製教學示意</text>'+d.art+labels+'</g></svg>');
+ generated.set(key,image);return image;
 }

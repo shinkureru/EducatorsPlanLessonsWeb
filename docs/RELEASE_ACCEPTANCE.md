@@ -1,4 +1,4 @@
-# v0.8.3 正式交付前驗收（Release candidate）
+# v0.8.4 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -33,3 +33,5 @@
 - [ ] v0.8.2 Aurora Sweep：桌機／手機側欄 Workspace 與控制共列、首項功能緊貼，不恢復品牌空盒；雙向明暗以 720ms 斜向柔邊色帶掃過，快速重複操作、原地捲動、切換系統減少動態、resize 與不支援遮罩/高像素成本回退。真機視覺及幀時間另行驗收，Chromium 不保證 60/120 FPS。
 
 - [ ] v0.8.3 Sweep 操作優先：轉場途中捲動、觸控滑動、點選功能、鍵盤操作或路由變更，應立即讓位給實際頁面；非主題操作不被攔截，快速連點主題維持最後意圖。CI 每輪獨立 rAF，拒絕非遞增時間戳，記錄中位、p95 幀間隔及長間隔；是合成整輪交互樣本，不是實機 FPS 或單次動畫耗時。
+
+- [ ] v0.8.4 明暗啟動：已儲存深色後重整，主應用 JS 未載入時背景應先套用深色；React 接手不觸發 sweep，清理暫時樣式，正常切換仍保留 Aurora Sweep。預設亮色與無法讀取 storage 的回退不變；外部同源腳本納入初始 JS budget 與 Staging 匿名探測。真實慢網路、初次 HTTP 請求前的瀏覽器空白頁、Safari 及裝置仍須驗收。

@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.8.3 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.8.4 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -47,3 +47,5 @@ Staging 驗收：部署後匿名探測實際打包入口、抽樣 JS/CSS/WOFF2 �
 資料完整性：CI 新增純合成 SQLite schema 5→6、封閉檔案備份／獨立復原、關聯保留、舊客戶端衝突與容量回歸。不等於真正 Cloudflare D1/R2 備份復原。
 
 Aurora Sweep 操作精修：非主題操作、捲動及路由變更可中止快照，避免遮住即時內容；CI 每輪獨立 rAF 幀間隔樣本，拒絕非遞增時間戳。
+
+主題啟動：同源小型 theme-init.js 於 React 前讀取已儲存外觀，交接後移除暫時樣式；保留 CSP 與既有預設亮色。啟動腳本列入初始 JS 預算，無額外字型或第三方服務。

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.3｜Aurora Sweep 操作優先與量測修正
+更新：2026-12-06｜v0.8.4｜主題啟動與載入體驗
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -235,3 +235,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 保留使用者選定 720ms 左上至右下雙柔邊 Aurora Sweep、色帶、緊湊側欄與全部原規範。本批自行選擇操作優先：快照在非主題 pointerdown/click、鍵盤（純 modifier 例外）、wheel/touchmove/scroll、路由變更時 skipTransition，不 preventDefault、不攔截事件；主題按鈕 data-theme-toggle 保留 rapid intent 處理。所有新監聽只在轉場期間存在且清除，背景分頁不啟動 sweep。無全頁 blur、CSS 或依賴增加。
 - Chromium Demo 新增暫停 sweep 後觸發 wheel/pointer/即時 reduced-motion，驗證最終主題與清理，避免自然完成造成假陽性。每輪 rAF 使用獨立陣列識別與明確 cancel，拒絕非遞增 timestamp/0 中位；新增 p95 幀間隔，保留既有最大間隔門檻。數值屬 CI 整輪操作樣本，非真機 FPS，未宣稱性能提升幅度。
 - 無 schema/API/資料/CSS/budget 變更。CI 以本 PR 為準，使用者自行 Merge 後發布 Demo；實機 Safari/Android/120Hz 視覺與真實 Staging 仍待驗收，不部署 Production/Staging。
+
+## v0.8.4 主題啟動與載入體驗
+- PR #27 已 Merge main d8d78857d6a8df6960f2f2defa77cf27d188bee5；PR Verify 47595368124、main Verify 47596576633 / Demo 47596576715 成功。main job 145914846755 三輪有效整輪 rAF intervals 128/140/138、中位 17/17/17ms、p95 33/33/33ms、最大 50/50/33ms（四捨五入）、>50ms 0、非遞增 0；production initial JS 301106/97257、CSS 56312/12182 bytes raw/gzip。非真機 FPS。
+- 無新 UI 回饋，延續 Aurora Sweep，自行選定深色重整啟動一致性。新增 public/theme-init.js（classic 同源腳本，head 中 %BASE_URL% 對應 Demo 與其他模式），僅讀 lesson-theme、預設亮色、storage 例外回退亮色；先套 dataset/themeBoot、背景與 color-scheme，React 初始化接手並移除暫時 inline style 與 marker，不啟動 sweep。保留原 720ms 主題切換與動態操作規範。新增一次小型同步請求，不放寬 CSP、不讀任何教材/帳號/憑證、不保證 HTTP 請求前無空白。
+- measure-build 驗證每種 base 路徑並將小腳本納入既有 initial JS raw/gzip 預算；Worker 原 auth/no-store 規則保留，Staging 匿名探測納入 /theme-init.js。新增 VM 測試、Worker/探測回歸；Chromium Demo 暫緩 app JS，檢查 React 前深色背景、接手清理、正常切換與原完整測試。CI 以本 PR 為準。
+- 無新依賴、CSS、schema、API 或正式資料變更；實際首屏、慢網路、Safari/Android/120Hz 仍需使用者真機驗收，Staging 未驗收。使用者自行 Merge 後發布 Demo；不執行遠端 check 或部署 Staging/Production。

@@ -1,7 +1,7 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {smoke} from './deploy-smoke.mjs';
-const fixedPaths=['/','/api/session','/api/health','/api/inventory'];
+const fixedPaths=['/','/api/session','/api/health','/api/inventory','/theme-init.js'];
 const safeName=/^[A-Za-z0-9_-]+\.(?:js|css|woff2)$/;
 /** Select real built entry, lazy JS (if present), CSS and WOFF2, not fictional filenames. */
 export function stagingPaths(html,names){
@@ -9,7 +9,7 @@ export function stagingPaths(html,names){
  const entry=html.match(/<script\b[^>]*\bsrc="\/assets\/([A-Za-z0-9_-]+\.js)"[^>]*>/)?.[1];
  const css=html.match(/<link\b[^>]*\bhref="\/assets\/([A-Za-z0-9_-]+\.css)"[^>]*>/)?.[1];
  const font=files.find(n=>n.endsWith('.woff2'));
- if(!entry||!css||!font||!files.includes(entry)||!files.includes(css))throw Error('Staging build assets missing; anonymous asset check cannot be skipped');
+ if(!html.includes('<script src="/theme-init.js"></script>')||!entry||!css||!font||!files.includes(entry)||!files.includes(css))throw Error('Staging build assets missing; anonymous asset check cannot be skipped');
  const lazy=files.find(n=>n.endsWith('.js')&&n!==entry);
  return [...fixedPaths,...[entry,lazy,css,font].filter(Boolean).map(n=>'/assets/'+n)];
 }
@@ -20,6 +20,7 @@ export async function smokeStaging(cfg,mode,html,names,fetcher=fetch){
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{
   const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+  if(!readFileSync(new URL('../dist/theme-init.js',import.meta.url),'utf8').trim())throw Error('Missing theme bootstrap');
   const names=readdirSync(new URL('../dist/assets/',import.meta.url),{withFileTypes:true}).filter(d=>d.isFile()).map(d=>d.name);
   if(process.argv[2]==='--validate-build'){
    console.log('Staging anonymous probe paths (local build only): '+stagingPaths(html,names).length);

@@ -25,3 +25,5 @@
 .editor-more-items{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 0;max-height:25dvh;overflow:auto}
 @media(max-width:900px){.edit-dialog{width:calc(100vw - 12px)}.edit-dialog .editor-body textarea{height:clamp(260px,50dvh,520px);min-height:200px}.compact-tools{min-height:44px}.editor-more>summary{min-height:44px}.editor-more-items{max-height:22dvh}}
 @media(max-width:380px){.editor-compact textarea{flex-basis:100%}.compact-tools{margin-block:0 4px}}
+
+.edit-dialog{animation:none;transform-origin:center}

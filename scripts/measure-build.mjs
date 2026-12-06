@@ -11,6 +11,7 @@ if(!html.includes('<script src="'+bootSrc+'"></script>'))throw Error('Early them
 js.add('theme-init.js'); // Include the extra blocking script in the existing initial JS budget.
 const sizes=xs=>[...xs].reduce((a,f)=>{const b=readFileSync(new URL(f,root));return {raw:a.raw+b.length,gzip:a.gzip+gzipSync(b).length};},{raw:0,gzip:0});
 const assets=readdirSync(new URL('assets/',root)),fonts=assets.filter(n=>/\.woff2?$/.test(n)).map(n=>'assets/'+n),fontCss=assets.filter(n=>n.startsWith('fonts-')&&n.endsWith('.css')).map(n=>'assets/'+n);const report={initialJS:sizes(js),initialCSS:sizes(css),fontFiles:fonts.length,woff2Bytes:sizes(fonts.filter(n=>n.endsWith('.woff2'))).raw,fontCSS:sizes(fontCss),initialFiles:[...js,...css]};
-console.log('LESSON_BUILD_METRICS '+JSON.stringify(report));
+const lazyJS=assets.filter(n=>n.endsWith('.js')&&!js.has('assets/'+n)).map(n=>'assets/'+n),lazyCSS=assets.filter(n=>n.endsWith('.css')&&!n.startsWith('fonts-')&&!css.has('assets/'+n)).map(n=>'assets/'+n);
+console.log('LESSON_BUILD_METRICS '+JSON.stringify({...report,lazyJS:sizes(lazyJS),lazyCSS:sizes(lazyCSS)}));
 if(report.initialJS.raw>400000||report.initialJS.gzip>125000||report.initialCSS.raw>57000||report.initialCSS.gzip>18000||report.fontFiles>250||report.woff2Bytes>4500000||report.fontCSS.raw>135000||report.fontCSS.gzip>55000)throw Error('Initial bundle budget exceeded');
 rmSync(new URL('.vite/',root),{recursive:true,force:true});

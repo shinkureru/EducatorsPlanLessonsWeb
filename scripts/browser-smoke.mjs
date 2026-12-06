@@ -58,6 +58,23 @@ try{
   await touch('.mobile-tabbar [aria-label="更多功能"]');await until(()=>visible('.sidebar.mobile-open'));await click('.sidebar .mobile-close');await until(()=>ev("!document.querySelector('.sidebar.mobile-open')"));
   assert.equal(await ev("Array.from(document.querySelectorAll('.mobile-tabbar a,.mobile-tabbar button')).every(e=>e.getBoundingClientRect().height>=44)"),true);
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+  // Modal mobile navigation: focus entry, wrap in both directions, and restore focus.
+  const tab=async(shift=false)=>{const mods=shift?8:0;await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,nativeVirtualKeyCode:9,modifiers:mods});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,nativeVirtualKeyCode:9,modifiers:mods});};
+  await click('[aria-label="開啟導覽"]');
+  await until(()=>ev("document.activeElement.matches('.sidebar .mobile-close')"));
+  assert.equal(await ev("document.querySelector('.sidebar').getAttribute('aria-modal')==='true'&&document.querySelector('main').inert&&document.querySelector('.mobile-tabbar').inert"),true,'drawer isolates background');
+  await tab(true);assert.equal(await ev("document.activeElement.matches('.sidebar .theme-btn')"),true,'Shift+Tab wraps to last control');
+  await tab();assert.equal(await ev("document.activeElement.matches('.sidebar .mobile-close')"),true,'Tab wraps to first control');
+  await escape();await until(()=>ev("!document.querySelector('main').inert&&document.activeElement.matches('.mobile-menu')"));
+  await click('.mobile-tabbar [aria-label="更多功能"]');await until(()=>ev("document.activeElement.matches('.sidebar .mobile-close')"));
+  await click('.sidebar .mobile-close');await until(()=>ev("document.activeElement.matches('.mobile-tabbar button')"));
+  await click('[aria-label="開啟導覽"]');await until(()=>ev("document.activeElement.matches('.sidebar .mobile-close')"));
+  await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'&&!document.querySelector('main').inert&&document.activeElement.matches('.page-heading h1')"));
+  await click('[aria-label="開啟導覽"]');await until(()=>ev("document.activeElement.matches('.sidebar .mobile-close')"));
+  await size(1440,900);await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')&&document.body.style.overflow!=='hidden'"));
+  await size(768,1024);await click('[aria-label="開啟導覽"]');await until(()=>ev("document.activeElement.matches('.sidebar .mobile-close')"));await escape();
+  await until(()=>ev("!document.querySelector('main').inert&&document.activeElement.matches('.mobile-menu')"));await size(390,844);
+  console.log('DRAWER_ACCESSIBILITY passed: modal semantics, focus wrap, Escape, both openers, route selection and breakpoint cleanup');
   // HashRouter uses a same-document #/path; match route suffix robustly across Chrome URL serialization.
   const route=async(path)=>{await click('[aria-label="開啟導覽"]');const selector='.sidebar a[href$="#'+path+'"]';await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};

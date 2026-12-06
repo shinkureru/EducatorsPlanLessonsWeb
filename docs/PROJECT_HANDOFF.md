@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.7.9｜Staging 安全驗收與版本一致性
+更新：2026-12-06｜v0.8.0｜交付候選版與跨裝置導覽
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -211,3 +211,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - package.json 為版本單一來源，Worker session、StagingMetrics 顯示/JSON 與 browser mock 同步；Worker JSON import 由 Node 22 與 Wrangler bundle 驗證。API 欄位及資料模型不改，無依賴/schema/預算變更。新增 mock tests 驗證實際路徑、缺檔、公開資產拒絕、非 staging 拒絕、bootstrap/staging 差異；原測試、部署 dry run、UI 及動畫規範保留。CI 結果以本 PR 為準。
 - 尚無實際 Cloudflare staging 資源、token/environment 或登入的確認；未部署、未執行遠端 check 或匿名探測。抽樣不等於完整資安或真實使用驗收。下一批優先依 STAGING_SETUP 由使用者確認獨立資源、environment、check/bootstrap，再手動部署及驗收；仍不可自行 Merge、部署正式站、要求提供密鑰。
 - CI staging build 後另執行 --validate-build，以實際產物確認可選出匿名探測路徑，不讀憑證、不發網路請求。
+
+## v0.8.0 交付候選版與跨裝置導覽
+- PR #23 已 Merge main 135a3f937d332dd7218f9ee7d4956f866a815ba2；PR Verify 47590021164、main Verify 47590418195 / Demo 47590418116 成功。無其他未合併 PR。依交接，本批選定手機／平板鍵盤及導覽可用性為可在 Demo 驗證的重點；不增加大型功能，不自行 Merge 或部署 Staging/Production。
+- <=900px 開啟導覽時設 dialog/aria-modal、main 與底部導覽及 toast inert，背景仍保留 DOM 與草稿，scrim 不進 Tab 順序；焦點移入關閉控制，Tab／Shift+Tab 在可見控制間循環，Escape 或關閉返回開啟按鈕，選頁則聚焦主標題，轉桌機若入口消失則聚焦標題並解除 scroll lock。原展收/光暈/主題動畫、字型、兩欄與資料層均維持，不改 CSS 或增加依賴。native 編輯與確認 dialog 保留優先權。
+- Chromium Demo 增加鍵盤 Tab 雙向循環、背景 inert、兩入口焦點返回、選頁焦點、390/768/1440 breakpoint 清理；原 CI、安全/資料/動畫/大小預算保留。版本統一 package.json/lock/README，schema 6 不變。CI 結果以本 PR 為準。
+- 未完成真正 iOS/Safari/Android、螢幕閱讀器、真實 Staging Access/D1/R2/雙帳號驗收。Staging 資源及 GitHub environment 尚未確認，未執行遠端 check/deploy。後續優先使用者依 STAGING_SETUP 確認獨立資源並手動 check/bootstrap；實際驗收前不得宣稱 v1.0.0 已放行。

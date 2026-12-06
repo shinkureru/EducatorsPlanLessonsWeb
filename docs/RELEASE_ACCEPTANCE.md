@@ -1,4 +1,4 @@
-# v0.7.1 正式交付前驗收（Release candidate）
+# v0.8.0 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -25,3 +25,5 @@
 - [ ] v0.7.7 真機明暗圓形揭示、快速重複切換、側欄展收/拖曳、滑鼠局部光暈與 reduced motion；粉圓實際載入、可複製教材但 UI 不誤選，三次以上 frame timing、冷暖字型載入與 320/390/768/1440 排版、草稿保留。
 
 - [ ] v0.7.9 Staging deploy 後實際打包資產匿名拒絕抽樣（入口 JS、另一 JS 若有、CSS、WOFF2），及 Worker session／效能報告版本一致性；僅 mock CI 不代表真實遠端驗收。
+
+- [ ] v0.8.0 手機／平板導覽：兩個開啟入口、抽屜開啟焦點、Tab／Shift+Tab 循環、背景不可操作、Escape／關閉返回原入口、選頁後聚焦標題、開啟時轉桌機後解鎖捲動。以實際鍵盤、觸控及螢幕閱讀器重測；Chromium 模擬不代替真機。

@@ -59,7 +59,7 @@ export default function App(){
  const seen=(path:string)=>path===page.path||visited.has(path);
  useEffect(()=>{setVisited(old=>old.has(page.path)?old:new Set([...old,page.path]));},[page.path]);
  useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'});const changed=previousPage.current&&previousPage.current!==page.path;previousPage.current=page.path;if(changed){themeTransition.current?.skipTransition();if(contentRef.current)return animatePage(contentRef.current);}},[page.path]);
- useNavSelection(drawerRef,page.path,mobileLayout,collapsed);
+ useNavSelection(drawerRef,page.path,mobileLayout,collapsed,left);
  useEffect(()=>{const m=window.matchMedia('(max-width: 900px)');const close=()=>{setMobileLayout(m.matches);if(!m.matches)setMobileOpen(false);};m.addEventListener('change',close);return()=>m.removeEventListener('change',close);},[]);
  useLayoutEffect(()=>{
   if(drawerOpen){

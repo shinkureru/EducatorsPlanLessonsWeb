@@ -1,5 +1,6 @@
 // Chromium smoke and synthetic performance test; no credentials or real cloud data.
 import assert from 'node:assert/strict';
+import {summarizeFrames} from './frame-metrics.mjs';
 import packageInfo from '../package.json' with {type:'json'};
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
@@ -9,7 +10,8 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false;const writes=[];
-let holdEntry=false;const heldEntries=[];
+let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
+function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
@@ -26,7 +28,8 @@ const server=createServer((req,res)=>{
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
  if(!file.startsWith(root+'/')||!existsSync(file)){res.writeHead(404);return res.end();}
  const send=()=>{if(res.destroyed)return;res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));};
- if(holdEntry&&path.startsWith('/assets/')&&path.endsWith('.js')){heldEntries.push(send);return;}send();
+ if(holdEntry&&path.startsWith('/assets/')&&path.endsWith('.js')){heldEntries.push(send);return;}
+ if(holdFonts&&/\.woff2?$/.test(path)){heldFonts.push(send);return;}send();
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+prefix+'/',profile=mkdtempSync(join(tmpdir(),'lesson-chrome-'));
@@ -51,7 +54,7 @@ try{
   await size(390,844);await cdp('Page.navigate',{url:url+'settings'});await until(()=>visible('.staging-metrics'));assert.equal(await visible('.staging-banner'),true);assert.equal(await visible('.demo-banner:not(.staging-banner)'),false);await click('.staging-metrics .primary');await until(()=>visible('.staging-metrics tbody tr'),40000);assert.equal(await ev("document.querySelectorAll('.staging-metrics tbody tr').length"),5);assert.equal(await ev("document.querySelector('.staging-metrics').innerText.includes("+JSON.stringify('版本：'+packageInfo.version)+")"),true,'report version matches package');assert.equal(writes.length,0);await overflow();console.log('STAGING_METRICS passed: isolated banner, authenticated read-only report, five targets, no writes');
  }else if(demo){
   await size(390,844);
-  await cdp('Page.navigate',{url});await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
+  await cdp('Page.navigate',{url});await until(()=>ev("document.documentElement.dataset.fontStatus==='ready'&&getComputedStyle(document.querySelector('#root')).visibility==='visible'"));await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
   // Block the actual app bundle on reload; verify the theme is already applied without React.
   await ev("localStorage.setItem('lesson-theme','dark')");
   holdEntry=true;
@@ -61,10 +64,22 @@ try{
    assert.equal(await ev("getComputedStyle(document.documentElement).backgroundColor"),'rgb(21, 29, 29)','dark background before React');
    assert.equal(await ev("getComputedStyle(document.documentElement).colorScheme"),'dark');
   }finally{releaseEntries();}
+  await until(()=>ev("document.documentElement.dataset.fontStatus==='ready'&&getComputedStyle(document.querySelector('#root')).visibility==='visible'"));
   await until(()=>visible('.demo-banner'));
   assert.equal(await ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeBoot&&!document.documentElement.dataset.themeReveal&&!document.documentElement.style.backgroundColor"),true,'React handoff clears temporary styles without a theme transition');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('THEME_STARTUP passed: saved dark before React, CSP-safe same-origin script, handoff and normal toggle');
+  assert.equal(await ev("document.fonts.check('400 16px Huninn',document.querySelector('h1').textContent)&&getComputedStyle(document.querySelector('h1')).fontFamily.startsWith('Huninn')"),true,'startup shell Huninn before reveal');
+  // Deliberately stall actual font files. The bounded fallback must not swap after late delivery.
+  holdFonts=true;
+  try{
+   await cdp('Page.reload',{ignoreCache:true});
+   await until(async()=>heldFonts.length>0&&await ev("document.documentElement.dataset.fontStatus==='fallback'&&getComputedStyle(document.querySelector('#root')).visibility==='visible'"));
+   assert.equal(await ev("getComputedStyle(document.querySelector('h1')).fontFamily.includes('Huninn')"),false,'fallback is locked for this navigation');
+  }finally{releaseFonts();}
+  await ev("document.fonts.ready");assert.equal(await ev("document.documentElement.dataset.fontStatus==='fallback'&&!getComputedStyle(document.querySelector('h1')).fontFamily.includes('Huninn')"),true,'late fonts cannot change visible fallback');
+  await cdp('Page.reload',{ignoreCache:true});await until(()=>ev("document.documentElement.dataset.fontStatus==='ready'&&getComputedStyle(document.querySelector('#root')).visibility==='visible'"));await until(()=>visible('.demo-banner'));
+  console.log('FONT_STARTUP passed: cold/reload Huninn, stalled-font bounded fallback, no late swap');
   assert.equal(await ev("!document.querySelector('main img.demo-figure')&&!document.querySelector('main').textContent.includes('本週備課紀錄')"),true,'overview keeps only hero and quick actions');
   assert.ok(await ev("document.querySelector('.content .section-heading').getBoundingClientRect().top-document.querySelector('.hero').getBoundingClientRect().bottom>=16"),'dashboard breathing room');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
@@ -198,7 +213,7 @@ try{
    await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await overflow();
    await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);await overflow();
    await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
-   motionSamples.push(await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;const a=frames.slice(1).map((t,i)=>t-frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(t=>t<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(.95*a.length)-1)]||0),over50ms:a.filter(t=>t>50).length,maxMs:Math.round(Math.max(0,...a))}})()"));
+   motionSamples.push(summarizeFrames(await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;return frames})()")));
   }
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
   const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
@@ -244,9 +259,16 @@ try{
   await until(()=>ev("!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('MOTION_EXCLUSION passed: bounded page surfaces, paused shared selection cleared before theme');
+  // Smaller CSS viewport and higher device scale simulate enlarged desktop layout.
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1100,height:700,deviceScaleFactor:1.5,mobile:false});await wait(350);
+  await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));
+  assert.equal(await ev("(()=>{const layer=document.querySelector('[data-nav-selection-layer]'),g=layer.querySelector('[data-interaction-motion]'),a=g.getAnimations()[0];a.pause();a.currentTime=135;const x=g.getBoundingClientRect(),b=layer.getBoundingClientRect();return getComputedStyle(layer).overflow==='hidden'&&x.left>=b.left-1&&x.right<=b.right+1&&x.top>=b.top-1&&x.bottom<=b.bottom+1})()"),true,'shared selection stays in clipped sidebar');
+  await size(720,700);await until(()=>ev("!document.querySelector('[data-nav-selection-layer]')"));await overflow();
+  await size(1440,900);await route('/notes');await until(()=>visible('main .note-collection'));await wait(350);
+  console.log('NAV_ZOOM passed: enlarged desktop viewport, clipped shared selection and mobile breakpoint cleanup');
   await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'"));await until(()=>visible('main .lesson-list'));await openSample();await wait(350);
   const startInteractionSample=()=>ev("(()=>{const state={frames:[],tasks:[]};window.__interactionSample=state;const sample=t=>{if(window.__interactionSample!==state)return;state.frames.push(t);state.raf=requestAnimationFrame(sample)};state.raf=requestAnimationFrame(sample);if(PerformanceObserver.supportedEntryTypes.includes('longtask')){state.observer=new PerformanceObserver(l=>state.tasks.push(...l.getEntries().map(e=>e.duration)));state.observer.observe({type:'longtask'})}})()");
-  const endInteractionSample=()=>ev("(()=>{const s=window.__interactionSample;window.__interactionSample=null;cancelAnimationFrame(s.raf);if(s.observer){s.tasks.push(...s.observer.takeRecords().map(e=>e.duration));s.observer.disconnect()}const a=s.frames.slice(1).map((t,i)=>t-s.frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(x=>x<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(a.length*.95)-1)]||0),maxMs:Math.round(Math.max(0,...a)),over50ms:a.filter(x=>x>50).length,longTaskSupported:!!s.observer,longTasks:s.tasks.length,maxTaskMs:Math.round(Math.max(0,...s.tasks))}})()");
+  const endInteractionSample=async()=>{const s=await ev("(()=>{const s=window.__interactionSample;window.__interactionSample=null;cancelAnimationFrame(s.raf);if(s.observer){s.tasks.push(...s.observer.takeRecords().map(e=>e.duration));s.observer.disconnect()}return {frames:s.frames,tasks:s.tasks,longTaskSupported:!!s.observer}})()");return {...summarizeFrames(s.frames),longTaskSupported:s.longTaskSupported,longTasks:s.tasks.length,maxTaskMs:Math.round(Math.max(0,...s.tasks))};};
   await startInteractionSample();
   await textButton('編輯教案','main .reader-panel');await until(()=>ev("!!document.querySelector('dialog[open][data-interaction-motion=dialog-morph]')"));
   await until(()=>ev("!document.querySelector('dialog[open][data-interaction-motion]')"));
@@ -347,8 +369,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  }else{
  await size(390,844);await cdp('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:100000,connectionType:'cellular4g'});await cdp('Emulation.setCPUThrottlingRate',{rate:4});
  const started=Date.now();await cdp('Page.navigate',{url});
- await until(()=>visible('h1'));const shellMs=Date.now()-started;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
- const timing=await ev(`({paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
+ await until(()=>ev("['ready','fallback'].includes(document.documentElement.dataset.fontStatus)&&getComputedStyle(document.querySelector('#root')).visibility==='visible'&&!!document.querySelector('h1')"));const shellMs=Date.now()-started;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
+ const timing=await ev(`({fontStatus:document.documentElement.dataset.fontStatus,paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
  console.log('LESSON_BROWSER_METRICS '+JSON.stringify({shellMs,noteMs,...timing,profile:'local mock, Chromium, 390x844, 150ms RTT, 1.6Mbps down, 4x CPU'}));
  const fcp=timing.paint.find(p=>p.name==='first-contentful-paint')?.ms;
  assert.ok(shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000,'throttled startup and note-list regression budget');
@@ -381,4 +403,4 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }
-}finally{releaseEntries();ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}
+}finally{releaseEntries();releaseFonts();ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

@@ -90,21 +90,38 @@ function transient(el:HTMLElement,kind:string,frames:Keyframe[],duration:number,
  window.addEventListener('resize',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',cancel);media.addEventListener('change',cancel);
  void animation.finished.then(cleanup,cleanup);return cancel;
 }
-export function useNavSelection(ref:RefObject<HTMLElement|null>,route:string,mobile:boolean,collapsed:boolean){
+export function useNavSelection(ref:RefObject<HTMLElement|null>,route:string,mobile:boolean,collapsed:boolean,left:number){
  const previous=useRef<HTMLElement|null>(null);
  useLayoutEffect(()=>{
   const host=ref.current,next=host?.querySelector<HTMLElement>('a.active')||null,old=previous.current;previous.current=next;
-  if(!host||!next||!old||next===old||mobile||!canMove()||typeof next.animate!=='function')return;
+  const viewport=window.visualViewport;
+  if(!host||!next||!old||next===old||mobile||!canMove()||next.matches(':focus-visible')||(viewport?.scale||1)>1.05||host.closest('[data-resizing]'))return;
   const a=old.getBoundingClientRect(),b=next.getBoundingClientRect(),h=host.getBoundingClientRect();
-  if(!a.width||!b.width||!a.height||!b.height||a.top<h.top||b.bottom>h.bottom||a.bottom>h.bottom||b.top<h.top)return;
-  const look=getComputedStyle(next),ghost=document.createElement('span');ghost.setAttribute('aria-hidden','true');
-  Object.assign(ghost.style,{position:'absolute',pointerEvents:'none',zIndex:'0',left:(b.left-h.left-host.clientLeft+host.scrollLeft)+'px',top:(b.top-h.top-host.clientTop+host.scrollTop)+'px',width:b.width+'px',height:b.height+'px',background:look.backgroundColor,borderRadius:look.borderRadius,boxShadow:look.boxShadow,outline:look.outline,transformOrigin:'top left'});
-  const saved={background:next.style.background,boxShadow:next.style.boxShadow,outline:next.style.outline};
-  next.style.background='transparent';next.style.boxShadow='none';next.style.outline='none';host.prepend(ghost);
-  const stop=transient(ghost,'nav-shared',[{transform:'translate('+ (a.left-b.left)+'px,'+(a.top-b.top)+'px) scale('+(a.width/b.width)+','+(a.height/b.height)+')'},{transform:'none'}],270,()=>{ghost.remove();Object.assign(next.style,saved);host.removeEventListener('scroll',onScroll);});
-  function onScroll(){stop?.();}
-  if(stop)host.addEventListener('scroll',onScroll,{passive:true});return stop;
- },[ref,route,mobile,collapsed]);
+  const fits=(r:DOMRect)=>r.width>0&&r.height>0&&r.left>=Math.max(0,h.left)-.5&&r.right<=Math.min(innerWidth,h.right)+.5&&r.top>=Math.max(0,h.top)-.5&&r.bottom<=Math.min(innerHeight,h.bottom)+.5;
+  if(!fits(a)||!fits(b))return;
+  // Position relative to an actual clipped layer, not the sidebar's border/scroll origin.
+  const layer=document.createElement('div'),ghost=document.createElement('div');layer.setAttribute('aria-hidden','true');
+  Object.assign(layer.style,{position:'absolute',inset:'0',overflow:'hidden',pointerEvents:'none',zIndex:'0'});layer.dataset.navSelectionLayer='true';host.prepend(layer);
+  const box=layer.getBoundingClientRect(),sx=box.width/layer.offsetWidth,sy=box.height/layer.offsetHeight;
+  if(!Number.isFinite(sx)||!Number.isFinite(sy)||sx<=0||sy<=0){layer.remove();return;}
+  const look=getComputedStyle(next);
+  Object.assign(ghost.style,{position:'absolute',pointerEvents:'none',left:(b.left-box.left)/sx+'px',top:(b.top-box.top)/sy+'px',width:b.width/sx+'px',height:b.height/sy+'px',background:look.backgroundColor,borderRadius:look.borderRadius,boxShadow:'inset 0 0 0 1px '+look.outlineColor,transformOrigin:'top left'});
+  const saved={background:next.style.background,boxShadow:next.style.boxShadow,outline:next.style.outline,transition:next.style.transition};
+  next.style.transition='none';next.style.background='transparent';next.style.boxShadow='none';next.style.outline='none';layer.append(ghost);
+  let observer:ResizeObserver|undefined;
+  const stop=transient(ghost,'nav-shared',[{transform:'translate('+ (a.left-b.left)/sx+'px,'+(a.top-b.top)/sy+'px) scale('+(a.width/b.width)+','+(a.height/b.height)+')'},{transform:'none'}],270,()=>{
+   layer.remove();next.style.background=saved.background;next.style.boxShadow=saved.boxShadow;next.style.outline=saved.outline;
+   // Restore the live selected background before reenabling its CSS transition.
+   void getComputedStyle(next).backgroundColor;next.style.transition=saved.transition;
+   window.removeEventListener('scroll',onGeometry,true);viewport?.removeEventListener('resize',onGeometry);viewport?.removeEventListener('scroll',onGeometry);observer?.disconnect();
+  });
+  function onGeometry(){stop?.();}
+  if(stop){
+   window.addEventListener('scroll',onGeometry,{capture:true,passive:true});viewport?.addEventListener('resize',onGeometry);viewport?.addEventListener('scroll',onGeometry);
+   if(typeof ResizeObserver==='function'){observer=new ResizeObserver(()=>{const n=host.getBoundingClientRect(),t=next.getBoundingClientRect();if(Math.abs(n.width-h.width)>.5||Math.abs(n.height-h.height)>.5||Math.abs(t.left-b.left)>.5||Math.abs(t.top-b.top)>.5||Math.abs(t.width-b.width)>.5||Math.abs(t.height-b.height)>.5)onGeometry();});observer.observe(host);observer.observe(next);}
+  }
+  return stop;
+ },[ref,route,mobile,collapsed,left]);
 }
 export function morphDialog(dialog:HTMLDialogElement,source:DOMRect|null){
  cancelInteractionMotion();

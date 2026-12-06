@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.5',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.6',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');

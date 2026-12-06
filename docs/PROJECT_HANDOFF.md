@@ -210,3 +210,4 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 發現部署後匿名 smoke 未覆蓋實際打包資產、Worker session 與 staging report 版本仍寫死 0.7.7。本批新增 staging-smoke：由當次 dist/index.html 與 dist/assets 取入口 JS、另一 JS（若有）、入口 CSS、抽樣 WOFF2；缺少必要檔案拒絕，目的地固定 staging，沿用匿名 GET/不跟隨 redirect/拒絕規則及原首頁/API 探測。只在手動 deploy 後執行，check-only 無遠端寫入或匿名探測；Production workflow 與原預設探測路徑不改。
 - package.json 為版本單一來源，Worker session、StagingMetrics 顯示/JSON 與 browser mock 同步；Worker JSON import 由 Node 22 與 Wrangler bundle 驗證。API 欄位及資料模型不改，無依賴/schema/預算變更。新增 mock tests 驗證實際路徑、缺檔、公開資產拒絕、非 staging 拒絕、bootstrap/staging 差異；原測試、部署 dry run、UI 及動畫規範保留。CI 結果以本 PR 為準。
 - 尚無實際 Cloudflare staging 資源、token/environment 或登入的確認；未部署、未執行遠端 check 或匿名探測。抽樣不等於完整資安或真實使用驗收。下一批優先依 STAGING_SETUP 由使用者確認獨立資源、environment、check/bootstrap，再手動部署及驗收；仍不可自行 Merge、部署正式站、要求提供密鑰。
+- CI staging build 後另執行 --validate-build，以實際產物確認可選出匿名探測路徑，不讀憑證、不發網路請求。

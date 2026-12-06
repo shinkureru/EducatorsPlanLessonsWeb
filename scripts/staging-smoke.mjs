@@ -19,9 +19,13 @@ export async function smokeStaging(cfg,mode,html,names,fetcher=fetch){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{
-  const cfg=JSON.parse(readFileSync(new URL('../wrangler.staging.jsonc',import.meta.url),'utf8'));
   const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
   const names=readdirSync(new URL('../dist/assets/',import.meta.url),{withFileTypes:true}).filter(d=>d.isFile()).map(d=>d.name);
-  await smokeStaging(cfg,process.env.STAGING_MODE,html,names);
+  if(process.argv[2]==='--validate-build'){
+   console.log('Staging anonymous probe paths (local build only): '+stagingPaths(html,names).length);
+  }else{
+   const cfg=JSON.parse(readFileSync(new URL('../wrangler.staging.jsonc',import.meta.url),'utf8'));
+   await smokeStaging(cfg,process.env.STAGING_MODE,html,names);
+  }
  }catch(e){console.error(e.message);process.exitCode=1;}
 }

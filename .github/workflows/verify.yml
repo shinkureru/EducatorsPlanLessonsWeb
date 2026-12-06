@@ -72,6 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run build:staging
+          node scripts/staging-smoke.mjs --validate-build
           node scripts/browser-smoke.mjs --staging
           for mode in bootstrap staging; do
             STAGING_MODE="$mode" node scripts/staging-config.mjs

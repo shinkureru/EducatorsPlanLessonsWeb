@@ -10,6 +10,7 @@
 - src/features/resources/ResourceEditor.tsx：教材、影片共用按需載入編輯視窗，ResourceLibrary 保留草稿、關聯教案及附件操作；檔案選擇器留在編輯視窗內。
 - src/features/lessons、resources、planner、notes（持續逐批）：畫面、專屬元件、資料操作、功能內型別。
 - src/features/settings/CategorySettings.tsx、categoryCatalog.ts：私有共用分類管理及 API；設定頁按需載入。
+- src/components/FavoriteToggle.tsx：教材與影片閱讀／編輯共用收藏按鈕，閱讀由 ResourceLibrary 儲存，編輯只修改草稿。
 - src/components/MoreActions.tsx：閱讀與編輯共用原生 details 選單；統一關閉、焦點及開啟期間外部事件，保留兩種視覺 class。
 - src/MarkdownPreview.tsx：共用按需 Markdown 渲染；memoized MarkdownBody 隔離正文與目錄搜尋、分頁狀態，正文變更仍正常更新。
 - src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；跨功能元件不得靜態依賴完整功能頁。

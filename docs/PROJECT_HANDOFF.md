@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.10.2｜長篇閱讀渲染隔離
+更新：2026-12-06｜v0.10.3｜收藏操作與檔案取消修正
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -353,3 +353,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #45 已 Merge main 707ad52acb7b77b04332521e81d0eeb0ab80c1c9，main Verify 47658153027 / Demo 47658153071 成功；job 146109322929 production initial JS303747/98193、CSS56012/12118、lazy JS292601/104682、lazy CSS3192/1375 bytes；staging lazy JS296959/106826。受限 shell3249/FCP3260/note455ms、fallback timeout588ms、字型1/1；editor P95 17/max183ms、longTasks0、MOTION_SCOPE 通過。合成非真機保證。
 - 自選小批長篇閱讀效能：原 MarkdownPreview 每次更新目錄 query/page/headings 都重新執行 ReactMarkdown，內部新建 table/image 等元件定義。以 memoized MarkdownBody 隔離正文 value 及穩定 ref，目錄變更不需重新解析正文，避免搜尋及分頁重建寬表格 DOM、丟失水平捲動位置；正文 value 改變仍正常渲染，既有 heading 收集/重名/跳轉、safeLink、skipHtml、外部圖限制、Demo 圖、GFM、列印與編輯預覽全部保留。不新增全域快取、不儲存私人正文。
 - Chromium 在原 85 標題合成筆記測試中增加表格 DOM identity 及非零 scrollLeft 在翻頁與搜尋後保留的斷言，保留所有原長篇、響應式、動畫、安全與容量門檻。無新增依賴、CSS、動畫、API/schema、資料及正式部署變更；CI 以本 PR 為準，未量測長篇解析耗時或真機 FPS，Staging/Production、實際雲端備份與真機仍未驗收。使用者自行 Merge，未部署。
+
+## v0.10.3 收藏操作與檔案取消修正
+- PR #46 已 Merge main 064f8ff42b792e0c4edded442274efb107c362a4；main Verify 47660323872 / Demo 47660323870 成功。job 146116132951 production initial JS303747/98200、CSS56012/12118、lazy JS292687/104710、lazy CSS3192/1375 bytes，staging lazy JS297045/106886。受限 shell3253/FCP3268/note458ms、fallback timeout548ms、font1/1；editor P95 17/max283ms、longTasks0；LONG_READER 保留寬表格 DOM 與捲動。合成非真機量測。
+- 依使用者回饋：教材/影片原收藏藏在編輯更多，移出為共用 FavoriteToggle，閱讀工具列直接操作並以既有 revision CAS/owner 授權儲存，成功後更新讀者及清單；失敗保留原狀，不做樂觀寫入或自動重試。編輯頁正文前顯示收藏，隨草稿儲存或取消，原更多移除重複項。原收藏欄位/篩選、附件與 API 不變。使用現有可換行工具列與44px手機按鈕，不新增捲動容器。
+- 共用 EditDialog onCancel 先確認 event.target===currentTarget：檔案 input 的 bubbling cancel 不再被視為關閉編輯視窗，真正 dialog Escape/關閉、busy lock、客製丟棄確認保留；同時適用圖片/PDF與 Markdown 匯入。Headless Chromium 模擬瀏覽器原生 file cancel DOM 事件，並非操控 OS 原生選檔器，真實平台 Safari/Android/桌機仍需人工重現驗收。
+- 順暢度：MarkdownPreview 外層也採 memo，父元件 busy/收藏等更新且 value/outline 不變時不重算目錄；原 memoized MarkdownBody、安全渲染與按需載入保留。新增 Demo 收藏立即儲存/篩選/移除、編輯儲存與放棄、320/390/768/1440px 編輯器幾何、檔案 cancel、真實 Escape 確認回歸及 FAVORITE_METRICS（含測試輪詢時間，不等於實際雲端或真機延遲）。保留原全部容量、啟動、動效、資安與響應式 gates，不放寬；CI 以本 PR 為準。
+- 無新增套件、schema/API、資料格式、動效或正式部署；實際 Staging/Production、雲端備份、真機效能仍待驗收。使用者自行 Merge，未部署。下批先確認本批 CI 及 Demo 使用者回饋，再續清單搜尋及讀取效能。

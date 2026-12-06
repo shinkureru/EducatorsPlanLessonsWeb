@@ -13,6 +13,7 @@ const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let acc
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
+const isFontRequest=path=>/\/assets\/(?:fonts-[^/]+\.(?:css|js)|[^/]+\.woff2?)$/i.test(path);
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
  const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
@@ -60,20 +61,17 @@ try{
   await cdp('Page.navigate',{url});await until(()=>fontVisible(['ready']));await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
   // Block the actual app bundle on reload; verify the theme is already applied without React.
   await ev("localStorage.setItem('lesson-theme','dark')");
-  const themeReloadOrigin=await ev('performance.timeOrigin'),beforePreload=requests.length;
+  const themeReloadOrigin=await ev('performance.timeOrigin'),beforeFontRequests=requests.length;
   holdEntry=true;
   try{
    await cdp('Page.reload',{ignoreCache:true});
    await until(async()=>heldEntries.length>0&&await ev(`performance.timeOrigin!==${themeReloadOrigin}&&document.documentElement?.dataset.themeBoot==='true'&&document.documentElement.dataset.theme==='dark'&&document.querySelector('#root')?.childElementCount===0`));
    assert.equal(await ev("getComputedStyle(document.documentElement).backgroundColor"),'rgb(21, 29, 29)','dark background before React');
    assert.equal(await ev("getComputedStyle(document.documentElement).colorScheme"),'dark');
-   const hints=await ev("Array.from(document.querySelectorAll('link[data-font-preload]')).map(x=>({path:new URL(x.href).pathname,kind:x.dataset.fontPreload,as:x.as,rel:x.rel,credentials:x.crossOrigin}))");
-   assert.equal(hints.filter(x=>x.kind==='css'&&x.as==='style').length,1);
-   const subsets=hints.filter(x=>x.kind==='subset'&&x.as==='font');assert.ok(subsets.length>=1&&subsets.length<=2);
-   assert.ok(hints.every(x=>x.path.startsWith("/EducatorsPlanLessonsWeb/assets/")&&x.rel==='preload'&&x.credentials==='anonymous'));
-   await until(()=>hints.every(x=>requests.slice(beforePreload).includes(x.path)));
-   assert.equal(await ev("document.querySelector('#root').childElementCount"),0,'font hints requested before app module release');
-   console.log('FONT_PRELOAD passed: actual early CSS and bounded subset requests before React');
+   assert.equal(await ev("document.querySelectorAll('link[data-font-preload],link[as=font]').length"),0,'no speculative font hints');
+   assert.equal(requests.slice(beforeFontRequests).filter(isFontRequest).length,0,'no font requests before app release');
+   assert.equal(await ev("document.querySelector('#root').childElementCount"),0,'React remains blocked');
+   console.log('FONT_PRIORITY passed: app bundle precedes font requests');
   }finally{releaseEntries();}
   await until(()=>fontVisible(['ready'],themeReloadOrigin));
   await until(()=>visible('.demo-banner'));
@@ -93,6 +91,22 @@ try{
   const recoveryOrigin=await ev('performance.timeOrigin');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>fontVisible(['ready'],recoveryOrigin));await until(()=>visible('.demo-banner'));
   console.log('FONT_STARTUP passed: cold/reload Huninn, stalled-font bounded fallback, no late swap');
+  // A late app has exhausted the font deadline. It must reveal without requesting font assets.
+  const lateOrigin=await ev('performance.timeOrigin'),lateRequests=requests.length;
+  holdEntry=true;
+  try{
+   await cdp('Page.reload',{ignoreCache:true});
+   await until(async()=>heldEntries.length>0&&await ev(`performance.timeOrigin!==${lateOrigin}&&document.querySelector('#root')?.childElementCount===0`));
+   await until(()=>ev('performance.now()>=3300'));
+   assert.equal(requests.slice(lateRequests).filter(isFontRequest).length,0,'late app still has no font traffic');
+  }finally{releaseEntries();}
+  await until(()=>fontVisible(['fallback'],lateOrigin));
+  assert.equal(await ev("document.documentElement.dataset.fontReason"),'deadline');
+  assert.equal(await ev("getComputedStyle(document.querySelector('h1')).fontFamily.includes('Huninn')"),false);
+  await wait(200);assert.equal(requests.slice(lateRequests).filter(isFontRequest).length,0,'expired font deadline skips import rather than downloading unused fonts');
+  const normalOrigin=await ev('performance.timeOrigin');
+  await cdp('Page.reload',{ignoreCache:true});await until(()=>fontVisible(['ready'],normalOrigin));await until(()=>visible('.demo-banner'));
+  console.log('FONT_DEADLINE passed: no font traffic after delayed app, normal reload restores Huninn');
   assert.equal(await ev("!document.querySelector('main img.demo-figure')&&!document.querySelector('main').textContent.includes('本週備課紀錄')"),true,'overview keeps only hero and quick actions');
   assert.ok(await ev("document.querySelector('.content .section-heading').getBoundingClientRect().top-document.querySelector('.hero').getBoundingClientRect().bottom>=16"),'dashboard breathing room');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
@@ -388,11 +402,12 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   console.log('LESSON_DEMO_SMOKE passed: independent Pages base and hash routes, all eight readers, edit cancel/save, demo reset, no API requests, mobile/tablet/desktop');
  }else{
  await size(390,844);await cdp('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:100000,connectionType:'cellular4g'});await cdp('Emulation.setCPUThrottlingRate',{rate:4});
- const started=Date.now();await cdp('Page.navigate',{url});
- await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
- const timing=await ev(`({fontStatus:document.documentElement.dataset.fontStatus,fontWaitMs:Number(document.documentElement.dataset.fontWaitMs),paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
- console.log('LESSON_BROWSER_METRICS '+JSON.stringify({shellMs,noteMs,...timing,profile:'local mock, Chromium, 390x844, 150ms RTT, 1.6Mbps down, 4x CPU'}));
- assert.ok(Number.isFinite(timing.fontWaitMs)&&timing.fontWaitMs>=0,'font wait telemetry');
+ const initialRequestIndex=requests.length,started=Date.now();await cdp('Page.navigate',{url});
+ await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
+ const timing=await ev(`({fontStatus:document.documentElement.dataset.fontStatus,fontReason:document.documentElement.dataset.fontReason,fontWaitMs:Number(document.documentElement.dataset.fontWaitMs),paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
+ console.log('LESSON_BROWSER_METRICS '+JSON.stringify({shellMs,noteMs,initialFontRequests,fontRequests:requests.slice(initialRequestIndex).filter(isFontRequest).length,...timing,profile:'local mock, Chromium, 390x844, 150ms RTT, 1.6Mbps down, 4x CPU'}));
+ assert.ok(Number.isFinite(timing.fontWaitMs)&&timing.fontWaitMs>=0&&['ready','deadline','timeout','error'].includes(timing.fontReason),'font wait telemetry');
+ if(timing.fontReason==='deadline')assert.equal(requests.slice(initialRequestIndex).filter(isFontRequest).length,0,'expired font deadline leaves bandwidth for the note route');
  const fcp=timing.paint.find(p=>p.name==='first-contentful-paint')?.ms;
  assert.ok(shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000,'throttled startup and note-list regression budget');
  assert.equal(historyScopes.includes('focus'),false,'notes initially query both sources once');assert.equal(requests.includes('/api/inventory'),false,'backup must not fetch on homepage');await overflow();

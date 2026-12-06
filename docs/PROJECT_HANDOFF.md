@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.1｜字型預載與首屏等待
+更新：2026-12-06｜v0.9.2｜字型請求優先序與首屏效能
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -287,3 +287,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #34 第三輪 Verify 47636270384 成功，Merge main 7831c91757eba03c0aaa5b323e8732051dcb3842；main Verify 47637408796 / Demo 47637408787 成功。main job 146043675598 production JS306579/99081、CSS56775/12268、font CSS110409/38395、lazy JS273480/92732、lazy CSS2024/760 bytes，222 font files/WOFF2 2473240 bytes。慢網路 shell3924/FCP3868/note1770ms、fontStatus fallback；v0.8.9 2473/2488/711ms，退步須優先處理。Demo 三輪 P95 50/50/50、max67/83/67ms、>50ms 3/2/2、median17，editor87 intervals P95 17/max233ms，無非遞增 timestamp，非真機 FPS。
 - 自行選擇降低字型啟動成本：measure-build 在原 gate 通過後，從實際 hashed fonts CSS 的 unicode-range 與本機 WOFF2 檔案尺寸，針對固定公開首屏字元選最多2個高覆蓋子集（總≤48000 bytes），加上既有 font CSS preload；同源、正確 Demo base、crossorigin，font hints low priority，不讀私人文字、不新增資源或依賴，不預載全部222檔。保留原動態 fonts import / fallback / CSP，無額外 runtime code path 用於 hints。原 font CSS/WOFF2 容量單獨計量，提前請求可能競爭頻寬，待 CI 實測。
 - 保留1400ms 自應用啟動字型等待上限，另加 navigation 3200ms 軟截止（已耗時過長則立即回退），縮短慢網路追加等待；本頁 fallback 鎖定避免晚換字，可能提高慢網路 fallback 比例，不宣稱全部情境必定顯示 Huninn。新增 fontWaitMs 數據。測試單元驗證 base、範圍、來源/尺寸限制，Chromium 阻塞 app JS 驗證實際提前請求，保留正常重整/故意停住字型/回復及全部原效能 gates。無新增動畫或資料/API/schema/CSP/預算變更。CI 以本 PR 為準；真機、實際瀏覽器 zoom、投影、Staging 尚未驗收。使用者自行 Merge，不部署 Production/Staging。
+
+## v0.9.2 字型請求優先序與首屏效能
+- PR #35 Verify 47638483624、Merge main f1703764608adc39a0f5b51085d98b50c51922df、main Verify 47638732754 / Demo 47638732706 均成功，無未合併 PR。main job 146047960646 production initial JS306693/99127、CSS56775/12268、font CSS110409/38395、lazy JS273480/92733、lazy CSS2024/760 bytes raw/gzip，fontFiles222/WOFF2 2473240，實際預載單一 huninn-122 WOFF2 42028 bytes、覆蓋固定首屏41字元。慢網路 shell4067/FCP3908/note1914ms、fallback/wait154ms，相較 v0.9.0 3924/3868/1770ms 未改善；三輪 median17、P95 67/67/67、max117/117/117、>50ms 11/10/8；editor median17/P95 17/max283ms。單次合成測試，不證明因果或真機FPS。
+- 自行選定回退無效預載：移除 v0.9.1 HTML font hints 及其已無用途的生成器/單元測試，build gate 改禁止 font CSS 進入 initial manifest 或 HTML 提前引用 font CSS/JS/WOFF，保留獨立 font budget、原222檔、所有其他 JS/CSS budget。主程式先下載，再依原首屏字型路徑準備 Huninn；1400ms/3200ms 時間上限不放寬，若剩餘<250ms直接固定 fallback，不 import fonts。其他情況仍嘗試載入，已開始的 import/字型請求不能保證取消。記錄 fontReason ready/deadline/timeout/error、waitMs 與初始/筆記載入後字型請求數。可能增加極慢網路 fallback 機率，正常載入仍使用 Huninn；不宣稱已加速。
+- Chromium 替換原 preload 存在測試為 app 阻塞時零字型流量，故意延遲至3300ms 驗證 fallback 無請求及正常刷新恢復；原冷載入、重整、字型停住、晚換字防護、動畫、草稿、資安、響應式、速度 gate 保留。無新依賴、動畫、API、schema、資料、CSP/正式部署變更。CI 以本 PR 為準；真機、實際 zoom、投影與 Staging 未驗收，使用者自行 Merge。

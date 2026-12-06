@@ -1,5 +1,4 @@
-import {readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
-import {fontHints} from './font-preload.mjs';
+import {readFileSync,readdirSync,rmSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 const dir=process.argv[2]||'dist';if(!['dist','dist-demo'].includes(dir))throw Error('invalid build directory');
 const root=new URL('../'+dir+'/',import.meta.url),manifestUrl=new URL('.vite/manifest.json',root);
@@ -15,11 +14,9 @@ const assets=readdirSync(new URL('assets/',root)),fonts=assets.filter(n=>/\.woff
 const lazyJS=assets.filter(n=>n.endsWith('.js')&&!js.has('assets/'+n)).map(n=>'assets/'+n),lazyCSS=assets.filter(n=>n.endsWith('.css')&&!n.startsWith('fonts-')&&!css.has('assets/'+n)).map(n=>'assets/'+n);
 const lazyReport={lazyJS:sizes(lazyJS),lazyCSS:sizes(lazyCSS)};
 if(fontCss.length!==1)throw Error('Expected one independently budgeted Huninn stylesheet');
-const hints=fontHints({base:dir==='dist-demo'?'/EducatorsPlanLessonsWeb/':'/',cssFile:fontCss[0],cssText:readFileSync(new URL(fontCss[0],root),'utf8'),fontSizes:Object.fromEntries(fonts.filter(n=>n.endsWith('.woff2')).map(n=>[n,readFileSync(new URL(n,root)).length]))});
-console.log('LESSON_BUILD_METRICS '+JSON.stringify({...report,...lazyReport,fontPreload:{files:hints.files,bytes:hints.bytes,covered:hints.covered}}));
+// Font CSS and binaries remain independently budgeted, but cannot compete as eager entry assets.
+if(css.has(fontCss[0])||/<link\b[^>]*\b(?:href="[^"]*(?:fonts-[^"]+\.(?:css|js)|\.woff2?)"|as="font")[^>]*>/i.test(html))throw Error('Startup HTML must not eagerly fetch Huninn assets');
+console.log('LESSON_BUILD_METRICS '+JSON.stringify({...report,...lazyReport,fontPreload:{files:[],bytes:0}}));
 if(lazyReport.lazyJS.raw>320000||lazyReport.lazyJS.gzip>110000||lazyReport.lazyCSS.raw>12000||lazyReport.lazyCSS.gzip>4000)throw Error('Lazy bundle budget exceeded');
 if(report.initialJS.raw>400000||report.initialJS.gzip>125000||report.initialCSS.raw>57000||report.initialCSS.gzip>18000||report.fontFiles>250||report.woff2Bytes>4500000||report.fontCSS.raw>135000||report.fontCSS.gzip>55000)throw Error('Initial bundle budget exceeded');
-// Inject only after existing asset and font budgets pass. No external URLs or inline code.
-if(!html.includes('</head>')||html.includes('data-font-preload='))throw Error('Unexpected startup HTML');
-writeFileSync(new URL('index.html',root),html.replace('</head>',hints.markup+'\n</head>'));
 rmSync(new URL('.vite/',root),{recursive:true,force:true});

@@ -14,7 +14,7 @@ const loadLessons=()=>import('./LessonLibrary');const LessonLibrary=lazy(loadLes
 const loadResources=()=>import('./ResourceLibrary');const ResourceLibrary=lazy(loadResources);
 const loadPlanner=()=>import('./Planner');const Planner=lazy(loadPlanner);
 const warmed=new Set<string>();function warmRoute(path:string){const key=path==='/notes'?'home':path==='/lessons'?'lesson':['/resources','/films'].includes(path)?'resource':path==='/settings'?'settings':'planner';if(path==='/'||key==='settings'||warmed.has(key))return;const c=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;if(c?.saveData||['slow-2g','2g'].includes(c?.effectiveType||''))return;warmed.add(key);const load=key==='home'?loadNote:key==='lesson'?loadLessons:key==='resource'?loadResources:loadPlanner;void load().catch(()=>warmed.delete(key));}
-import {plannerPages} from './plannerApi';
+import {plannerPages} from './features/planner/pages';
 import ConnectionBanner from './ConnectionBanner';
 import {useCloudStatus} from './useCloudStatus';
 import {clamp} from './lib/policy.mjs';

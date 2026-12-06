@@ -3,16 +3,12 @@ import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
 import {sampleLessonId,samplePlanner} from './demoSamples';
 import {todayLocal} from './lib/calendar.mjs';
-export type Kind='calendar'|'template'|'worksheet'|'idea'|'reflection';
+import type {Kind} from './features/planner/pages';
+import {plannerPages} from './features/planner/pages';
+export type {Kind} from './features/planner/pages';
+export {plannerPages} from './features/planner/pages';
 export type Entry={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;scheduled_date:string|null;start_time:string|null;end_time:string|null;status:'planned'|'done';lesson_id:string|null;revision:number};
 export type EntrySummary=Omit<Entry,'body_md'>;
-export const plannerPages:{kind:Kind;path:string;label:string;starter:string}[]=[
- {kind:'calendar',path:'/calendar',label:'課程',starter:'## 課程安排\n\n## 備課事項'},
- {kind:'template',path:'/templates',label:'範本',starter:'## 教學目標\n\n## 教材準備\n\n## 課堂流程\n\n## 成果檢核\n\n## 課後反思'},
- {kind:'worksheet',path:'/worksheets',label:'學習單／活動',starter:'## 活動目標\n\n## 引導問題\n\n## 練習任務\n\n## 教師備註'},
- {kind:'idea',path:'/ideas',label:'靈感／提示詞',starter:'## 使用情境\n\n## GPT 提示詞\n\n## 延伸想法'},
- {kind:'reflection',path:'/reflection',label:'教學反思',starter:'## 課程觀察\n\n## 有效的教學方法\n\n## 待改善事項\n\n## 下次調整（不記錄學生個資）'}
-];
 const mem=new Map<string,Entry>();
 if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1),s=samplePlanner[p.kind];mem.set(id,{id,kind:p.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:50':null,status:p.kind==='reflection'?'done':'planned',lesson_id:sampleLessonId,revision:2});});
 function call<T>(p:string,m='GET',body?:unknown):Promise<T>{return jsonRequest<T>('/api/planner'+p,m,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'});}

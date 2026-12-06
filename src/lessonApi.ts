@@ -5,11 +5,11 @@ export type Filters={q:string;category:string;tag:string;page:number};
 import {ApiError,jsonRequest} from './apiClient';
 export {ApiError};
 import {demo,publicDemo} from './demoMode';
-import {sampleLesson} from './demoSamples';
+import {sampleLesson,sampleExtraLesson} from './demoSamples';
 export {demo};
 const records=new Map<string,Lesson>();
 const now=()=>new Date().toISOString();
-if(publicDemo)records.set(sampleLesson.id,{...sampleLesson,created_at:now(),updated_at:now()});
+if(publicDemo){records.set(sampleLesson.id,{...sampleLesson,created_at:now(),updated_at:now()});records.set(sampleExtraLesson.id,{...sampleExtraLesson,created_at:'2026-11-25T08:00:00Z',updated_at:'2026-11-26T08:00:00Z'});}
 function call<T>(path:string,method='GET',body?:unknown):Promise<T>{return jsonRequest<T>('/api/lessons'+path,method,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},12000);}
 
 export const lessonApi={

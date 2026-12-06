@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.4｜主題啟動與載入體驗
+更新：2026-12-06｜v0.8.5｜高三圖文 Demo、清單優先與字級
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -241,3 +241,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 無新 UI 回饋，延續 Aurora Sweep，自行選定深色重整啟動一致性。新增 public/theme-init.js（classic 同源腳本，head 中 %BASE_URL% 對應 Demo 與其他模式），僅讀 lesson-theme、預設亮色、storage 例外回退亮色；先套 dataset/themeBoot、背景與 color-scheme，React 初始化接手並移除暫時 inline style 與 marker，不啟動 sweep。保留原 720ms 主題切換與動態操作規範。新增一次小型同步請求，不放寬 CSP、不讀任何教材/帳號/憑證、不保證 HTTP 請求前無空白。
 - measure-build 驗證每種 base 路徑並將小腳本納入既有 initial JS raw/gzip 預算；Worker 原 auth/no-store 規則保留，Staging 匿名探測納入 /theme-init.js。新增 VM 測試、Worker/探測回歸；Chromium Demo 暫緩 app JS，檢查 React 前深色背景、接手清理、正常切換與原完整測試。CI 以本 PR 為準。
 - 無新依賴、CSS、schema、API 或正式資料變更；實際首屏、慢網路、Safari/Android/120Hz 仍需使用者真機驗收，Staging 未驗收。使用者自行 Merge 後發布 Demo；不執行遠端 check 或部署 Staging/Production。
+
+## v0.8.5 高三圖文 Demo、清單優先與字級
+- PR #28 已 Merge main ae0069933076a7130034a772c6bd54e17e4344dc；PR Verify 47597204110、main Verify 47597593530 / Demo 47597593633 成功。依使用者 4 項 UI 需求實作。
+- 課程選普通型高中國語文加深加廣「專題閱讀與研究」，高三開設例參考 https://aade.project.edu.tw/example/4391 與 https://www.csghs.tp.edu.tw/school_day_desc/sday_1132/113-2%E8%AA%B2%E7%A8%8B%E8%A8%88%E7%95%AB/ ，課綱來源 https://www.naer.edu.tw/PageSyllabus?fid=19 。自製校園閱讀角情境、雙文本、評量表、分鏡、日曆、學習單、提示詞、範本、反思、隨手記/快速筆記及總覽紀錄；非官方教案、非真人/真實班級、不聲稱全國高三固定同一單元。固定 demo-figure 白名單生成原創 SVG data image，僅 publicDemo 渲染，保留所有外部圖片阻擋與 CSP；沒有實際短片或出版社 PDF。資料仍為記憶體 Demo，刷新重置，正式模式不植入樣本。
+- 四個 collection 元件離開清除閱讀選取，延遲中的操作結束再清理；未儲存/開啟的編輯視窗保留，避免損失草稿，既有瀏覽器返回草稿測試保留。行事曆返回原月/週主入口，總覽與設定不是文件清單。列表篩選仍保留，ReaderNavigation 離開清除舊焦點/捲動記錄。
+- 側欄、按鈕、列表、摘要、搜尋及閱讀正文略放大（閱讀桌機18/窄屏17px），筆記按鈕/標題/搜尋/篩選間距修正。保留 Huninn、Aurora Sweep、動效、原 budget 與 schema/API；新增圖文閱讀、再進入清單與間距/字級回歸測試，原數量及刷新測試同步。CI 以本 PR 為準；真機、實際投影、真實 Staging 尚未驗收。使用者自行 Merge，不部署 Production/Staging。

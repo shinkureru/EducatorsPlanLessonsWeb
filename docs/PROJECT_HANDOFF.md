@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.10.1｜動畫生命週期與效能整理
+更新：2026-12-06｜v0.10.2｜長篇閱讀渲染隔離
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -348,3 +348,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 ### PR #45 第二輪 CI 修正
 - Verify 47657420390/job 146106952398：單元、production build、一般 Chromium、Demo build、MOTION_EXCLUSION、NAV_ZOOM、EDITOR_INTERACTION_METRICS 及 EDITOR_MORE_DISMISS 均過；新增 disclosure 在 browser-smoke.mjs:368 等候 open+data-interaction-motion 逾時25秒。該測試緊接 Emulation.setEmulatedMedia features:[]，可能遇到 MQL change 排程或190ms 動畫在 CDP 輪詢間消失，log 未能證實確切原因。production JS303747/98193、CSS56012/12118、lazy JS292601/104682；shell3252/FCP3268/note458ms、fallback timeout566ms、font1/1；三輪 P95 83/67/67、max133/100/133ms、median17，較 v0.10.0 P95 33 明顯退步；editor P95 17/max283ms、longTasks0。原 gates 通過但資安/migration/Staging 後段未執行。
 - 第三輪同 PR：把新增兩次真實 disclosure 中斷移到 reduced-motion 模擬之前；同一 Runtime.evaluate task 直接點 summary、取得實際 WAAPI animations、pause、發送 keydown/wheel、斷言 idle/overflow 還原/open/dialog 不變，若未啟動立即失敗且列印媒體、幾何、動畫與 document 狀態，不延長等待或略過動畫。原 reduced-motion 獨立驗收，明確設定 no-preference 並等 matchMedia + 兩個 rAF；原快速反轉及 modal teardown 同樣採即時 freeze，不再跨 CDP 輪詢短動畫。正式程式與容量/速度/幀時間 gates 不變，仍待第三輪 CI；未部署。
+
+## v0.10.2 長篇閱讀渲染隔離
+- PR #45 已 Merge main 707ad52acb7b77b04332521e81d0eeb0ab80c1c9，main Verify 47658153027 / Demo 47658153071 成功；job 146109322929 production initial JS303747/98193、CSS56012/12118、lazy JS292601/104682、lazy CSS3192/1375 bytes；staging lazy JS296959/106826。受限 shell3249/FCP3260/note455ms、fallback timeout588ms、字型1/1；editor P95 17/max183ms、longTasks0、MOTION_SCOPE 通過。合成非真機保證。
+- 自選小批長篇閱讀效能：原 MarkdownPreview 每次更新目錄 query/page/headings 都重新執行 ReactMarkdown，內部新建 table/image 等元件定義。以 memoized MarkdownBody 隔離正文 value 及穩定 ref，目錄變更不需重新解析正文，避免搜尋及分頁重建寬表格 DOM、丟失水平捲動位置；正文 value 改變仍正常渲染，既有 heading 收集/重名/跳轉、safeLink、skipHtml、外部圖限制、Demo 圖、GFM、列印與編輯預覽全部保留。不新增全域快取、不儲存私人正文。
+- Chromium 在原 85 標題合成筆記測試中增加表格 DOM identity 及非零 scrollLeft 在翻頁與搜尋後保留的斷言，保留所有原長篇、響應式、動畫、安全與容量門檻。無新增依賴、CSS、動畫、API/schema、資料及正式部署變更；CI 以本 PR 為準，未量測長篇解析耗時或真機 FPS，Staging/Production、實際雲端備份與真機仍未驗收。使用者自行 Merge，未部署。

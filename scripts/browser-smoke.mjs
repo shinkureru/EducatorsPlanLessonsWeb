@@ -200,7 +200,7 @@ try{
    await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
    motionSamples.push(await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;const a=frames.slice(1).map((t,i)=>t-frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(t=>t<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(.95*a.length)-1)]||0),over50ms:a.filter(t=>t>50).length,maxMs:Math.round(Math.max(0,...a))}})()"));
   }
-  assert.ok(motionSamples.every(x=>x.frames>0&&x.nonIncreasing===0&&x.medianMs>0&&x.maxMs<1500),'no multi-second motion stalls');
+  assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
   const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
   const firstSpot=await ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')");
@@ -234,12 +234,27 @@ try{
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');
 
-  await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));
-  await size(1440,900);
+  await size(1440,900);await ev("window.scrollTo(0,0)");await wait(200);
+  // Check a real shared-highlight transition and immediate cancellation on next interaction.
+  await click('.sidebar a[href$="#/notes"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));await until(()=>ev("!document.querySelector('[data-interaction-motion=nav-shared]')"));
+  await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'"));await until(()=>visible('main .lesson-list'));await openSample();await wait(350);
+  const startInteractionSample=()=>ev("(()=>{const state={frames:[],tasks:[]};window.__interactionSample=state;const sample=t=>{if(window.__interactionSample!==state)return;state.frames.push(t);state.raf=requestAnimationFrame(sample)};state.raf=requestAnimationFrame(sample);if(PerformanceObserver.supportedEntryTypes.includes('longtask')){state.observer=new PerformanceObserver(l=>state.tasks.push(...l.getEntries().map(e=>e.duration)));state.observer.observe({type:'longtask'})}})()");
+  const endInteractionSample=()=>ev("(()=>{const s=window.__interactionSample;window.__interactionSample=null;cancelAnimationFrame(s.raf);s.observer?.disconnect();const a=s.frames.slice(1).map((t,i)=>t-s.frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(x=>x<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(a.length*.95)-1)]||0),maxMs:Math.round(Math.max(0,...a)),over50ms:a.filter(x=>x>50).length,longTasks:s.tasks.length,maxTaskMs:Math.round(Math.max(0,...s.tasks))}})()");
+  await startInteractionSample();
+  await textButton('編輯教案','main .reader-panel');await until(()=>ev("!!document.querySelector('dialog[open][data-interaction-motion=dialog-morph]')"));
+  await until(()=>ev("!document.querySelector('dialog[open][data-interaction-motion]')"));
   await until(()=>visible('dialog[open] .editor-body textarea'));
   assert.equal(await ev("(()=>{const d=document.querySelector('dialog[open]'),body=d.querySelector('.editor-body textarea'),title=d.querySelector('.editor-compact textarea'),m=d.querySelector('.editor-meta');return !m.open&&!d.querySelector('.editor-compact .toolbar')&&!d.querySelector('.editor-more').open&&body.clientHeight>=300&&body.clientHeight>title.clientHeight*3&&body.getBoundingClientRect().top<innerHeight/2})()"),true,'content first desktop geometry');
-  await click('dialog[open] .editor-meta summary');await until(()=>visible('dialog[open] textarea[aria-label="分類 Markdown"]'));await click('dialog[open] .editor-meta summary');
-  await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));await click('dialog[open] .editor-more summary');
+  await click('dialog[open] .editor-meta summary');await until(()=>ev("!!document.querySelector('.editor-meta[open][data-interaction-motion=disclosure]')"));await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));await until(()=>visible('dialog[open] textarea[aria-label="分類 Markdown"]'));await click('dialog[open] .editor-meta summary');
+  await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));
+  await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));await until(()=>ev("!document.querySelector('.editor-more[data-interaction-motion]')"));await click('dialog[open] .editor-more summary');await until(()=>ev("!document.querySelector('.editor-more[data-interaction-motion]')"));
+  const interaction=await endInteractionSample();console.log('EDITOR_INTERACTION_METRICS '+JSON.stringify(interaction));
+  assert.ok(interaction.frames>10&&interaction.nonIncreasing===0&&interaction.medianMs>0&&interaction.medianMs<=34&&interaction.p95Ms<=150&&interaction.maxMs<350&&interaction.maxTaskMs<350,'editor synthetic motion and long-task budgets');
+  // Reduced motion keeps disclosure state synchronous and suppresses the animation.
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await click('dialog[open] .editor-meta summary');assert.equal(await ev("document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"),true);
+  await click('dialog[open] .editor-meta summary');await cdp('Emulation.setEmulatedMedia',{features:[]});
+  console.log('AURORA_MOTION_II passed: shared highlight, modal morph, disclosure, reduced motion');
   await size(320,640);
   await until(()=>ev("document.querySelector('dialog.edit-dialog[open]').getBoundingClientRect().bottom<=visualViewport.height+1"));
   const footerVisible=()=>ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]'),a=d.querySelector('.edit-dialog-actions .primary').getBoundingClientRect(),s=d.querySelector('.edit-dialog-scroll');return a.bottom<=visualViewport.height+1&&a.top>=0&&a.left>=0&&a.right<=innerWidth+1&&s.clientHeight>40;})()");

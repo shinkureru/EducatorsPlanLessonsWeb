@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.7｜正文優先編輯器
+更新：2026-12-06｜v0.8.8｜Aurora Motion II
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -258,3 +258,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #30 已 Merge main cb2dff1c44ec63957c82705ad408f73a2a86a679；PR Verify 47601808038、main Verify 47616134170 / Demo 47616134131 成功。使用者提供編輯器與總覽截圖，要求縮短標題/分類/標籤、減少操作列、增加正文面積、移除本週備課紀錄、改善間距及搜尋開源動效。
 - 共用 MarkdownEditor 短欄位預設隱藏完整工具列與 footer，保留文字輸入、格式與匯入展開、byte 限制與確認；正文保留完整工具列、高度桌機300–680px/窄屏260–520px（視窗相對）、17px 文字。Lesson/Resource/Planner 的分類、標籤、關聯、時間等放入原生 details，預設收合。儲存、取消保留在固定操作列，原匯出、另存、重新讀取、刪除、收藏等依功能放更多；原操作 handler、草稿、資料與確認不改。筆記沿用共用正文尺寸。移除總覽 DemoOverview 引用，保留各文件圖文、快速開始與 hero，增加16px區塊間距；新 CSS 由 lazy EditDialog 引入，保留初始 budget。
 - Chromium 增加1440px編輯幾何、更多/資料展收、總覽移除、既有320px格式及縮短視窗儲存回歸；CI 以本 PR 為準。開源動效候選 Motion layout/shared element、Motion Primitives、Anime.js stagger/spring、Animate.css 微動畫；先供使用者挑選，不安裝新套件、不改 Aurora Sweep。實際視覺、真機、投影及 Staging 仍未驗收。使用者自行 Merge，不部署 Production/Staging。
+
+## v0.8.8 Aurora Motion II
+- PR #31 已 Merge main d47b3acf85de612fefcd5103b10cb939362aed0f；PR Verify 47617448749、main Verify 47617754727 / Demo 47617754740 成功。main job 145981672284 production initial JS 301786/97594、CSS 56902/12309 bytes（raw/gzip），Demo 三輪 median17/17/17、p95 50/50/67、max83/100/117ms、>50ms 4/8/8。不是實機 FPS。使用者同意 A+B+E，明確要求每批檢查動畫流暢與網頁速度。
+- A: native modal 即時開啟，桌機由焦點來源近似位置/比例變形至完整編輯器260ms，窄屏/短視窗140ms輕量淡入，不延遲關閉/確認/焦點。B: 桌機側欄單一臨時共享選取背景從上一連結到目前連結270ms，僅 transform/scale，結束移除並還原 active 樣式；手機仍直接選取並關閉抽屜。E: native details 語意立即改變，桌機且高度差≤360px時190ms緩出收合，有限 height layout，不使用持續 spring loop；窄屏/短視窗直接展收。所有 transient 動效在輸入、resize、偏好或可見度改變時可中止、清理，無每幀 React state，維持 Aurora Sweep、高成本 8.5MP 回退、無新套件。關閉 modal 不做反向 morph；收合是近似彈性緩出，非物理 spring。
+- CI 原三輪 sweep/collapse 門檻由 max1500ms 收緊到 median≤34、p95≤150、max<350ms，新增桌機編輯操作獨立 rAF/longtask 樣本、共享背景與 modal/disclosure 動畫存在、reduced-motion 回歸。保留所有舊 build caps，額外記錄 lazy JS/CSS（僅報告）。門檻僅防嚴重退步，不宣稱 60/120FPS；每批檢查 CI 指標、比較上一版，超預算或失敗先修正，不自行放寬。CI 以本 PR 為準。
+- 無資料/API/schema、依賴、正式環境變更。真實裝置、Safari/Android/120Hz、投影及 Staging 未驗收；使用者自行 Merge 後發布 Demo，不部署正式/Staging。

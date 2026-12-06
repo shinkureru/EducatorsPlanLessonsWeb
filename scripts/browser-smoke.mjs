@@ -429,14 +429,14 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    if(path==='/resources')assert.equal(resourceEditorRequests(),0,'resource list and reader must not request editor chunk');
    if(path==='/calendar')assert.equal(plannerEditorRequests(),0,'calendar and reader must not load planner editor');
    if(path==='/resources'||path==='/films'){
-    const favorite='main .reader-panel:not(.reader-behind) .resource-favorite',filter='main .collection-list .lesson-filters button[aria-pressed]';
-    const pressed=()=>ev("document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')");
-    const toggle=async(value)=>{const start=Date.now();await click(favorite);await until(()=>ev("document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+value+"'&&!document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite').disabled"));return Date.now()-start;};
+    const favorite='main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite',filter='main .content > div:not([hidden]) > .lesson-library .collection-list:not([hidden]) .lesson-filters button[aria-pressed]';
+    const pressed=()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')");
+    const toggle=async(value)=>{const start=Date.now();await click(favorite);await until(()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+value+"'&&!document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').disabled"));return Date.now()-start;};
     const initially=await pressed(),times=[];
     if(initially==='true')times.push(await toggle('false'));
     times.push(await toggle('true'));
-    await textButton('返回清單','main .reader-panel');await click(filter);await until(()=>visible('main .collection-list .lesson-row'));await openSample();assert.equal(await pressed(),'true','favorite persisted and matched filter');
-    times.push(await toggle('false'));await textButton('返回清單','main .reader-panel');await until(()=>visible('main .collection-list .collection-state[data-state="search"]'));await click(filter);await openSample();assert.equal(await pressed(),'false','unfavorite removes filter result');
+    await textButton('返回清單','main .reader-panel');await until(()=>visible(filter));await click(filter);await until(()=>visible('main .content > div:not([hidden]) > .lesson-library .collection-list:not([hidden]) .lesson-row'));await openSample();assert.equal(await pressed(),'true','favorite persisted and matched filter');
+    times.push(await toggle('false'));await textButton('返回清單','main .reader-panel');await until(()=>visible('main .content > div:not([hidden]) > .lesson-library .collection-list:not([hidden]) .collection-state[data-state="search"]'));await until(()=>visible(filter));await click(filter);await openSample();assert.equal(await pressed(),'false','unfavorite removes filter result');
     if(initially==='true')times.push(await toggle('true'));
     console.log('FAVORITE_METRICS '+JSON.stringify({path,confirmedDemoToggleMs:times}));
    }
@@ -459,11 +459,11 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
     // A genuine dialog close request still invokes the custom discard confirmation.
     await escape();await confirmChoice(false);assert.equal(await visible(dialog),true,'cancel discard retains editor');
     await textButton('取消編輯',dialog);await confirmChoice();await until(reader);
-    assert.equal(await ev("document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite,'discard does not persist favorite');
+    assert.equal(await ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite,'discard does not persist favorite');
     await textButton(label,'main .reader-panel');await until(()=>visible(favorite));await click(favorite);await textButton('儲存',dialog);await until(reader);
-    assert.equal(await ev("document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite==='true'?'false':'true','editor save persists favorite');
+    assert.equal(await ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite==='true'?'false':'true','editor save persists favorite');
     // Restore the fixture for the following attachment and reset checks.
-    await click('main .reader-panel:not(.reader-behind) .resource-favorite');await until(()=>ev("document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+initialFavorite+"'&&!document.querySelector('main .reader-panel:not(.reader-behind) .resource-favorite').disabled"));
+    await click('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite');await until(()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+initialFavorite+"'&&!document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').disabled"));
     await textButton(label,'main .reader-panel');await until(()=>visible(dialog+' textarea'));
     console.log('FAVORITE_PICKER passed: '+path+' reader/filter/save/discard, four viewports, bubbling attachment and Markdown cancellation, real Escape');
    }

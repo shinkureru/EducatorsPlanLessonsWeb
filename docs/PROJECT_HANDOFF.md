@@ -360,3 +360,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 共用 EditDialog onCancel 先確認 event.target===currentTarget：檔案 input 的 bubbling cancel 不再被視為關閉編輯視窗，真正 dialog Escape/關閉、busy lock、客製丟棄確認保留；同時適用圖片/PDF與 Markdown 匯入。Headless Chromium 模擬瀏覽器原生 file cancel DOM 事件，並非操控 OS 原生選檔器，真實平台 Safari/Android/桌機仍需人工重現驗收。
 - 順暢度：MarkdownPreview 外層也採 memo，父元件 busy/收藏等更新且 value/outline 不變時不重算目錄；原 memoized MarkdownBody、安全渲染與按需載入保留。新增 Demo 收藏立即儲存/篩選/移除、編輯儲存與放棄、320/390/768/1440px 編輯器幾何、檔案 cancel、真實 Escape 確認回歸及 FAVORITE_METRICS（含測試輪詢時間，不等於實際雲端或真機延遲）。保留原全部容量、啟動、動效、資安與響應式 gates，不放寬；CI 以本 PR 為準。
 - 無新增套件、schema/API、資料格式、動效或正式部署；實際 Staging/Production、雲端備份、真機效能仍待驗收。使用者自行 Merge，未部署。下批先確認本批 CI 及 Demo 使用者回饋，再續清單搜尋及讀取效能。
+
+### PR #47 第一輪 CI 修正
+- Verify 47661182644/job 146118867437：npm test、production build、一般 Chromium、Demo build、原長篇/主題/首頁/分類/動效測試與教材收藏/選檔取消四種尺寸全過；FAVORITE_METRICS resources [4,3,4,2]ms（Demo 合成，不代表雲端）。影片在 browser-smoke.mjs:438 點擊收藏篩選時 assertion false：全域 querySelector 選中 App 保留的隱藏教材頁面（教材與影片 DOM 同時存在）；後續影片、附件、audit/migration/Staging 尚未驗證。
+- 同一 PR 修正新增收藏回歸的定位，限定 main .content 直屬未 hidden 的功能容器及未 hidden 的清單，等待可見篩選再點擊；讀者收藏狀態同樣限定當前功能。不移除任何原斷言、不跳過影片、不放寬門檻；正式程式不變。保留隱藏頁面草稿機制。
+- 第一輪 production initial JS303760/98205、CSS56012/12118、lazy JS293454/104947 bytes；受限 shell3287/FCP3268/note503ms、fallback timeout579ms；主題三輪 P95 50/50/67ms、max100/100/117ms、median17；editor P95 17/max250ms、longTasks0。較 v0.10.2 shell3253/note458ms 小幅退步，單次合成不證明因果；原 gates 通過。第二輪 CI 尚待確認，未 Merge 或部署。

@@ -4,7 +4,8 @@
 ## 現況與目標
 - src/App.tsx、main.tsx：入口、路由、共用外框；不得靜態載入各功能資料 API 或完整功能頁。
 - src/features/planner/pages.ts：純規劃路由設定，第一個功能分類模組；不匯入 API、Demo 或 React。
-- src/features/lessons、resources、planner、notes（未來逐批）：畫面、專屬元件、資料操作、功能內型別。
+- src/features/notes/NoteEditor.tsx：獨立延遲載入筆記編輯視窗，草稿由 CloudNote 管理；清單不靜態載入編輯器或 Markdown 預覽。
+- src/features/lessons、resources、planner、notes（持續逐批）：畫面、專屬元件、資料操作、功能內型別。
 - src/components（未來）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/lib：共用純工具與政策。動畫、主題、字型等外框責任日後可獨立整理；現有檔案仍在 src 根層。
 - worker、migrations：後端、資料庫版本，不與前端混放。

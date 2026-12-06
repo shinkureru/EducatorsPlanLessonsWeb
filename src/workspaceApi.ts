@@ -1,6 +1,5 @@
-import {jsonRequest} from './apiClient';
-import {demo,ApiError} from './lessonApi';
-import {publicDemo} from './demoMode';
+import {jsonRequest,ApiError} from './apiClient';
+import {demo,publicDemo} from './demoMode';
 import {sampleNote,sampleQuickNote} from './demoSamples';
 import type {Draft} from './lessonApi';
 import type {Resource,Attachment} from './resourceApi';

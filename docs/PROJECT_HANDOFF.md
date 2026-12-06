@@ -275,3 +275,7 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 使用者圖1：shared highlight 偏位/雙背景。改獨立 absolute clipped layer，以自身實際 rect/offset 尺寸轉座標，限制起訖均可見且在 sidebar 內，隱藏原背景時暫停 CSS transition、恢復後再啟用；鍵盤 focus-visible/捏合放大/拖曳時直接選取。resize/viewport/scroll/ResizeObserver/欄寬清理；手機原選取保留，無新動畫套件。Chromium 模擬放大 CSS viewport 1100×700 DPR1.5，中途凍結幾何檢查及 breakpoint 720→1440；實際瀏覽器 125/150/200/400% 待驗收。
 - 使用者圖2：原 fonts 在 idle 載入必然有 fallback→Huninn 風險。改 React 初始 shell 先 hidden 並 flushSync render，立即 import 既有獨立 font CSS、document.fonts.load 首屏文字 Unicode 子集（不預載全部222檔），ready 後顯示。1400ms 自應用啟動起 deadline 或失敗時鎖定系統 fallback 至刷新，不讓遲來字型替換；無新增 font/CSP/budget。首屏可能短暫無文字；未涵蓋後續新字或真實慢網路視覺。Chromium 新增正常冷載入/重整、故意停住字型與晚到 fallback 不換字，慢網路 shell 計時改真實 reveal。
 - 共用 summarizeFrames 合併完全相同相鄰 rAF 時間戳並記錄 duplicateTimestamps，倒退或無效時間仍失敗、長間隔保留，新增單元測試。原初始/lazy/字型/速度/幀時間 gate 不變；CI 以本 PR 為準。使用者自行 Merge 後需確認 main Verify 與 Demo publish；未部署 Production/Staging，真機/投影未驗收。
+
+### PR #34 同批 CI 修正
+- 首次 Verify 47624318753/job 146002222679：unit、production build、受限網路 smoke、Demo build、FONT_STARTUP、原動效與新增 1100×700 DPR1.5 裁切/720 breakpoint 檢查均執行成功；在 browser-smoke.mjs line 267 切回1440px後呼叫僅適用手機的 route helper，找不到「開啟導覽」而中止。修正 helper 依900px media query 選擇抽屜或桌機直接導覽，驗證抽屜語意及清理、桌機選取狀態；保留原全部效能與 UI assertions，不跳過其餘測試。
+- 首輪 production initial JS 306579/99081、CSS56775/12268 bytes，受限 shell4002/FCP4016/note1810ms、fontStatus fallback；上一版2473/2488/711ms。仍在 gate 內但速度退步，後續優先研究更輕量的首屏粉圓預載，不把通過預算當作改善。Demo 三輪 P95 67/67/67ms。未確認完整 CI 或真機結果；維持 v0.9.0 與 PR #34，使用者自行 Merge，未部署。

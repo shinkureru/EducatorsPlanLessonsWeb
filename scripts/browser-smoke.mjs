@@ -109,7 +109,14 @@ try{
   await until(()=>ev("!document.querySelector('main').inert&&document.activeElement.matches('.mobile-menu')"));await size(390,844);
   console.log('DRAWER_ACCESSIBILITY passed: modal semantics, focus wrap, Escape, both openers, route selection and breakpoint cleanup');
   // HashRouter uses a same-document #/path; match route suffix robustly across Chrome URL serialization.
-  const route=async(path)=>{await click('[aria-label="開啟導覽"]');const selector='.sidebar a[href$="#'+path+'"]';await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
+  const route=async(path)=>{
+   const mobile=await ev("matchMedia('(max-width: 900px)').matches");
+   if(mobile){await until(()=>visible('[aria-label="開啟導覽"]'));await click('[aria-label="開啟導覽"]');await until(()=>ev("document.querySelector('.sidebar.mobile-open')?.getAttribute('aria-modal')==='true'"));}
+   else await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')&&document.querySelector('.sidebar').getClientRects().length>0"));
+   const selector='.sidebar a[href$="#'+path+'"]';await click(selector);
+   await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
+   if(mobile)await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar.mobile-open')"));
+  };
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
   const setText=async(selector,value)=>{await until(()=>visible(selector));await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
   const reader=()=>visible('main .reader-panel:not(.reader-behind) .reader-body .markdown');
@@ -264,7 +271,7 @@ try{
   await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));
   assert.equal(await ev("(()=>{const layer=document.querySelector('[data-nav-selection-layer]'),g=layer.querySelector('[data-interaction-motion]'),a=g.getAnimations()[0];a.pause();a.currentTime=135;const x=g.getBoundingClientRect(),b=layer.getBoundingClientRect();return getComputedStyle(layer).overflow==='hidden'&&x.left>=b.left-1&&x.right<=b.right+1&&x.top>=b.top-1&&x.bottom<=b.bottom+1})()"),true,'shared selection stays in clipped sidebar');
   await size(720,700);await until(()=>ev("!document.querySelector('[data-nav-selection-layer]')"));await overflow();
-  await size(1440,900);await route('/notes');await until(()=>visible('main .note-collection'));await wait(350);
+  await size(1440,900);await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await ev("document.querySelector('.sidebar a.active')?.getAttribute('aria-label')==='筆記庫'&&!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')"),true,'desktop route after zoom uses sidebar directly');await wait(350);
   console.log('NAV_ZOOM passed: enlarged desktop viewport, clipped shared selection and mobile breakpoint cleanup');
   await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'"));await until(()=>visible('main .lesson-list'));await openSample();await wait(350);
   const startInteractionSample=()=>ev("(()=>{const state={frames:[],tasks:[]};window.__interactionSample=state;const sample=t=>{if(window.__interactionSample!==state)return;state.frames.push(t);state.raf=requestAnimationFrame(sample)};state.raf=requestAnimationFrame(sample);if(PerformanceObserver.supportedEntryTypes.includes('longtask')){state.observer=new PerformanceObserver(l=>state.tasks.push(...l.getEntries().map(e=>e.duration)));state.observer.observe({type:'longtask'})}})()");

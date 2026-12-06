@@ -6,6 +6,7 @@ export function validDate(s){
 export function addDays(s,n){const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 export function todayLocal(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 export function weekStart(s){const day=new Date(s+'T00:00:00Z').getUTCDay();return addDays(s,-((day+6)%7));}
+export function calendarPeriodAnchor(s,mode){return mode==='week'?weekStart(s):s.slice(0,7)+'-01';}
 export function calendarRange(s,mode){
  const start=mode==='week'?weekStart(s):weekStart(s.slice(0,7)+'-01');
  const count=mode==='week'?7:42;

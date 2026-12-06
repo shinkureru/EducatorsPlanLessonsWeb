@@ -1,5 +1,6 @@
 import packageInfo from '../package.json' with {type:'json'};
 import {handleWorkspace} from './workspace.mjs';
+import {handleCategories} from './categories.mjs';
 import {handlePlanner} from './planner.mjs';
 import {handleResources,handleFiles} from './resources.mjs';
 import {handleLessons} from './lessons.mjs';
@@ -37,6 +38,10 @@ export function createHandler(auth=authenticate){
    if(expected!==null&&(!/^[a-f0-9]{64}$/.test(expected)||expected!==await accountKey(identity,cfg))){
     return secure(Response.json({error:'account_changed'},{status:409,headers:{'X-Lesson-Account-Changed':'1'}}));
    }
+   if(path==='/api/categories'){
+    if(!env.DB)return fail(503,'storage_not_configured');
+    try{return secure(await handleCategories(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
+   }
    if(path==='/api/inventory'||path.startsWith('/api/notes/')){
     if(!env.DB)return fail(503,'storage_not_configured');
     try{return secure(await handleWorkspace(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
@@ -58,7 +63,7 @@ export function createHandler(auth=authenticate){
    if(path==='/api/health'){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
     try{
-     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(6).first();
+     const row=await env.DB.prepare('SELECT version FROM schema_meta WHERE version = ?').bind(7).first();
      if(!row)return fail(503,'migration_required');
      await env.FILES.head('__lesson_studio_health_probe__');
      return json({database:'ready',storage:'ready'});

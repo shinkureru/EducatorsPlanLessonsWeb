@@ -40,6 +40,10 @@ jobs:
           assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(6,)
           assert db.execute('SELECT body_md,created_at FROM note_history').fetchone()==('legacy content',None)
           assert db.execute('SELECT body_md FROM workspace_notes').fetchone()==('legacy content',)
+          db.executescript(open('migrations/0007_category_catalog.sql').read())
+          assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(7,)
+          assert db.execute('SELECT body_md FROM workspace_notes').fetchone()==('legacy content',)
+          assert db.execute('SELECT count(*) FROM workspace_categories').fetchone()==(0,)
           PY
       - name: Generate both deployment modes and bundle without credentials
         env:

@@ -1,7 +1,7 @@
-# v0.9.6 正式交付前驗收（Release candidate）
+# v0.9.7 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
-- [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
+- [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 7 migration、Worker dry run 全數成功。
 - [ ] Chromium 320/390/768/1440 響應式、觸控導覽、編輯/閱讀/取消/匯入、八類文件、筆記歷史、縮圖原圖、確認與 toast、重整 Demo 隔離。
 - [ ] 模擬 503 寫入只送一次且保留草稿；401 後可重新確認原帳號；離線及重連；帳號不一致拒絕到達資料 handler；過長文字不接受且顯示錯誤。
 - [ ] 同一版本以 3 次以上冷/暖啟動測試再比較效能；目前 CI 為單次冷啟動，不能判斷 p95 或實際 R2/D1 延遲。
@@ -59,3 +59,5 @@
 - [ ] v0.9.5 教案編輯按需載入：static lesson graph 不含完整編輯器/Markdown 預覽；首次閱讀不請求 LessonEditor，首次編輯請求並可取消，記錄 coldEditorMs；保留原新增、修改、另存、刪除、匯入、投影、草稿確認及所有效能門檻。首次編輯慢網路與斷線需實機驗收。
 
 - [ ] v0.9.6 教材/影片共用編輯按需載入：static resource graph 不含完整編輯器及 Markdown 預覽，入口亦禁止；首次閱讀不請求 ResourceEditor、首次編輯載入及量測、影片重用同一 chunk。保留原附件上傳/下載/刪除/縮圖與原圖、關聯教案、草稿確認及效能 gate。真機及慢網路首次編輯另驗收。
+
+- [ ] v0.9.7 桌機首頁 1440×900、1920×1080 無額外文件捲軸，短視窗仍自然捲動；更多浮動選單開關不改工具列高度、窄視窗可操作；標題/標籤簡單文字、分類下拉、正文保留 Markdown 格式/匯入確認；分類設定新增/改名/刪除、Demo 重置、舊分類保留、私有 owner/revision 及 schema 7 migration。ZIP v2 獨立分類清單尚未納入，正式交付前補備份/還原及雲端實測。原效能/安全門檻不放寬。

@@ -18,12 +18,15 @@
 .editor-meta-fields{display:grid;gap:12px;margin-top:12px;min-width:0}
 .edit-dialog .editor-body textarea{height:clamp(300px,53dvh,680px);min-height:220px;font-size:17px;line-height:1.85}
 .edit-dialog-actions .lesson-actions{overflow:visible;flex-wrap:wrap;gap:8px}
-.editor-more{min-width:0}
+.editor-more{position:relative;min-width:0;flex:none;margin-left:auto}
 .editor-more>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:40px}
 .editor-more>summary::-webkit-details-marker{display:none}
-.editor-more[open]{flex:1 1 100%}
-.editor-more-items{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 0;max-height:25dvh;overflow:auto}
-@media(max-width:900px){.edit-dialog{width:calc(100vw - 12px)}.edit-dialog .editor-body textarea{height:clamp(260px,50dvh,520px);min-height:200px}.compact-tools{min-height:44px}.editor-more>summary{min-height:44px}.editor-more-items{max-height:22dvh}}
+.editor-more[open] .editor-more-items{position:absolute;z-index:8;right:0;top:calc(100% + 5px);width:min(210px,calc(100vw - 38px));display:grid;gap:4px;padding:6px;max-height:45dvh;overflow:auto;background:var(--base);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}
+.editor-more-items button{justify-content:flex-start;white-space:normal}
+.plain-field{display:block;width:100%;min-width:0;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--editor);color:var(--text);padding:8px 10px;line-height:1.5}
+.edit-dialog .compact-editor .plain-field{min-height:40px;max-height:120px}
+.edit-dialog-actions:has(.editor-more[open]){position:relative;z-index:7}
+@media(max-width:900px){.edit-dialog{width:calc(100vw - 12px)}.edit-dialog .editor-body textarea{height:clamp(260px,50dvh,520px);min-height:200px}.compact-tools{min-height:44px}.editor-more>summary{min-height:44px}.editor-more[open] .editor-more-items{top:auto;bottom:calc(100% + 5px);max-height:50dvh}.edit-dialog .compact-editor .plain-field{min-height:44px;font-size:16px}}
 @media(max-width:380px){.editor-compact textarea{flex-basis:100%}.compact-tools{margin-block:0 4px}}
 
 .edit-dialog{animation:none;transform-origin:center}

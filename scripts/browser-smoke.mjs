@@ -23,7 +23,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:[],revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
@@ -146,6 +146,23 @@ try{
   };
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
   const setText=async(selector,value)=>{await until(()=>visible(selector));await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
+  await route('/');await size(1440,900);await until(()=>visible('main .quick-grid'));await wait(350);
+  const homeGeometry=()=>ev("(()=>({viewport:{width:innerWidth,height:innerHeight,scrollHeight:document.documentElement.scrollHeight},blocks:Object.fromEntries(['body','#root','.workspace','.sidebar','.main','.topbar','.content','.demo-banner','.page-heading','.hero','.section-heading','.quick-grid'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [s,{top:r.top,bottom:r.bottom,height:r.height,scrollHeight:e.scrollHeight,marginTop:c.marginTop,marginBottom:c.marginBottom}]}))}))()");
+  const assertHomeFits=async(label)=>{const g=await homeGeometry();console.log('HOME_GEOMETRY '+JSON.stringify(g));assert.ok(g.viewport.scrollHeight<=g.viewport.height+1,label+' '+JSON.stringify(g));};
+  await assertHomeFits('desktop 1440x900 home has no surplus document scroll');
+  await size(1280,900);await assertHomeFits('desktop 1280x900 home fits without legacy single-column rule');
+  await size(1920,1080);await assertHomeFits('desktop 1920x1080 home fits');
+  await size(1440,600);assert.equal(await ev("document.documentElement.scrollHeight>innerHeight&&getComputedStyle(document.documentElement).overflowY!=='hidden'"),true,'short desktop may naturally scroll');
+  await size(390,844);await overflow();console.log('HOME_HEIGHT passed: no surplus scroll, short viewport remains scrollable');
+  await route('/settings');await until(()=>visible('.category-form input'));
+  const setCategoryName=async(value)=>{await ev(`(()=>{const e=document.querySelector('.category-form input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
+  const hasCategory=name=>ev(`Array.from(document.querySelectorAll('.category-row>span')).some(x=>x.textContent===${JSON.stringify(name)})`);
+  await setCategoryName('跨領域測試');await textButton('新增分類','.category-settings');await until(()=>hasCategory('跨領域測試'));
+  await click('.category-settings [aria-label="編輯分類 跨領域測試"]');await setCategoryName('跨領域研習');await textButton('儲存分類名稱','.category-settings');await until(()=>hasCategory('跨領域研習'));assert.equal(await hasCategory('跨領域測試'),false);
+  await setCategoryName('暫存分類');await textButton('新增分類','.category-settings');await until(()=>hasCategory('暫存分類'));
+  await click('.category-settings [aria-label="刪除分類 暫存分類"]');await confirmChoice(false);assert.equal(await hasCategory('暫存分類'),true);
+  await click('.category-settings [aria-label="刪除分類 暫存分類"]');await confirmChoice();await until(async()=>!await hasCategory('暫存分類'));
+  await route('/');console.log('CATEGORY_SETTINGS passed: add, rename, custom delete confirmation');
   const reader=()=>visible('main .reader-panel:not(.reader-behind) .reader-body .markdown');
   const openSample=async()=>{await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(x=>x.getClientRects().length)"));const ok=await ev("(()=>{const x=Array.from(document.querySelectorAll('main .lesson-row')).find(x=>x.getClientRects().length);if(!x)return false;x.click();return true;})()");assert.equal(ok,true);await until(reader);};
   await click('[aria-label="前往筆記庫"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/notes'"));await until(()=>visible('main .note-history-head'));
@@ -321,10 +338,15 @@ try{
   await textButton('編輯教案','main .reader-panel');await until(()=>ev("!!document.querySelector('dialog[open][data-interaction-motion=dialog-morph]')"));
   await until(()=>ev("!document.querySelector('dialog[open][data-interaction-motion]')"));
   await until(()=>visible('dialog[open] .editor-body textarea'));
-  assert.equal(await ev("(()=>{const d=document.querySelector('dialog[open]'),body=d.querySelector('.editor-body textarea'),title=d.querySelector('.editor-compact textarea'),m=d.querySelector('.editor-meta');return !m.open&&!d.querySelector('.editor-compact .toolbar')&&!d.querySelector('.editor-more').open&&body.clientHeight>=300&&body.clientHeight>title.clientHeight*3&&body.getBoundingClientRect().top<innerHeight/2})()"),true,'content first desktop geometry');
-  await click('dialog[open] .editor-meta summary');await until(()=>ev("!!document.querySelector('.editor-meta[open][data-interaction-motion=disclosure]')"));await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));await until(()=>visible('dialog[open] textarea[aria-label="分類 Markdown"]'));await click('dialog[open] .editor-meta summary');
+  assert.equal(await ev("(()=>{const d=document.querySelector('dialog[open]'),body=d.querySelector('.editor-body textarea'),title=d.querySelector('.plain-field[aria-label=\"教案標題\"]'),m=d.querySelector('.editor-meta');return !m.open&&d.querySelectorAll('.editor').length===1&&!d.querySelector('.compact-tools')&&!d.querySelector('.editor-more').open&&body.clientHeight>=300&&body.clientHeight>title.clientHeight*3&&body.getBoundingClientRect().top<innerHeight/2})()"),true,'content first desktop geometry');
+  await click('dialog[open] .editor-meta summary');await until(()=>ev("!!document.querySelector('.editor-meta[open][data-interaction-motion=disclosure]')"));await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));await until(()=>visible('dialog[open] select[aria-label="分類"]'));await until(()=>ev("Array.from(document.querySelector('dialog[open] select[aria-label=\"分類\"]').options).some(o=>o.value==='跨領域研習')"));
+  assert.equal(await ev("(()=>{const d=document.querySelector('dialog[open]'),s=d.querySelector('select[aria-label=\"分類\"]');return s.value==='高三國語文'&&d.querySelector('textarea[aria-label=\"標籤\"]').classList.contains('plain-field')&&!d.querySelector('.editor-meta .toolbar')})()"),true,'plain title/tags and centrally managed category');
+  await click('dialog[open] .editor-meta summary');
   await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));
-  await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));await until(()=>ev("!document.querySelector('.editor-more[data-interaction-motion]')"));await click('dialog[open] .editor-more summary');await until(()=>ev("!document.querySelector('.editor-more[data-interaction-motion]')"));
+  const moreGeometry=()=>ev("(()=>{const d=document.querySelector('dialog[open]'),a=d.querySelector('.edit-dialog-actions').getBoundingClientRect(),b=d.querySelector('.editor-more summary').getBoundingClientRect();return {height:a.height,width:b.width}})()");
+  const closedMore=await moreGeometry();await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));
+  const openMore=await moreGeometry();assert.ok(Math.abs(openMore.height-closedMore.height)<=1&&Math.abs(openMore.width-closedMore.width)<=1&&openMore.width<180,'more menu must not grow or push editor content');
+  await click('dialog[open] .editor-more summary');await until(()=>ev("!document.querySelector('.editor-more[open]')"));
   const interaction=await endInteractionSample();console.log('EDITOR_INTERACTION_METRICS '+JSON.stringify(interaction));
   assert.ok(interaction.frames>10&&interaction.nonIncreasing===0&&interaction.medianMs>0&&interaction.medianMs<=34&&interaction.p95Ms<=150&&interaction.maxMs<350&&interaction.longTaskSupported&&interaction.maxTaskMs<350,'editor synthetic motion and long-task budgets');
   // Reduced motion keeps disclosure state synchronous and suppresses the animation.
@@ -346,11 +368,11 @@ try{
   const footerVisible=()=>ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]'),a=d.querySelector('.edit-dialog-actions .primary').getBoundingClientRect(),s=d.querySelector('.edit-dialog-scroll');return a.bottom<=visualViewport.height+1&&a.top>=0&&a.left>=0&&a.right<=innerWidth+1&&s.clientHeight>40;})()");
   assert.equal(await footerVisible(),true,'320px save remains visible');
   assert.equal(await ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]'),f=d.querySelector('.toolbar-format'),u=d.querySelector('.toolbar-utilities');return f.scrollWidth>f.clientWidth&&u.getBoundingClientRect().right<=d.getBoundingClientRect().right&&[...u.querySelectorAll('button')].every(b=>b.getBoundingClientRect().width>=44);})()"),true,'scrollable formatting with fixed accessible utilities');
-  await click('dialog[open] .editor[aria-label="教案標題"] .compact-tools');
-  await setText('textarea[aria-label="教案標題"]','測試文字');
-  await ev("(()=>{const e=document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]');e.focus();e.setSelectionRange(0,4);})()");
-  await click('dialog.edit-dialog[open] .editor[aria-label="教案標題"] [aria-label="粗體"]');
-  await until(()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value==='**測試文字**'"));
+  const mobileMore=await moreGeometry();await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));assert.deepEqual(await moreGeometry(),mobileMore,'mobile more does not change action row');assert.equal(await footerVisible(),true);await click('dialog[open] .editor-more summary');
+  await setText('textarea[aria-label="教案內容"]','測試文字');
+  await ev("(()=>{const e=document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案內容\"]');e.focus();e.setSelectionRange(0,4);})()");
+  await click('dialog[open] .editor[aria-label="教案內容"] [aria-label="粗體"]');
+  await until(()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案內容\"]').value==='**測試文字**'"));
   await size(390,420);await until(footerVisible);await overflow();
   await size(390,844);await until(footerVisible);await setText('textarea[aria-label="教案標題"]','取消修改測試');
   console.log('CONTENT_FIRST_EDITOR passed: compact metadata, overflow actions, large body, mobile formatting and save visibility');
@@ -359,10 +381,16 @@ try{
   await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));
   await ev(`(()=>{const e=document.querySelector('dialog.edit-dialog[open] textarea[aria-label="教案標題"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'x'.repeat(513));e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await until(()=>visible('dialog.edit-dialog[open] .notice-error'));assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value"),'高三專題閱讀與研究｜校園公共空間的多元觀點','oversized input rejected');
-  await click('dialog[open] .editor[aria-label="教案標題"] .compact-tools');
-  const importTitle=async(value)=>{await until(()=>ev("!document.querySelector('dialog.edit-dialog[open] .editor[aria-label=\"教案標題\"] textarea')?.disabled"));await ev(`(()=>{const el=document.querySelector('dialog.edit-dialog[open] .editor[aria-label="教案標題"] input[type=file]');const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(value)}],'title.md',{type:'text/markdown'}));el.files=dt.files;el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>visible('dialog.confirm-dialog[open]'));};
-  await importTitle('不應覆蓋');await confirmChoice(false);assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value"),'高三專題閱讀與研究｜校園公共空間的多元觀點','cancel import retains original');
-  await importTitle('測試新標題');await confirmChoice();await until(()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value==='測試新標題'"));
+  const originalBody=await ev("document.querySelector('dialog[open] textarea[aria-label=\"教案內容\"]').value");
+  const importBody=async(value)=>{await until(()=>ev("!document.querySelector('dialog.edit-dialog[open] .editor[aria-label=\"教案內容\"] textarea')?.disabled"));await ev(`(()=>{const el=document.querySelector('dialog.edit-dialog[open] .editor[aria-label="教案內容"] input[type=file]');const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(value)}],'body.md',{type:'text/markdown'}));el.files=dt.files;el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>visible('dialog.confirm-dialog[open]'));};
+  await importBody('不應覆蓋');await confirmChoice(false);assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案內容\"]').value"),originalBody,'cancel import retains body');
+  await importBody('測試正文匯入');await confirmChoice();await until(()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案內容\"]').value==='測試正文匯入'"));
+  await setText('textarea[aria-label="教案內容"]',originalBody);await setText('textarea[aria-label="教案標題"]','測試新標題');
+  await click('dialog[open] .editor-meta summary');await until(()=>ev("Array.from(document.querySelector('dialog[open] select[aria-label=\"分類\"]').options).some(o=>o.value==='跨領域研習')"));
+  await ev("(()=>{const s=document.querySelector('dialog[open] select[aria-label=\"分類\"]');s.value='跨領域研習';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until(()=>ev("document.querySelector('dialog[open] select[aria-label=\"分類\"]').value==='跨領域研習'"));
+  await ev("(()=>{const s=document.querySelector('dialog[open] select[aria-label=\"分類\"]');s.value='高三國語文';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await click('dialog[open] .editor-meta summary');console.log('PLAIN_FIELDS passed: plain metadata, managed category, body Markdown formatting and import, compact menus');
 await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);await until(()=>visible('.toast'));assert.equal(await ev("document.querySelector('.toast').textContent.includes('教案已儲存')"),true);assert.equal(await visible('dialog[open]'),false,'save success is nonblocking');
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-title')).find(x=>x.getClientRects().length).textContent.includes('測試新標題')"),true);
   const resourceEditorRequests=()=>requests.filter(path=>/\/assets\/ResourceEditor-[^/]+\.js$/.test(path)).length;
@@ -416,13 +444,14 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await openSample();
   assert.equal(await titleText(),'高三專題閱讀與研究｜校園公共空間的多元觀點','demo refresh resets sample data');
   console.log('Demo reset verified after a new document: edited title discarded, original fixture restored');
+  await route('/settings');await until(()=>visible('.category-form input'));assert.equal(await hasCategory('跨領域研習'),false,'demo category changes reset on refresh');assert.equal(await hasCategory('高三國語文'),true,'demo category fixture restored');
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');assert.deepEqual(nativeDialogs,[],'all app confirmations must be custom');assert.equal(await visible('.jelly-overlay'),false);console.log('Custom feedback verified: delete cancel/confirm, nested Escape, import cancel/confirm, nonblocking save toast');
   assert.match(readFileSync(join(root,'index.html'),'utf8'),/connect-src 'none'/);
   console.log('LESSON_DEMO_SMOKE passed: independent Pages base and hash routes, all eight readers, edit cancel/save, demo reset, no API requests, mobile/tablet/desktop');
  }else{
  await size(390,844);await cdp('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:100000,connectionType:'cellular4g'});await cdp('Emulation.setCPUThrottlingRate',{rate:4});
  const initialRequestIndex=requests.length,started=Date.now();await cdp('Page.navigate',{url});
- await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
+ await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');assert.equal(requests.includes('/api/categories'),false,'home must not fetch categories');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
  const timing=await ev(`({fontStatus:document.documentElement.dataset.fontStatus,fontReason:document.documentElement.dataset.fontReason,fontWaitMs:Number(document.documentElement.dataset.fontWaitMs),paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
  console.log('LESSON_BROWSER_METRICS '+JSON.stringify({shellMs,noteMs,initialFontRequests,fontRequests:requests.slice(initialRequestIndex).filter(isFontRequest).length,...timing,profile:'local mock, Chromium, 390x844, 150ms RTT, 1.6Mbps down, 4x CPU'}));
  assert.ok(Number.isFinite(timing.fontWaitMs)&&timing.fontWaitMs>=0&&['ready','deadline','timeout','error'].includes(timing.fontReason),'font wait telemetry');

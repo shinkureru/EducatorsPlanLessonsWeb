@@ -8,7 +8,9 @@
 - src/features/lessons/LessonEditor.tsx：教案編輯視窗獨立延遲載入，LessonLibrary 保留草稿與資料操作。
 - src/features/resources/ResourceEditor.tsx：教材、影片共用按需載入編輯視窗，ResourceLibrary 保留草稿、關聯教案及附件操作；檔案選擇器留在編輯視窗內。
 - src/features/lessons、resources、planner、notes（持續逐批）：畫面、專屬元件、資料操作、功能內型別。
-- src/components（未來）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
+- src/features/settings/CategorySettings.tsx、categoryCatalog.ts：私有共用分類管理及 API；設定頁按需載入。
+- src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；跨功能元件不得靜態依賴完整功能頁。
+- src/components（持續逐批）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/lib：共用純工具與政策。動畫、主題、字型等外框責任日後可獨立整理；現有檔案仍在 src 根層。
 - worker、migrations：後端、資料庫版本，不與前端混放。
 - scripts、tests、docs、public：建置驗收、自動化測試、文件、公開靜態資源。

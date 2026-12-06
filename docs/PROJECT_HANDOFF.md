@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.6｜教材與影片編輯按需載入
+更新：2026-12-06｜v0.9.7｜介面空間與分類管理精修
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -312,3 +312,11 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #39 Verify 47643098365、Merge main e9aed5885211729edfb73509d9af61e8fc33d1dc、main Verify 47644574159 / Demo 47644574153 全數成功，無未合併 PR。main job 146066433500 production initial JS303332/98005、CSS56775/12268、lazy JS281181/97917、lazy CSS2024/760 bytes；staging lazy JS285313/99979。受限 shell3276/FCP3244/note739ms、fallback timeout684ms、font requests1/1；v0.9.4 3269/3260/429ms，筆記回升。Demo 首次筆記312ms、教案321ms，各1 request；三輪 median17/P95 34/33/33/max50/83/67ms，editor P95 17/max200ms。單次合成非真機保證。
 - 自行選定教材、影片共用 ResourceEditor 拆至 src/features/resources/ResourceEditor.tsx，保留原 JSX、欄位、資料操作；ResourceLibrary 持有草稿、確認、附件、關聯教案與原上傳壓縮/安全 HTTPS 邏輯，透過 props 傳遞，僅 file input ref 移到視窗內。首次編輯等待可取消，使用既有 Skeleton/ChunkBoundary。建置統一 note/lesson/resource graph 檢查且入口禁止 editor/preview；單元測試靜態傳遞與入口違例，Chrome 驗證教材首次閱讀未請求、首次編輯請求與耗時、影片共用 chunk，原附件流程測試保留。首次編輯可能額外等待，未證明新版加速。
 - 無新增套件、動畫、CSS、資料/API/schema/CSP 或正式部署，原容量/速度/幀時間/草稿與資安 gate 不放寬。CI 以本 PR 為準，真機、實際 zoom、投影及 Staging 未驗收；使用者自行 Merge。
+
+## v0.9.7 介面空間與分類管理精修
+- PR #40 Verify 47645388446、Merge main 045ea4d1a1d3f30ad47c067643f94e4c903d07e1、main Verify 47646660070 / Demo 47646660069 成功。job 146073071167 production JS303318/98002、CSS56775/12268、lazy JS282920/99332、lazy CSS2024/760 bytes；慢網路 shell3225/FCP3264/note2431ms、fallback timeout782ms、字型7/10 requests，筆記接近2500ms上限；三輪 median17/P95 67/67/67/max100/100/117ms、editor P95 33/max283ms、教材首次編輯324ms。合成量測退步，後續須優先改善，非真機保證。
+- 使用者圖1首頁多餘捲軸：#root flow-root 防 margin collapse，桌機 sticky sidebar min-height 扣除外框2px邊線（100dvh-34px）；不隱藏 document overflow。新增 1440×900、1920×1080、短視窗及手機檢查。圖2更多：編輯器改 compact absolute menu，桌機向下、手機向上，原按鈕不全寬、不推擠正文；Escape、外部 pointerdown、操作後關閉，讀者手機更多也取消整行展開。圖3：所有教案/教材/影片/Planner 標題與標籤使用 PlainField，維持原 bytes 上限與原字串，分類用 CategorySelect，僅正文和筆記保留完整 Markdown。原資料欄位 _md 不改名，既有 Markdown 標題閱讀相容保留。
+- 工作台設定分類 CRUD：獨立 private workspace_categories schema 7、GET/PUT /api/categories、owner JWT/帳號 pin/same-origin/CSP 沿用，JSON/名稱/100個/512 bytes限制及 revision CAS。未建清單從既有文件分類（最多100個合法名稱）取得初始選項，第一次修改後明確保存；改名/刪除只改選項、不批量改寫既有文件，既有分類可保留。Demo 記憶體、正常刷新重置。分類請求僅設定/編輯時發出，失敗保留原值，原資料操作無改動。新增 SQLite 私有及衝突、驗證、migration 7、瀏覽器設定操作/選單/純欄位/正文格式匯入/空間測試。新版 health 需 schema 7，正式/測試環境尚未執行 migration。ZIP v2 仍備份文章中的分類，但獨立分類清單尚未納入備份還原，下批補；實際瀏覽器、真機及 Staging 待驗收。
+- 本批優先使用者 UI 問題，原規劃 Planner editor 拆分暫緩；原效能限制不放寬、無新套件，CI 以本 PR 為準。使用者自行 Merge，不部署 Production/Staging。
+
+- PR #41 第一輪 Verify 47648747139 / job 146079687471：npm test、production build、一般 Chromium、Demo build 全過，Demo 在 1440×900 HOME_HEIGHT 失敗，後續 audit、migration 與 staging 未執行。production 初始 JS303659/98107、CSS56658/12251、lazy JS289736/102854、lazy CSS3359/1282 bytes；慢網路 shell3254/FCP3284/note451ms、fallback timeout554ms，動畫本輪尚無量測。第二輪在同一 PR 修正桌機首頁 padding/hero/卡片/段落間距，移除舊右欄 1151–1400px 單欄覆寫，新增 1280×900 驗收及 HOME_GEOMETRY（各區塊實測高度、位置、scrollHeight）診斷。保留原 1440×900、1920×1080、短視窗正常捲動斷言，不隱藏 document overflow、不改效能 budget。第二輪 CI 待驗證。

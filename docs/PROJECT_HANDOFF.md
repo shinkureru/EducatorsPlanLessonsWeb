@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.8｜Aurora Motion II
+更新：2026-12-06｜v0.8.9｜動效互斥與速度回歸
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -264,3 +264,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - A: native modal 即時開啟，桌機由焦點來源近似位置/比例變形至完整編輯器260ms，窄屏/短視窗140ms輕量淡入，不延遲關閉/確認/焦點。B: 桌機側欄單一臨時共享選取背景從上一連結到目前連結270ms，僅 transform/scale，結束移除並還原 active 樣式；手機仍直接選取並關閉抽屜。E: native details 語意立即改變，桌機且高度差≤360px時190ms緩出收合，有限 height layout，不使用持續 spring loop；窄屏/短視窗直接展收。所有 transient 動效在輸入、resize、偏好或可見度改變時可中止、清理，無每幀 React state，維持 Aurora Sweep、高成本 8.5MP 回退、無新套件。關閉 modal 不做反向 morph；收合是近似彈性緩出，非物理 spring。
 - CI 原三輪 sweep/collapse 門檻由 max1500ms 收緊到 median≤34、p95≤150、max<350ms，新增桌機編輯操作獨立 rAF/longtask 樣本、共享背景與 modal/disclosure 動畫存在、reduced-motion 回歸。保留所有舊 build caps，額外記錄 lazy JS/CSS（僅報告）。門檻僅防嚴重退步，不宣稱 60/120FPS；每批檢查 CI 指標、比較上一版，超預算或失敗先修正，不自行放寬。CI 以本 PR 為準。
 - 無資料/API/schema、依賴、正式環境變更。真實裝置、Safari/Android/120Hz、投影及 Staging 未驗收；使用者自行 Merge 後發布 Demo，不部署正式/Staging。
+
+## v0.8.9 動效互斥與速度回歸
+- PR #32 已 Merge main 2ebc0dc33de72dc9035a3ccf7d25b6c594542e08；PR Verify 47618376681、main Verify 47618991215 / Demo 47618991196 成功。main job 145985554518 production initial JS 305150/98622、CSS 56851/12297、lazy JS 273448/92719、lazy CSS 2024/760 bytes raw/gzip；staging lazy JS 277957/95058。受限網路/CPU shell2632、FCP2632、note424ms（v0.8.7 2665/2676/821ms）；Demo 三輪 median17/17/17、p95 67/50/67、max83/83/100ms、>50ms 12/5/7，編輯92 intervals median17/p95 17/max233/>50ms 1、longtask報告0（未 drain 待修正）。合成測試未證明真機速度提升。
+- 自行選定動效效能精修：移除整塊內容容器/quick-grid/settings入場，僅標題200ms、可見且≤半 viewport 高的 hero 180ms；共用 transient 管理，主題快照與 modal 開啟前清理所有暫時動效，dialog teardown/更多操作關閉清理內部展收，blur/輸入/resize/visibility/reduced motion 中止，WAAPI 失敗安全復原，清除不用的 nav-select keyframes。保留 Aurora Sweep 720ms、共享背景、modal morph、短距離收合、草稿/確認；無新動畫、依賴、schema/API/資料變更。
+- Chromium 增加暫停共享背景後主題清理、限定小區域、快速收合及 modal teardown、longtask takeRecords 與支援檢查。受限環境速度 gate shell/FCP≤5000ms、note≤2500ms；lazy JS raw/gzip≤320/110KB、lazy CSS≤12/4KB（不含原獨立 font CSS），原初始容量、動畫門檻全保留。這些是防嚴重退步門檻，不代表目標 60/120fps。CI 以本 PR 為準，未實測真機或 Staging。使用者自行 Merge；不部署 Production/Staging。

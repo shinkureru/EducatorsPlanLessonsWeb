@@ -31,39 +31,24 @@ export function useNavSpotlight(){
  }
  return {move,leave:clear};
 }
-const running=new WeakMap<HTMLElement,Animation>();
-function play(element:HTMLElement,frames:Keyframe[],options:KeyframeAnimationOptions){
- running.get(element)?.cancel();
- if(reduced()||typeof element.animate!=='function')return;
- const media=preference(),animation=element.animate(frames,options);
- running.set(element,animation);
- const stop=()=>{if(media.matches)animation.cancel();};
- media.addEventListener('change',stop);
- const cleanup=()=>{media.removeEventListener('change',stop);if(running.get(element)===animation)running.delete(element);};
- void animation.finished.then(cleanup,cleanup);
- return animation;
-}
 export function animatePage(content:HTMLElement){
- if(reduced()||typeof content.animate!=='function')return;
- const animations:Animation[]=[];
+ if(!canMove())return;
+ const stops:(()=>void)[]=[];
  const heading=content.querySelector<HTMLElement>('.page-heading');
- if(heading){const a=play(heading,[{opacity:.6,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});if(a)animations.push(a);}
- // Avoid promoting long reading documents or offscreen content to large animated layers.
- for(const el of content.children){
-  if(!(el instanceof HTMLElement)||el.hidden||el.classList.contains('page-heading')||el.classList.contains('demo-banner')||!el.matches('.hero,.quick-grid,.section-heading,.settings,div:not([class])'))continue;
-  const rect=el.getBoundingClientRect();
-  if(rect.height>innerHeight*2||rect.top>=innerHeight||rect.bottom<=0)continue;
-  const a=play(el,[{opacity:.72},{opacity:1}],{duration:240,easing:'ease-out'});if(a)animations.push(a);
- }
- return ()=>animations.forEach(a=>a.cancel());
+ if(heading){const stop=transient(heading,'page-heading',[{opacity:.75,transform:'translateY(5px)'},{opacity:1,transform:'none'}],200);if(stop)stops.push(stop);}
+ // A full collection/reader can contain many images and hidden editors. Never animate its container.
+ const hero=Array.from(content.children).find((el):el is HTMLElement=>el instanceof HTMLElement&&el.classList.contains('hero'));
+ if(hero){const rect=hero.getBoundingClientRect();if(rect.top<innerHeight&&rect.bottom>0&&rect.height<=innerHeight*.5){const stop=transient(hero,'page-hero',[{opacity:.85},{opacity:1}],180);if(stop)stops.push(stop);}}
+ return ()=>stops.forEach(stop=>stop());
 }
 export function revealTheme(active:RefObject<ViewTransition|null>,apply:()=>void){
  const root=document.documentElement;
+ cancelInteractionMotion();
  if(active.current){active.current.skipTransition();apply();return;}
  if(reduced()||document.hidden){apply();return;}
  if(typeof document.startViewTransition!=='function'||!CSS.supports('mask-image','linear-gradient(black,transparent)')||innerWidth*innerHeight*devicePixelRatio**2>8500000){
   apply();const heading=document.querySelector<HTMLElement>('.main .page-heading');
-  if(heading)play(heading,[{opacity:.85},{opacity:1}],{duration:180,easing:'ease-out'});return;
+  if(heading)transient(heading,'theme-fallback',[{opacity:.85},{opacity:1}],180);return;
  }
  // One diagonal sweep across the two viewport snapshots; no full-page blur or overlay DOM.
  root.dataset.themeReveal='sweep';
@@ -90,17 +75,19 @@ export function revealTheme(active:RefObject<ViewTransition|null>,apply:()=>void
 
 /** Bounded, interruptible interaction motion. No per-frame JS or React renders. */
 function canMove(){return !reduced()&&!document.hidden&&!document.documentElement.dataset.themeReveal&&innerWidth*innerHeight*devicePixelRatio**2<=8500000;}
-const interactions=new WeakMap<HTMLElement,()=>void>();
+const interactions=new Map<HTMLElement,()=>void>();
+export function cancelInteractionMotion(root?:HTMLElement){for(const [el,stop] of [...interactions])if(!root||root===el||root.contains(el))stop();}
 function transient(el:HTMLElement,kind:string,frames:Keyframe[],duration:number,done:()=>void=()=>{}){
  interactions.get(el)?.();
  if(!canMove()||typeof el.animate!=='function'){done();return;}
- const media=preference(),animation=el.animate(frames,{duration,easing:'cubic-bezier(.22,.82,.25,1)'});
+ const media=preference();let animation:Animation;
+ try{animation=el.animate(frames,{duration,easing:'cubic-bezier(.22,.82,.25,1)'});}catch{done();return;}
  let live=true;
  const cancel=()=>{animation.cancel();cleanup();};
- const cleanup=()=>{if(!live)return;live=false;for(const event of ['pointerdown','keydown','wheel','touchmove'])document.removeEventListener(event,cancel,true);window.removeEventListener('resize',cancel);document.removeEventListener('visibilitychange',cancel);media.removeEventListener('change',cancel);if(interactions.get(el)===cancel){interactions.delete(el);delete el.dataset.interactionMotion;}done();};
+ const cleanup=()=>{if(!live)return;live=false;for(const event of ['pointerdown','keydown','wheel','touchmove'])document.removeEventListener(event,cancel,true);window.removeEventListener('resize',cancel);window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',cancel);media.removeEventListener('change',cancel);if(interactions.get(el)===cancel){interactions.delete(el);delete el.dataset.interactionMotion;}done();};
  interactions.set(el,cancel);el.dataset.interactionMotion=kind;
  for(const event of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(event,cancel,{capture:true,passive:true});
- window.addEventListener('resize',cancel);document.addEventListener('visibilitychange',cancel);media.addEventListener('change',cancel);
+ window.addEventListener('resize',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',cancel);media.addEventListener('change',cancel);
  void animation.finished.then(cleanup,cleanup);return cancel;
 }
 export function useNavSelection(ref:RefObject<HTMLElement|null>,route:string,mobile:boolean,collapsed:boolean){
@@ -120,6 +107,7 @@ export function useNavSelection(ref:RefObject<HTMLElement|null>,route:string,mob
  },[ref,route,mobile,collapsed]);
 }
 export function morphDialog(dialog:HTMLDialogElement,source:DOMRect|null){
+ cancelInteractionMotion();
  if(!canMove())return;
  const target=dialog.getBoundingClientRect();
  if(!target.width||!target.height)return;

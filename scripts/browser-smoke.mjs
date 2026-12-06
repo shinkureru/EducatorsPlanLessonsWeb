@@ -236,10 +236,17 @@ try{
 
   await size(1440,900);await ev("window.scrollTo(0,0)");await wait(200);
   // Check a real shared-highlight transition and immediate cancellation on next interaction.
-  await click('.sidebar a[href$="#/notes"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));await until(()=>ev("!document.querySelector('[data-interaction-motion=nav-shared]')"));
+  await click('.sidebar a[href$="#/notes"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));
+  // Freeze live interaction animations; starting the theme snapshot must remove them rather than wait.
+  await ev("document.querySelectorAll('[data-interaction-motion]').forEach(x=>x.getAnimations().forEach(a=>a.pause()))");
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-interaction-motion]')).every(x=>x.matches('.page-heading,.hero'))"),true,'only small page surfaces animate');
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.querySelector('[data-interaction-motion]')"));
+  await until(()=>ev("!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  console.log('MOTION_EXCLUSION passed: bounded page surfaces, paused shared selection cleared before theme');
   await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'"));await until(()=>visible('main .lesson-list'));await openSample();await wait(350);
   const startInteractionSample=()=>ev("(()=>{const state={frames:[],tasks:[]};window.__interactionSample=state;const sample=t=>{if(window.__interactionSample!==state)return;state.frames.push(t);state.raf=requestAnimationFrame(sample)};state.raf=requestAnimationFrame(sample);if(PerformanceObserver.supportedEntryTypes.includes('longtask')){state.observer=new PerformanceObserver(l=>state.tasks.push(...l.getEntries().map(e=>e.duration)));state.observer.observe({type:'longtask'})}})()");
-  const endInteractionSample=()=>ev("(()=>{const s=window.__interactionSample;window.__interactionSample=null;cancelAnimationFrame(s.raf);s.observer?.disconnect();const a=s.frames.slice(1).map((t,i)=>t-s.frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(x=>x<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(a.length*.95)-1)]||0),maxMs:Math.round(Math.max(0,...a)),over50ms:a.filter(x=>x>50).length,longTasks:s.tasks.length,maxTaskMs:Math.round(Math.max(0,...s.tasks))}})()");
+  const endInteractionSample=()=>ev("(()=>{const s=window.__interactionSample;window.__interactionSample=null;cancelAnimationFrame(s.raf);if(s.observer){s.tasks.push(...s.observer.takeRecords().map(e=>e.duration));s.observer.disconnect()}const a=s.frames.slice(1).map((t,i)=>t-s.frames[i]),sorted=a.slice().sort((a,b)=>a-b);return {frames:a.length,nonIncreasing:a.filter(x=>x<=0).length,medianMs:Math.round(sorted[Math.floor(a.length/2)]||0),p95Ms:Math.round(sorted[Math.max(0,Math.ceil(a.length*.95)-1)]||0),maxMs:Math.round(Math.max(0,...a)),over50ms:a.filter(x=>x>50).length,longTaskSupported:!!s.observer,longTasks:s.tasks.length,maxTaskMs:Math.round(Math.max(0,...s.tasks))}})()");
   await startInteractionSample();
   await textButton('編輯教案','main .reader-panel');await until(()=>ev("!!document.querySelector('dialog[open][data-interaction-motion=dialog-morph]')"));
   await until(()=>ev("!document.querySelector('dialog[open][data-interaction-motion]')"));
@@ -249,12 +256,21 @@ try{
   await until(()=>ev("!document.querySelector('.editor-meta[data-interaction-motion]')"));
   await click('dialog[open] .editor-more summary');await until(()=>visible('dialog[open] .editor-more-items .danger'));await until(()=>ev("!document.querySelector('.editor-more[data-interaction-motion]')"));await click('dialog[open] .editor-more summary');await until(()=>ev("!document.querySelector('.editor-more[data-interaction-motion]')"));
   const interaction=await endInteractionSample();console.log('EDITOR_INTERACTION_METRICS '+JSON.stringify(interaction));
-  assert.ok(interaction.frames>10&&interaction.nonIncreasing===0&&interaction.medianMs>0&&interaction.medianMs<=34&&interaction.p95Ms<=150&&interaction.maxMs<350&&interaction.maxTaskMs<350,'editor synthetic motion and long-task budgets');
+  assert.ok(interaction.frames>10&&interaction.nonIncreasing===0&&interaction.medianMs>0&&interaction.medianMs<=34&&interaction.p95Ms<=150&&interaction.maxMs<350&&interaction.longTaskSupported&&interaction.maxTaskMs<350,'editor synthetic motion and long-task budgets');
   // Reduced motion keeps disclosure state synchronous and suppresses the animation.
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await click('dialog[open] .editor-meta summary');assert.equal(await ev("document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"),true);
   await click('dialog[open] .editor-meta summary');await cdp('Emulation.setEmulatedMedia',{features:[]});
-  console.log('AURORA_MOTION_II passed: shared highlight, modal morph, disclosure, reduced motion');
+  // Rapid disclosure reversal and modal teardown must not leave inline clipping or live animations.
+  await click('dialog[open] .editor-meta summary');
+  await until(()=>ev("!!document.querySelector('.editor-meta[data-interaction-motion=disclosure]')"));
+  await ev("document.querySelector('.editor-meta').getAnimations().forEach(a=>a.pause())");
+  await click('dialog[open] .editor-meta summary');await until(()=>ev("!document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')&&!document.querySelector('.editor-meta').style.overflow"));
+  await click('dialog[open] .editor-meta summary');await until(()=>ev("!!document.querySelector('.editor-meta[data-interaction-motion=disclosure]')"));
+  await ev("document.querySelector('.editor-meta').getAnimations().forEach(a=>a.pause())");
+  await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')&&!document.querySelector('[data-interaction-motion]')"));
+  await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));await until(()=>ev("!document.querySelector('[data-interaction-motion]')"));
+  console.log('AURORA_MOTION_II passed: shared highlight, modal morph, disclosure, reduced motion and teardown');
   await size(320,640);
   await until(()=>ev("document.querySelector('dialog.edit-dialog[open]').getBoundingClientRect().bottom<=visualViewport.height+1"));
   const footerVisible=()=>ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]'),a=d.querySelector('.edit-dialog-actions .primary').getBoundingClientRect(),s=d.querySelector('.edit-dialog-scroll');return a.bottom<=visualViewport.height+1&&a.top>=0&&a.left>=0&&a.right<=innerWidth+1&&s.clientHeight>40;})()");
@@ -334,6 +350,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>visible('h1'));const shellMs=Date.now()-started;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
  const timing=await ev(`({paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
  console.log('LESSON_BROWSER_METRICS '+JSON.stringify({shellMs,noteMs,...timing,profile:'local mock, Chromium, 390x844, 150ms RTT, 1.6Mbps down, 4x CPU'}));
+ const fcp=timing.paint.find(p=>p.name==='first-contentful-paint')?.ms;
+ assert.ok(shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000,'throttled startup and note-list regression budget');
  assert.equal(historyScopes.includes('focus'),false,'notes initially query both sources once');assert.equal(requests.includes('/api/inventory'),false,'backup must not fetch on homepage');await overflow();
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});await cdp('Emulation.setCPUThrottlingRate',{rate:1});
  await ev("Array.from(document.querySelectorAll('main .note-filters button')).find(b=>b.textContent.trim()==='快速筆記').click()");await until(()=>visible('main .note-history .skeleton-list'));assert.equal(await visible('.jelly-overlay'),false,'loading must not block screen');await until(()=>visible('main .note-history .empty-lessons'));assert.equal(historyScopes.includes('focus'),true);await overflow();

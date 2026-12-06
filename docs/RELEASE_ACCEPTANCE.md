@@ -21,3 +21,5 @@
 - [ ] v0.7.5 長篇文件：至少 85 個標題，搜尋最後一頁與重名標題、清空搜尋、回目錄、窄屏橫直向、寬表格及程式碼局部捲動、鍵盤焦點與列印不顯示目錄；Chromium 自動測試不代替 iOS/Android/桌機實機驗收。
 
 - [ ] v0.7.6 按 STAGING_SETUP 先執行 check-only bootstrap / staging；保留 read-only readiness 結果，再另行手動 deploy。依 STAGING_ACCEPTANCE.md 實際驗收與清理合成資料；不可將 check-only 視為正式放行。
+
+- [ ] v0.7.7 真機明暗圓形揭示、快速重複切換、側欄展收/拖曳、滑鼠局部光暈與 reduced motion；粉圓實際載入、可複製教材但 UI 不誤選，三次以上 frame timing、冷暖字型載入與 320/390/768/1440 排版、草稿保留。

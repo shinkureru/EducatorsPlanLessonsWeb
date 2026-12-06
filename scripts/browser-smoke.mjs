@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:'0.7.6',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:'0.7.7',accountKey:account}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')?resolve(root,'.'+path):join(root,'index.html');
@@ -116,8 +116,35 @@ try{
   console.log('READER_WORKFLOW passed: compact actions, outline jump, return top and list focus, narrow overflow');
 
   await size(320,640);await overflow();await size(390,844);
-  await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'dark');await overflow();
-  await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'light');await overflow();
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));await overflow();
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));await overflow();
+  // Repeat real theme and desktop collapse interactions; record frame gaps, not an unverified FPS claim.
+  await size(1440,900);
+  await until(()=>ev("Array.from(document.fonts).some(f=>f.family.replaceAll(String.fromCharCode(34),'')==='Huninn')"));
+  assert.equal(await ev("(async()=>{const fonts=await document.fonts.load('400 16px Huninn','教師備課');return fonts.length>0&&fonts.every(f=>f.status==='loaded')})()"),true,'self-hosted Huninn loads');
+  assert.equal(await ev("getComputedStyle(document.body).fontFamily.includes('Huninn')"),true);
+  assert.equal(await ev("!document.querySelector('.brand,.brand-mark,.brand-name')"),true,'branding removed');
+  assert.equal(await ev("getComputedStyle(document.querySelector('.sidebar a')).userSelect==='none'&&getComputedStyle(document.querySelector('main .reader-body .markdown')).userSelect==='text'"),true,'UI protected but document selectable');
+  const motionSamples=[];
+  for(let cycle=0;cycle<3;cycle++){
+   await ev("window.__motionFrames=[];window.__motionStart=performance.now();window.__motionSample=true;requestAnimationFrame(function sample(t){window.__motionFrames.push(t);if(window.__motionSample)requestAnimationFrame(sample)})");
+   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await overflow();
+   await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);await overflow();
+   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+   motionSamples.push(await ev("(()=>{window.__motionSample=false;const a=window.__motionFrames.slice(1).map((t,i)=>t-window.__motionFrames[i]);return {frames:a.length,medianMs:Math.round(a.slice().sort((a,b)=>a-b)[Math.floor(a.length/2)]||0),over50ms:a.filter(t=>t>50).length,maxMs:Math.round(Math.max(0,...a))}})()"));
+  }
+  assert.ok(motionSamples.every(x=>x.frames>0&&x.maxMs<1500),'no multi-second motion stalls');
+  const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
+  const firstSpot=await ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')");
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:navPoint.x+15,y:navPoint.y});await until(()=>ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')!=="+JSON.stringify(firstSpot)));
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1000,y:20});await until(()=>ev("!document.querySelector('[data-spotlight=true]')"));
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  await cdp('Emulation.setEmulatedMedia',{features:[]});await size(390,844);
+  console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
   console.log('PRODUCT_POLISH: no-result clear, selected state, contained table, both themes verified');
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');
@@ -215,7 +242,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await saveClick();await until(editorError);assert.equal(writes.length,priorWrites);await overflow();
  console.log('RELEASE_RECOVERY passed: 503 single write, 401 draft preservation, reconnect, offline protection, account switch write blocked');
  await click('dialog.edit-dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await overflow();
- await click('[aria-label="切換明暗主題"]');assert.equal(await ev('document.documentElement.dataset.theme'),'dark');
+ await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }
 }finally{ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

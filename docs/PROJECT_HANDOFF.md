@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.10.2｜長篇閱讀渲染隔離
+更新：2026-12-06｜v0.10.3｜收藏操作與檔案取消修正
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -353,3 +353,20 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #45 已 Merge main 707ad52acb7b77b04332521e81d0eeb0ab80c1c9，main Verify 47658153027 / Demo 47658153071 成功；job 146109322929 production initial JS303747/98193、CSS56012/12118、lazy JS292601/104682、lazy CSS3192/1375 bytes；staging lazy JS296959/106826。受限 shell3249/FCP3260/note455ms、fallback timeout588ms、字型1/1；editor P95 17/max183ms、longTasks0、MOTION_SCOPE 通過。合成非真機保證。
 - 自選小批長篇閱讀效能：原 MarkdownPreview 每次更新目錄 query/page/headings 都重新執行 ReactMarkdown，內部新建 table/image 等元件定義。以 memoized MarkdownBody 隔離正文 value 及穩定 ref，目錄變更不需重新解析正文，避免搜尋及分頁重建寬表格 DOM、丟失水平捲動位置；正文 value 改變仍正常渲染，既有 heading 收集/重名/跳轉、safeLink、skipHtml、外部圖限制、Demo 圖、GFM、列印與編輯預覽全部保留。不新增全域快取、不儲存私人正文。
 - Chromium 在原 85 標題合成筆記測試中增加表格 DOM identity 及非零 scrollLeft 在翻頁與搜尋後保留的斷言，保留所有原長篇、響應式、動畫、安全與容量門檻。無新增依賴、CSS、動畫、API/schema、資料及正式部署變更；CI 以本 PR 為準，未量測長篇解析耗時或真機 FPS，Staging/Production、實際雲端備份與真機仍未驗收。使用者自行 Merge，未部署。
+
+## v0.10.3 收藏操作與檔案取消修正
+- PR #46 已 Merge main 064f8ff42b792e0c4edded442274efb107c362a4；main Verify 47660323872 / Demo 47660323870 成功。job 146116132951 production initial JS303747/98200、CSS56012/12118、lazy JS292687/104710、lazy CSS3192/1375 bytes，staging lazy JS297045/106886。受限 shell3253/FCP3268/note458ms、fallback timeout548ms、font1/1；editor P95 17/max283ms、longTasks0；LONG_READER 保留寬表格 DOM 與捲動。合成非真機量測。
+- 依使用者回饋：教材/影片原收藏藏在編輯更多，移出為共用 FavoriteToggle，閱讀工具列直接操作並以既有 revision CAS/owner 授權儲存，成功後更新讀者及清單；失敗保留原狀，不做樂觀寫入或自動重試。編輯頁正文前顯示收藏，隨草稿儲存或取消，原更多移除重複項。原收藏欄位/篩選、附件與 API 不變。使用現有可換行工具列與44px手機按鈕，不新增捲動容器。
+- 共用 EditDialog onCancel 先確認 event.target===currentTarget：檔案 input 的 bubbling cancel 不再被視為關閉編輯視窗，真正 dialog Escape/關閉、busy lock、客製丟棄確認保留；同時適用圖片/PDF與 Markdown 匯入。Headless Chromium 模擬瀏覽器原生 file cancel DOM 事件，並非操控 OS 原生選檔器，真實平台 Safari/Android/桌機仍需人工重現驗收。
+- 順暢度：MarkdownPreview 外層也採 memo，父元件 busy/收藏等更新且 value/outline 不變時不重算目錄；原 memoized MarkdownBody、安全渲染與按需載入保留。新增 Demo 收藏立即儲存/篩選/移除、編輯儲存與放棄、320/390/768/1440px 編輯器幾何、檔案 cancel、真實 Escape 確認回歸及 FAVORITE_METRICS（含測試輪詢時間，不等於實際雲端或真機延遲）。保留原全部容量、啟動、動效、資安與響應式 gates，不放寬；CI 以本 PR 為準。
+- 無新增套件、schema/API、資料格式、動效或正式部署；實際 Staging/Production、雲端備份、真機效能仍待驗收。使用者自行 Merge，未部署。下批先確認本批 CI 及 Demo 使用者回饋，再續清單搜尋及讀取效能。
+
+### PR #47 第一輪 CI 修正
+- Verify 47661182644/job 146118867437：npm test、production build、一般 Chromium、Demo build、原長篇/主題/首頁/分類/動效測試與教材收藏/選檔取消四種尺寸全過；FAVORITE_METRICS resources [4,3,4,2]ms（Demo 合成，不代表雲端）。影片在 browser-smoke.mjs:438 點擊收藏篩選時 assertion false：全域 querySelector 選中 App 保留的隱藏教材頁面（教材與影片 DOM 同時存在）；後續影片、附件、audit/migration/Staging 尚未驗證。
+- 同一 PR 修正新增收藏回歸的定位，限定 main .content 直屬未 hidden 的功能容器及未 hidden 的清單，等待可見篩選再點擊；讀者收藏狀態同樣限定當前功能。不移除任何原斷言、不跳過影片、不放寬門檻；正式程式不變。保留隱藏頁面草稿機制。
+- 第一輪 production initial JS303760/98205、CSS56012/12118、lazy JS293454/104947 bytes；受限 shell3287/FCP3268/note503ms、fallback timeout579ms；主題三輪 P95 50/50/67ms、max100/100/117ms、median17；editor P95 17/max250ms、longTasks0。較 v0.10.2 shell3253/note458ms 小幅退步，單次合成不證明因果；原 gates 通過。第二輪 CI 尚待確認，未 Merge 或部署。
+
+### PR #47 第二輪 CI 修正
+- Verify 47714791725/job 146288416324：npm test、production build、一般 Chromium、Demo build、既有主題/閱讀/動效及教材 FAVORITE_PICKER 通過；影片 FAVORITE_METRICS [2,4]ms、共用 editor chunk 驗收通過，四尺寸及檔案 cancel 測試已執行到後續 Escape 確認，在 browser-smoke.mjs:460「cancel discard retains editor」失敗。日誌顯示確認取消後編輯視窗不可見，但未記錄原生 cancelable 或焦點，不能斷定是哪個瀏覽器 close watcher 行為造成。後段附件、audit/migration/Staging 尚未執行。
+- 第三輪同 PR：共用 EditDialog 先在自身 DOM 範圍內處理鍵盤 Escape，preventDefault/stopPropagation，尊重已處理事件、busy 和 repeat；內部 MoreActions 可先消耗 Escape。保留 native dialog cancel 與 file input target 區分；若 native close 不可取消，先記錄不可取消的 native request，於 onClose 恢復仍掛載且 active 的 editor showModal 後才詢問放棄，確保確認位於 top layer 最上方；真正完成取消/儲存卸載或切換 inactive 時不恢復。回歸對教材/影片各以實際 Escape、可取消 native cancel 模擬、不可取消 native cancel+close 模擬，確認取消放棄後同一 dialog DOM、正文及收藏值保留，原確認放棄、儲存、響應式、附件與效能 gates 不刪減。原生 OS 選檔器/手機實體返回鍵仍須人工驗收。此為正式共用視窗修正，不僅測試定位。
+- 第二輪 production initial JS303760/98205、CSS56012/12118、lazy JS293454/104947 bytes，受限 shell3251/FCP3264/note458ms、fallback timeout544ms、font1/1；主題 P95 50/50/33ms、max100/83/67ms；editor P95 17/max217ms、longTasks0。教材收藏 [3,3,3,6]ms，影片 [2,4]ms（Demo 合成）。較第一輪部分改善，正式程式此前相同，單次合成不能證明因果。第三輪 CI 及實際裝置未驗收，不 Merge 或部署。

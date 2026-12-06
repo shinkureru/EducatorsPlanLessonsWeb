@@ -428,9 +428,55 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    assert.equal(await ev("Array.from(document.querySelectorAll('main textarea')).some(x=>x.getClientRects().length)"),false,'reader should not show editor: '+path);
    if(path==='/resources')assert.equal(resourceEditorRequests(),0,'resource list and reader must not request editor chunk');
    if(path==='/calendar')assert.equal(plannerEditorRequests(),0,'calendar and reader must not load planner editor');
+   if(path==='/resources'||path==='/films'){
+    const favorite='main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite',filter='main .content > div:not([hidden]) > .lesson-library .collection-list:not([hidden]) .lesson-filters button[aria-pressed]';
+    const pressed=()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')");
+    const toggle=async(value)=>{const start=Date.now();await click(favorite);await until(()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+value+"'&&!document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').disabled"));return Date.now()-start;};
+    const initially=await pressed(),times=[];
+    if(initially==='true')times.push(await toggle('false'));
+    times.push(await toggle('true'));
+    await textButton('返回清單','main .reader-panel');await until(()=>visible(filter));await click(filter);await until(()=>visible('main .content > div:not([hidden]) > .lesson-library .collection-list:not([hidden]) .lesson-row'));await openSample();assert.equal(await pressed(),'true','favorite persisted and matched filter');
+    times.push(await toggle('false'));await textButton('返回清單','main .reader-panel');await until(()=>visible('main .content > div:not([hidden]) > .lesson-library .collection-list:not([hidden]) .collection-state[data-state="search"]'));await until(()=>visible(filter));await click(filter);await openSample();assert.equal(await pressed(),'false','unfavorite removes filter result');
+    if(initially==='true')times.push(await toggle('true'));
+    console.log('FAVORITE_METRICS '+JSON.stringify({path,confirmedDemoToggleMs:times}));
+   }
    const resourceEditStarted=Date.now();await textButton(label,'main .reader-panel');await until(()=>visible('dialog[open] textarea'));
    if(path==='/resources'){assert.ok(resourceEditorRequests()>0,'resource editor loads on first edit');console.log('RESOURCE_EDITOR_METRICS '+JSON.stringify({coldEditorMs:Date.now()-resourceEditStarted,editorRequests:resourceEditorRequests()}));}
    if(path==='/films'){assert.equal(resourceEditorRequests(),1,'film reuses the same loaded resource editor');console.log('RESOURCE_EDITOR_LAZY passed: resource and film share editor, load on demand');}
+   if(path==='/resources'||path==='/films'){
+    const dialog='dialog.edit-dialog[open]',favorite=dialog+' .resource-favorite';
+    const getFavorite=()=>ev("document.querySelector('dialog.edit-dialog[open] .resource-favorite')?.getAttribute('aria-pressed')");
+    const initialFavorite=await getFavorite();
+    // Reproduce the bubbling DOM cancel event of a dismissed native picker. Headless Chromium does not drive OS file dialogs.
+    const cancelPicker=async(selector)=>{assert.equal(await ev(`(async()=>{const d=document.querySelector('dialog.edit-dialog[open]'),input=d.querySelector(${JSON.stringify(selector)}),body=d.querySelector('textarea[aria-label="教材內容"]'),text=body.value,count=d.querySelectorAll('.attachment-row').length;input.dispatchEvent(new Event('cancel',{bubbles:true}));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return d.open&&d.isConnected&&!document.querySelector('dialog.confirm-dialog[open]')&&body.value===text&&d.querySelectorAll('.attachment-row').length===count;})()`),true,'file picker cancellation retains the editor and content');};
+    for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){
+     await size(w,h);await overflow();
+     assert.equal(await ev("(()=>{const b=document.querySelector('dialog.edit-dialog[open] .resource-favorite'),d=b.closest('dialog'),r=b.getBoundingClientRect(),q=d.getBoundingClientRect();return r.width>=44&&r.left>=q.left-1&&r.right<=q.right+1&&(innerWidth>900||r.height>=44)})()"),true,'favorite fits the responsive editor');
+     await cancelPicker('input[accept="image/jpeg,image/png,image/webp,application/pdf"]');
+    }
+    await size(390,844);await click(favorite);await until(async()=>await getFavorite()!==initialFavorite);
+    await cancelPicker('input[accept=".md,.markdown,.txt"]');
+    // Test actual keyboard Escape and a separate native dialog cancel event.
+    const draftBefore=await ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]');window.__favoriteDraftDialog=d;return {body:d.querySelector('textarea[aria-label=教材內容]').value,favorite:d.querySelector('.resource-favorite').getAttribute('aria-pressed')};})()");
+    const assertDraftRetained=async()=>{const result=await ev("(()=>{const d=window.__favoriteDraftDialog;return {connected:d.isConnected,open:d.open,body:d.querySelector('textarea[aria-label=教材內容]')?.value,favorite:d.querySelector('.resource-favorite')?.getAttribute('aria-pressed'),confirm:!!document.querySelector('dialog.confirm-dialog[open]')};})()");assert.deepEqual(result,{connected:true,open:true,...draftBefore,confirm:false},'cancel discard retains same editor, body and favorite');};
+    // Focus a real control in the active editor before sending the browser key.
+    await ev("document.querySelector('dialog.edit-dialog[open] .resource-favorite').focus({preventScroll:true})");
+    await escape();await confirmChoice(false);await assertDraftRetained();
+    assert.equal(await ev("!document.querySelector('dialog.edit-dialog[open]').dispatchEvent(new Event('cancel',{cancelable:true}))"),true,'native dialog cancel default prevented');
+    await confirmChoice(false);await assertDraftRetained();
+    // Model a non-cancelable native close request without losing the draft.
+    await ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]');d.dispatchEvent(new Event('cancel'));d.close();})()");
+    await until(()=>visible(dialog));await confirmChoice(false);await assertDraftRetained();
+    await ev("delete window.__favoriteDraftDialog");
+    await textButton('取消編輯',dialog);await confirmChoice();await until(reader);
+    assert.equal(await ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite,'discard does not persist favorite');
+    await textButton(label,'main .reader-panel');await until(()=>visible(favorite));await click(favorite);await textButton('儲存',dialog);await until(reader);
+    assert.equal(await ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite==='true'?'false':'true','editor save persists favorite');
+    // Restore the fixture for the following attachment and reset checks.
+    await click('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite');await until(()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+initialFavorite+"'&&!document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').disabled"));
+    await textButton(label,'main .reader-panel');await until(()=>visible(dialog+' textarea'));
+    console.log('FAVORITE_PICKER passed: '+path+' reader/filter/save/discard, four viewports, bubbling attachment and Markdown cancellation, real Escape, native cancel and close recovery');
+   }
    if(path==='/calendar'){assert.ok(plannerEditorRequests()>0,'calendar edit loads shared planner editor');console.log('PLANNER_EDITOR_METRICS '+JSON.stringify({coldEditorMs:Date.now()-resourceEditStarted,editorRequests:plannerEditorRequests()}));}
    if(['/worksheets','/ideas','/templates','/reflection'].includes(path))assert.equal(plannerEditorRequests(),1,'all planner routes reuse editor');
    if(path!=='/resources'&&path!=='/films')assert.equal(await ev("document.querySelector('dialog[open]').querySelectorAll('.editor').length===1&&!document.querySelector('dialog[open] .compact-tools')"),true,'planner metadata uses plain controls');

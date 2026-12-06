@@ -1,4 +1,4 @@
-# v0.9.1 正式交付前驗收（Release candidate）
+# v0.9.2 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -49,3 +49,5 @@
 - [ ] v0.9.0 放大/字型：共享背景裁切於 sidebar，縮放、捲動、尺寸變更取消；Chromium 1100×700 DPR1.5→720→1440 模擬（非實際瀏覽器 zoom），另真機驗收 125/150/200/400%。首屏 Huninn 提前載入、重整與延遲字型回退鎖定，最多1400ms（自應用啟動起），其他教材新字仍按 Unicode 子集載入。CI 完全相同 rAF timestamps 合併並報告次數、倒退仍失敗；保持原速度/容量/幀時間門檻，確認 main Verify 與 Demo publish 均成功。
 
 - [ ] v0.9.1 字型啟動：三種 build 的同源 hashed CSS / 最多2個 WOFF2 hints（≤48KB），Chrome 暫緩 app JS 時確認實際預載、正常重整 Huninn/延遲固定備援；原1400ms上限、navigation 3200ms 軟截止與 fontWaitMs。原所有 gate 不放寬；比較 shell/FCP/note、字型成功率、真機慢網路及 Safari/Android，未驗證前不宣稱加速。
+
+- [ ] v0.9.2 字型優先序（取代 v0.9.1 提前請求驗收）：建置 HTML 不預載 font CSS/JS/WOFF，阻塞 app 時零字型請求；故意延至 navigation 3300ms 後放行，deadline fallback 不下載字型，正常重整恢復 Huninn。保留停住字型後不晚換字、原所有速度/容量/動畫 gate，紀錄 fontReason、fontWaitMs、初始與筆記載入後 font request counts。實際慢網路、快取、Safari/Android、投影待驗收。

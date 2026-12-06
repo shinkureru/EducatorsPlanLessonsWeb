@@ -68,4 +68,4 @@
 
 - [ ] v0.10.0 共用更多選單：讀者及編輯器 Escape 關閉後焦點還原、編輯器仍保持開啟、點擊外部關閉、原投影/匯出/列印/刪除確認與草稿保留；窄視窗浮動選單不擠版，清除右欄殘留 CSS。原容量、速度、動效、資料安全 gate 不放寬；真機鍵盤及觸控、Staging 待驗收。
 
-- [ ] v0.10.1 動效共用生命週期：單元測試一組監聽/全 8 種中斷/重複註冊釋放，Chromium 連續兩輪暫停實際 disclosure WAAPI 後 keydown/wheel 同步取消、清理 overflow 並維持 open；原 shared selection/theme 排斥與 zoom 清理測試維持；原 theme sweep、zoom、reduced motion、快速反轉、modal teardown、容量與幀時間門檻保留。真機及 Safari/Android 另驗收。
+- [ ] v0.10.1 動效共用生命週期：單元測試一組監聽/全 8 種中斷/重複註冊釋放，Chromium 連續兩輪在同一 browser task 觸發/暫停實際 disclosure WAAPI、keydown/wheel 同步取消、清理 overflow 並維持 open；獨立 reduced-motion 測試並等待 media/兩個 animation frames 更新，快速反轉與 modal teardown 亦採同 task 凍結；原 shared selection/theme 排斥與 zoom 清理測試維持；原 theme sweep、zoom、reduced motion、快速反轉、modal teardown、容量與幀時間門檻保留。真機及 Safari/Android 另驗收。

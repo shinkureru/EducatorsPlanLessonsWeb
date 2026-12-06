@@ -1,4 +1,4 @@
-# v0.7.6｜獨立 Staging 架設（實際狀態待確認）
+# v0.7.9｜獨立 Staging 架設（實際狀態待確認）
 全部在瀏覽器與 GitHub Actions 操作。不需要本機命令。不要修改 Production / Warframe。
 ## 1. 建立三項獨立資源
 Cloudflare Dashboard > Workers & Pages：先建立名為 lesson-studio-staging 的空白 Worker，不開放真實資料；D1 建立 lesson-studio-staging-db（可選 APAC），記錄 UUID；R2 建立 lesson-studio-staging-files（private、r2.dev disabled、無 custom domains）。不要複製正式教材。現有正式 D1 ID、AUD 僅作非秘密比對值。
@@ -19,3 +19,6 @@ Zero Trust Workers Access 對 lesson-studio-staging 單一 Worker、All traffic�
 
 ## 7. 逐項驗收記錄
 使用 [STAGING_ACCEPTANCE.md](STAGING_ACCEPTANCE.md) 的虛構測試案例與紀錄表。check-only 只驗證選定資源 metadata 和本地建置，不驗證寫入權限、Access 政策完整內容、密鑰值、部署結果或真實登入。若 GitHub Environment 尚不存在，先按步驟 3 建立並確認 main-only；不要借用 production token 或放寬權限來通過檢查。
+
+## 8. 部署後實際資產匿名探測（v0.7.9）
+僅 operation=deploy 觸發：從當次 dist/index.html 與 dist/assets 選取實際入口 JS、另一個 JS（若有）、入口 CSS、抽樣 WOFF2，連同首頁及既有 API 以匿名 GET 檢查拒絕；缺少必要打包檔直接失敗，不用虛構 URL。仍只檢查抽樣路徑，不能證明所有資產、Access policy 或實際登入均安全。check-only 不執行匿名探測。正式 workflow 不改。效能報告及 session 版本取 package.json，請核對驗收版本，舊分頁須重新開啟後量測。

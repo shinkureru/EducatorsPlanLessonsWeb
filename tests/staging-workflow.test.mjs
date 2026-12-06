@@ -11,7 +11,7 @@ test('staging workflow defaults to read-only check, every remote write requires 
  for(const step of remote)assert.match(step,/if: inputs\.operation == 'deploy'/);
  const preflight=steps.find(s=>s.includes('node scripts/staging-preflight.mjs'));
  assert.ok(preflight);assert.doesNotMatch(preflight,/wrangler|inputs\.operation/);
- const smoke=steps.find(s=>s.includes('scripts/deploy-smoke.mjs'));
+ const smoke=steps.find(s=>s.includes('scripts/staging-smoke.mjs'));
  assert.ok(smoke);assert.match(smoke,/if: inputs\.operation == 'deploy'/);
  assert.ok(steps.indexOf(preflight)<steps.indexOf(remote[0]));
 });

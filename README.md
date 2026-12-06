@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.7.8 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；首頁與右側快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.7.9 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -39,3 +39,5 @@ Staging 部署及讀取效能量測工具已加入，尚未架設，詳見 docs/
 Staging 安全驗證：手動工作流程預設 operation=check，只做設定與資源讀取，不遷移或部署；明確選 deploy 才寫入。真實驗收見 docs/STAGING_ACCEPTANCE.md。
 
 Aurora Motion：原生圓形主題轉場、局部滑鼠光暈、側欄展收、選取保護及粉圓官方推薦網頁版 Huninn（本地 Unicode 分區，OFL 授權見 public/licenses）。
+
+Staging 驗收：部署後匿名探測實際打包入口、抽樣 JS/CSS/WOFF2 與 API；效能報告及 Worker session 版本統一取 package.json。尚無真實雲端驗收結果。

@@ -7,8 +7,8 @@ export function isDenied(status,location,issuer,mode,body){
  if(status===401||status===403)return true;
  return mode==='bootstrap'&&status===503&&body?.error==='configuration_required';
 }
-export async function smoke(cfg,mode,fetcher=fetch){
- for(const path of ['/','/api/session','/api/health','/api/inventory']){
+export async function smoke(cfg,mode,fetcher=fetch,paths=['/','/api/session','/api/health','/api/inventory']){
+ for(const path of paths){
   const response=await fetcher(cfg.vars.APP_ORIGIN+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(20000)});
   const body=mode==='bootstrap'&&response.status===503?await response.json().catch(()=>null):null;
   if(!isDenied(response.status,response.headers.get('location'),cfg.vars.ACCESS_ISSUER,mode,body))throw Error('Unexpected anonymous response at '+path+' (HTTP '+response.status+'); inspect Access and Worker configuration.');

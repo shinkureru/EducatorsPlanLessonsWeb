@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.9｜動效互斥與速度回歸
+更新：2026-12-06｜v0.9.0｜側欄放大、字型啟動與 Demo 修復
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -269,3 +269,16 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #32 已 Merge main 2ebc0dc33de72dc9035a3ccf7d25b6c594542e08；PR Verify 47618376681、main Verify 47618991215 / Demo 47618991196 成功。main job 145985554518 production initial JS 305150/98622、CSS 56851/12297、lazy JS 273448/92719、lazy CSS 2024/760 bytes raw/gzip；staging lazy JS 277957/95058。受限網路/CPU shell2632、FCP2632、note424ms（v0.8.7 2665/2676/821ms）；Demo 三輪 median17/17/17、p95 67/50/67、max83/83/100ms、>50ms 12/5/7，編輯92 intervals median17/p95 17/max233/>50ms 1、longtask報告0（未 drain 待修正）。合成測試未證明真機速度提升。
 - 自行選定動效效能精修：移除整塊內容容器/quick-grid/settings入場，僅標題200ms、可見且≤半 viewport 高的 hero 180ms；共用 transient 管理，主題快照與 modal 開啟前清理所有暫時動效，dialog teardown/更多操作關閉清理內部展收，blur/輸入/resize/visibility/reduced motion 中止，WAAPI 失敗安全復原，清除不用的 nav-select keyframes。保留 Aurora Sweep 720ms、共享背景、modal morph、短距離收合、草稿/確認；無新動畫、依賴、schema/API/資料變更。
 - Chromium 增加暫停共享背景後主題清理、限定小區域、快速收合及 modal teardown、longtask takeRecords 與支援檢查。受限環境速度 gate shell/FCP≤5000ms、note≤2500ms；lazy JS raw/gzip≤320/110KB、lazy CSS≤12/4KB（不含原獨立 font CSS），原初始容量、動畫門檻全保留。這些是防嚴重退步門檻，不代表目標 60/120fps。CI 以本 PR 為準，未實測真機或 Staging。使用者自行 Merge；不部署 Production/Staging。
+
+## v0.9.0 側欄放大、字型啟動與 Demo 修復
+- PR #33 已 Merge main c5012b4271a851740520ac01c1478ccd58c3ab01；PR Verify 47619590733、main Verify 47623709255 成功，但 Demo run 47623709341 build job 146000292918 的 Verify demo isolation and UX 因 EDITOR_INTERACTION_METRICS nonIncreasing=1（97 intervals, median17/p95 17/max250ms）失敗；部署跳過。不是 Merge 失敗；未驗證實際非遞增值為相同或倒退，修正相同 timestamp 去重並保留負值失敗，不繞過真正異常。main Verify job 146000292512 production initial JS 304775/98514、CSS 56775/12268、lazy JS273480/92719、CSS2024/760；受限 shell2473/FCP2488/note711ms；Demo p95 67/67/67、max117/117/133ms，編輯 p95 17/max283ms。未宣稱效能提升。
+- 使用者圖1：shared highlight 偏位/雙背景。改獨立 absolute clipped layer，以自身實際 rect/offset 尺寸轉座標，限制起訖均可見且在 sidebar 內，隱藏原背景時暫停 CSS transition、恢復後再啟用；鍵盤 focus-visible/捏合放大/拖曳時直接選取。resize/viewport/scroll/ResizeObserver/欄寬清理；手機原選取保留，無新動畫套件。Chromium 模擬放大 CSS viewport 1100×700 DPR1.5，中途凍結幾何檢查及 breakpoint 720→1440；實際瀏覽器 125/150/200/400% 待驗收。
+- 使用者圖2：原 fonts 在 idle 載入必然有 fallback→Huninn 風險。改 React 初始 shell 先 hidden 並 flushSync render，立即 import 既有獨立 font CSS、document.fonts.load 首屏文字 Unicode 子集（不預載全部222檔），ready 後顯示。1400ms 自應用啟動起 deadline 或失敗時鎖定系統 fallback 至刷新，不讓遲來字型替換；無新增 font/CSP/budget。首屏可能短暫無文字；未涵蓋後續新字或真實慢網路視覺。Chromium 新增正常冷載入/重整、故意停住字型與晚到 fallback 不換字，慢網路 shell 計時改真實 reveal。
+- 共用 summarizeFrames 合併完全相同相鄰 rAF 時間戳並記錄 duplicateTimestamps，倒退或無效時間仍失敗、長間隔保留，新增單元測試。原初始/lazy/字型/速度/幀時間 gate 不變；CI 以本 PR 為準。使用者自行 Merge 後需確認 main Verify 與 Demo publish；未部署 Production/Staging，真機/投影未驗收。
+
+### PR #34 同批 CI 修正
+- 首次 Verify 47624318753/job 146002222679：unit、production build、受限網路 smoke、Demo build、FONT_STARTUP、原動效與新增 1100×700 DPR1.5 裁切/720 breakpoint 檢查均執行成功；在 browser-smoke.mjs line 267 切回1440px後呼叫僅適用手機的 route helper，找不到「開啟導覽」而中止。修正 helper 依900px media query 選擇抽屜或桌機直接導覽，驗證抽屜語意及清理、桌機選取狀態；保留原全部效能與 UI assertions，不跳過其餘測試。
+- 首輪 production initial JS 306579/99081、CSS56775/12268 bytes，受限 shell4002/FCP4016/note1810ms、fontStatus fallback；上一版2473/2488/711ms。仍在 gate 內但速度退步，後續優先研究更輕量的首屏粉圓預載，不把通過預算當作改善。Demo 三輪 P95 67/67/67ms。未確認完整 CI 或真機結果；維持 v0.9.0 與 PR #34，使用者自行 Merge，未部署。
+
+### PR #34 第二次 CI 修正
+- Verify 47627347835/job 146011726055：unit、production build 及容量通過；production Chromium responsive and synthetic performance smoke 在 line 379 首次導覽尚無 documentElement 時讀 dataset，引發 TypeError，未取得速度數據，Demo 及後續檢查尚未執行。統一 fontVisible poll，必須具備 html/root/h1、實際可見及有效 fontStatus 才通過；正常/延遲/恢復重整額外確認 performance.timeOrigin 已更新，避免舊頁面假陽性；主題啟動等待亦防空節點。不捕捉或忽略一般 JS 例外，不延長既有等待與效能上限。僅改測試與交接，不改正式程式、版本或部署；完整 CI 尚待重跑。

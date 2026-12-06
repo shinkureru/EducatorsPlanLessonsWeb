@@ -143,6 +143,14 @@ try{
   assert.equal(await ev("getComputedStyle(document.body).fontFamily.includes('Huninn')"),true);
   assert.equal(await ev("!document.querySelector('.brand,.brand-mark,.brand-name')"),true,'branding removed');
   assert.equal(await ev("getComputedStyle(document.querySelector('.sidebar a')).userSelect==='none'&&getComputedStyle(document.querySelector('main .reader-body .markdown')).userSelect==='text'"),true,'UI protected but document selectable');
+  // The first group label and collapse control share a row; no abandoned branding gap.
+  const compactSidebar=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect(),h=document.querySelector('.nav-controls').getBoundingClientRect(),l=document.querySelector('.nav-primary-label').getBoundingClientRect(),a=document.querySelector('.sidebar nav a').getBoundingClientRect();return h.top-s.top<=24&&h.height<=48&&Math.abs(l.top+l.height/2-h.top-h.height/2)<3&&a.top-h.bottom<=12&&a.top-s.top<=85})()");
+  assert.equal(await compactSidebar(),true,'compact sidebar heading and first link');
+  await click('[aria-label="切換明暗主題"]');
+  await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>a.animationName==='aurora-sweep')"));
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');
+  await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   const motionSamples=[];
   for(let cycle=0;cycle<3;cycle++){
    await ev("window.__motionFrames=[];window.__motionStart=performance.now();window.__motionSample=true;requestAnimationFrame(function sample(t){window.__motionFrames.push(t);if(window.__motionSample)requestAnimationFrame(sample)})");
@@ -169,12 +177,18 @@ try{
   // Rapid intent changes must settle on the final requested theme and remove reveal styles.
   await ev("(()=>{const b=document.querySelector('[aria-label=切換明暗主題]');b.click();b.click();b.click()})()");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
-  assert.equal(await ev("!document.documentElement.style.getPropertyValue('--reveal-r')"),true,'no stale theme reveal variables');
+  assert.equal(await ev("!document.documentElement.dataset.themeReveal&&!document.getAnimations().some(a=>a.animationName==='aurora-sweep')"),true,'no stale sweep animation');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
-  await cdp('Emulation.setEmulatedMedia',{features:[]});await size(390,844);
+  await cdp('Emulation.setEmulatedMedia',{features:[]});
+  // Unsupported native transitions must still switch themes without leaving an overlay.
+  await ev("(()=>{const b=document.querySelector('[aria-label=切換明暗主題]'),old=document.startViewTransition;try{document.startViewTransition=undefined;b.click()}finally{document.startViewTransition=old}})()");
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  await size(390,844);await click('[aria-label="開啟導覽"]');await wait(400);assert.equal(await compactSidebar(),true,'mobile sidebar compact');await overflow();await click('.sidebar .mobile-close');
+  console.log('AURORA_SWEEP passed: native mask animation, fallback, compact desktop/mobile sidebar');
   console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
   console.log('PRODUCT_POLISH: no-result clear, selected state, contained table, both themes verified');
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);

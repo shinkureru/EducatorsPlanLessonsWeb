@@ -57,22 +57,23 @@ export function animatePage(content:HTMLElement){
  }
  return ()=>animations.forEach(a=>a.cancel());
 }
-export function revealTheme(button:HTMLButtonElement,active:RefObject<ViewTransition|null>,apply:()=>void){
+export function revealTheme(active:RefObject<ViewTransition|null>,apply:()=>void){
  const root=document.documentElement;
  if(active.current){active.current.skipTransition();apply();return;}
  if(reduced()){apply();return;}
- if(typeof document.startViewTransition!=='function'||innerWidth*innerHeight*devicePixelRatio**2>8500000){
+ if(typeof document.startViewTransition!=='function'||!CSS.supports('mask-image','linear-gradient(black,transparent)')||innerWidth*innerHeight*devicePixelRatio**2>8500000){
   apply();const heading=document.querySelector<HTMLElement>('.main .page-heading');
   if(heading)play(heading,[{opacity:.85},{opacity:1}],{duration:180,easing:'ease-out'});return;
  }
- const r=button.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth,r.left+r.width/2)),y=Math.max(0,Math.min(innerHeight,r.top+r.height/2));
- root.style.setProperty('--reveal-x',x+'px');root.style.setProperty('--reveal-y',y+'px');root.style.setProperty('--reveal-r',Math.ceil(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)))+'px');
- root.dataset.themeReveal='true';
+ // One diagonal sweep across the two viewport snapshots; no full-page blur or overlay DOM.
+ root.dataset.themeReveal='sweep';
  const media=preference();
  const stop=()=>{if(media.matches)active.current?.skipTransition();};
- const clear=()=>{media.removeEventListener('change',stop);delete root.dataset.themeReveal;for(const key of ['--reveal-x','--reveal-y','--reveal-r'])root.style.removeProperty(key);};
+ const resize=()=>active.current?.skipTransition();
+ const visibility=()=>{if(document.hidden)resize();};
+ const clear=()=>{media.removeEventListener('change',stop);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);delete root.dataset.themeReveal;};
  try{
-  const t=document.startViewTransition(apply);active.current=t;media.addEventListener('change',stop);
+  const t=document.startViewTransition(apply);active.current=t;media.addEventListener('change',stop);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);
   void t.ready.catch(()=>{});void t.updateCallbackDone.catch(()=>{});void t.finished.catch(()=>{}).finally(()=>{if(active.current===t){active.current=null;clear();}});
  }catch{clear();apply();}
 }

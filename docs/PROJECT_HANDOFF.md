@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.4｜筆記編輯按需載入
+更新：2026-12-06｜v0.9.5｜教案編輯按需載入
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -302,3 +302,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #37 Verify 47640446215、Merge main dd21cd561734cf37d0bdda19b717ba11e1a9a17f、main Verify 47641155068 / Demo 47641155047 全數成功，無未合併 PR。main job 146055627203 production JS303111/97893、CSS56775/12268、lazy JS277664/94909、lazy CSS2024/760 bytes；受限 shell3310/FCP3264/note855ms、fallback timeout560ms、font requests1/1；v0.9.2 3224/3244/2189ms，筆記明顯改善但首屏小幅退步。三輪 median17/P95 50/50/50/max100/100/83ms、>50ms 7/4/5；editor P95 17/max300ms。單次合成量測不代表真機。
 - 自行選定筆記功能小批分類及按需載入：src/features/notes/NoteEditor.tsx 提取原視窗/Markdown editor，CloudNote 動態 import，草稿/確認/儲存/讀取/列表/導覽等邏輯仍在原元件；首次等待顯示既有 skeleton 與取消，ChunkBoundary 處理載入失敗，未修改其他頁編輯器。workspaceApi 直接引用 apiClient/demoMode，不為錯誤類別與 demo flag 載入 lessonApi。Vite 驗證筆記清單靜態 graph 不含 editor/preview，單元測試涵蓋 transitive import；Chrome 檢查清單及讀者無 NoteEditor request、首次新增按需載入/取消並記錄 coldEditorMs，原筆記編輯回歸保留。首次編輯可能增加延遲，未驗證 chunk 分布或加速效果。
 - 無新增依賴、動畫、API/schema/資料/CSP 或預算放寬；原全部容量、速度、幀時間、資安與草稿測試保留。真機、實際 zoom、投影、Staging 尚未驗收；CI 以本 PR 為準。使用者自行 Merge，不部署 Production/Staging。
+
+## v0.9.5 教案編輯按需載入
+- PR #38 Verify 47642113967、Merge main edac569e4edde4f9b391c3feb8b7862210f08e4c、main Verify 47642545186 / Demo 47642545105 全數成功，無未合併 PR。main job 146059967132 production JS303194/97923、CSS56775/12268、lazy JS279044/96312、lazy CSS2024/760 bytes；受限 shell3269/FCP3260/note429ms、fallback timeout648ms、font requests1/1；v0.9.3 shell3310/FCP3264/note855ms。Demo 首次筆記編輯317ms/1 request；三輪 median17/P95 50/50/50/max67/83/83ms，editor P95 17/max300ms。單次合成測試，非真機保證。
+- 延續筆記分類，自行選擇教案編輯 UI 拆分為 src/features/lessons/LessonEditor.tsx，原 JSX、欄位與操作保留，LessonLibrary 管理所有草稿、資料、確認及導覽。首次載入使用現有 Skeleton、取消及 ChunkBoundary；首次編輯可能延遲，其他功能不變。新增 Rollup 靜態教案依賴 gate 及傳遞依賴測試、Chrome 首次讀者無 LessonEditor 請求/編輯後有請求/取消及耗時紀錄。原動效及其測試不放寬；更新目錄指南。
+- 無新增依賴、動畫、API/schema/資料/CSP、正式部署或預算放寬。CI 以本 PR 為準；未確認新版速度及真機、實際 zoom、投影、Staging，使用者自行 Merge。

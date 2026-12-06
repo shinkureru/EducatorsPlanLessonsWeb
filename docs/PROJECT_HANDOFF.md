@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.1｜資料完整性與遷移演練
+更新：2026-12-06｜v0.8.2｜Aurora Sweep 與導覽頂部精修
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -223,3 +223,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 新增 migration-rehearsal.test.mjs（納入現有 npm test）：建立合成 schema 5 的暫存 SQLite 檔案，關閉後備份、升級 schema 6、比對舊表所有欄位/外鍵/版本/附件索引，驗證兩帳號筆記遷移、未知建立日期、UUID、API owner 隔離及實際遷移筆記 ZIP v2 驗證；將原快照複製到獨立檔案復原並重新升級，核對原快照未變。只測附件索引，不含真實 R2 bytes。
 - 追加舊 API stale revision、相同內容不新增歷史、500 筆 quota trigger 原子回滾及另一帳號仍可寫入；測試直接呼叫 workspace handler，quota trigger 例外由上層 Worker 錯誤處理，未改 API 或 schema。所有合成檔案測後清理；原 CI 不變、不增依賴、不改 UI/CSS/budget。
 - 真實 D1 migration history、雲端備份復原、R2、Access、真機尚未驗收，SQLite 檔案複製不是 D1 復原方式。CI 以本 PR 為準。使用者自行 Merge，下一步優先確認 Staging 資源/environment，再依 STAGING_SETUP 手動 check/bootstrap；未批准不得部署正式站。
+
+## v0.8.2 Aurora Sweep 與導覽頂部精修
+- PR #25 已 Merge main 9c0fd25720e4a02355e76dc4c480b73d852976c8；PR Verify 47591307713、main Verify 47591462335 / Demo 47591462342 成功。無其他未合併 PR。依使用者截圖，上方移除品牌後空白過大；將既有 Workspace 標籤與展收/關閉控制合併同列、縮短上方 padding 與列間距，不新增品牌、裝飾空盒或第三欄；收合仍隱藏標籤，手機保留 44px 控制與安全區。
+- 使用者選 Aurora Sweep，取代原硬邊圓形 reveal。原生 View Transition 仍作底層快照引擎，視覺改為 720ms 斜向雙柔邊 CSS mask，舊/新快照互補遮罩的過渡區露出薄荷/淡紫/淡藍漸層，暗色使用低亮度配色。無全頁 blur、WebGL、粒子或新增動畫套件；mask-position 可能觸發繪製，不能保證純 GPU 或真機 60/120 FPS。設計選擇：固定左上至右下掃掠，雙向同節奏。
+- 保留快速連點最終意圖、即時 reduced motion、8.5MP 高像素成本與不支援 View Transition/mask 的標題淡入回退；新增 resize/背景分頁中止與清理。原草稿、鍵盤焦點、游標光暈、單一垂直捲動、粉圓及選取規則不變。
+- Chromium Demo 增加實際 sweep CSS 動畫、快速切換後無殘留、禁用 native transition 回退、桌機/手機頂部緊湊幾何及原三輪 frame timing。維持原 JS/CSS/font budgets，無依賴/schema/API/資料變更。CI 以本 PR 為準；使用者需 Demo 驗收實際視覺與 Safari/Android/120Hz 流暢度。自行 Merge 後只發布 Demo，不部署 Production/Staging。

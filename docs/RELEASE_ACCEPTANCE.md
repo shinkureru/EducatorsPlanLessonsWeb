@@ -1,4 +1,4 @@
-# v0.8.0 正式交付前驗收（Release candidate）
+# v0.8.1 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -27,3 +27,5 @@
 - [ ] v0.7.9 Staging deploy 後實際打包資產匿名拒絕抽樣（入口 JS、另一 JS 若有、CSS、WOFF2），及 Worker session／效能報告版本一致性；僅 mock CI 不代表真實遠端驗收。
 
 - [ ] v0.8.0 手機／平板導覽：兩個開啟入口、抽屜開啟焦點、Tab／Shift+Tab 循環、背景不可操作、Escape／關閉返回原入口、選頁後聚焦標題、開啟時轉桌機後解鎖捲動。以實際鍵盤、觸控及螢幕閱讀器重測；Chromium 模擬不代替真機。
+
+- [ ] v0.8.1 離線遷移演練：CI 以合成 schema 5 SQLite 檔案備份、升級、在獨立檔案復原及重新升級；比對所有舊表、revision、外鍵、筆記歸屬及舊客戶端衝突/配額回滾，驗證遷移筆記 ZIP v2 格式。實際 D1 migration history、R2 實體檔案、雲端備份復原仍必須獨立驗收；不可將 SQLite 檔案複製當成 D1 復原指令。

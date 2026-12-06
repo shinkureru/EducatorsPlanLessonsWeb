@@ -10,5 +10,7 @@ export function assertEntryBoundaries(bundle){
  const violations=entryModules(bundle).filter(id=>forbidden.test(id));
  if(violations.length)throw Error('Feature implementation leaked into static entry: '+violations.map(x=>x.split('/src/').at(-1)).join(', '));
  const notes=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&/\/src\/CloudNote\.tsx$/.test(id.replaceAll('\\','/').split('?')[0]))).map(([file])=>file);
- if(notes.length){const heavy=entryModules(bundle,notes).filter(id=>/\/src\/(?:features\/notes\/NoteEditor|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/.test(id));if(heavy.length)throw Error('Editor or preview leaked into note list: '+heavy.map(x=>x.split('/src/').at(-1)).join(', '));}
+ if(notes.length){const heavy=entryModules(bundle,notes).filter(id=>/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor)|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/.test(id));if(heavy.length)throw Error('Editor or preview leaked into note list: '+heavy.map(x=>x.split('/src/').at(-1)).join(', '));}
+ const lessons=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&/\/src\/LessonLibrary\.tsx$/.test(id.replaceAll('\\','/').split('?')[0]))).map(([file])=>file);
+ if(lessons.length){const heavy=entryModules(bundle,lessons).filter(id=>/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor)|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/.test(id));if(heavy.length)throw Error('Editor or preview leaked into lesson list: '+heavy.map(x=>x.split('/src/').at(-1)).join(', '));}
 }

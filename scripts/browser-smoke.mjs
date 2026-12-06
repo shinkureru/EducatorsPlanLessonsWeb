@@ -214,6 +214,13 @@ try{
   await textButton('返回清單','main .reader-panel .reader-end');await until(()=>visible('main .lesson-list'));
   assert.equal(await ev("document.activeElement.matches('.lesson-row[data-record-id]')"),true,'return restores selected row focus');await openSample();
   console.log('READER_WORKFLOW passed: compact actions, outline jump, return top and list focus, narrow overflow');
+  const lessonEditorRequests=()=>requests.filter(path=>/\/assets\/LessonEditor-[^/]+\.js$/.test(path)).length;
+  assert.equal(lessonEditorRequests(),0,'lesson list and reader must not request editor chunk');
+  const lessonEditStarted=Date.now();await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog[open] textarea[aria-label="教案內容"]'));
+  assert.ok(lessonEditorRequests()>0,'first lesson edit loads dedicated chunk');
+  console.log('LESSON_EDITOR_METRICS '+JSON.stringify({coldEditorMs:Date.now()-lessonEditStarted,editorRequests:lessonEditorRequests()}));
+  await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await until(reader);
+  console.log('LESSON_EDITOR_LAZY passed: list/reader separate, first edit and cancel');
 
   await size(320,640);await overflow();await size(390,844);
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));await overflow();

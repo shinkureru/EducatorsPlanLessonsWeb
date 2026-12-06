@@ -18,3 +18,9 @@ test('note list has a separate static graph from editor and reader',()=>{
  assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
  bundle['shared.js'].imports=['edit.js'];assert.throws(()=>assertEntryBoundaries(bundle),/note list/);
 });
+
+test('lesson list and reader do not statically import the editor',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['lessons.js']),'lessons.js':chunk(module('/repo/src/LessonLibrary.tsx'),['reader.js'],false,['editor.js']),'reader.js':chunk(module('/repo/src/ReadDocument.tsx'),[],false,['preview.js']),'preview.js':chunk(module('/repo/src/MarkdownPreview.tsx')),'editor.js':chunk(module('/repo/src/features/lessons/LessonEditor.tsx'),['edit.js']),'edit.js':chunk(module('/repo/src/EditDialog.tsx'))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['reader.js'].imports=['edit.js'];assert.throws(()=>assertEntryBoundaries(bundle),/lesson list/);
+});

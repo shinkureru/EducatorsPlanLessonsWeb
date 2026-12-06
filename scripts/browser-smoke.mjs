@@ -139,7 +139,20 @@ try{
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
   const firstSpot=await ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')");
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:navPoint.x+15,y:navPoint.y});await until(()=>ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')!=="+JSON.stringify(firstSpot)));
-  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1000,y:20});await until(()=>ev("!document.querySelector('[data-spotlight=true]')"));
+  // Invalidate an active spotlight without needing another pointer movement.
+  await ev("window.dispatchEvent(new Event('blur'))");await until(()=>ev("!document.querySelector('[data-spotlight=true]')"));
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await until(()=>ev("!document.querySelector('[data-spotlight=true]')"));
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:navPoint.x+10,y:navPoint.y});await wait(100);
+  assert.equal(await ev("!document.querySelector('[data-spotlight=true]')"),true,'reduced motion suppresses spotlight');
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1000,y:20});
+  await cdp('Emulation.setEmulatedMedia',{features:[]});
+  // Rapid intent changes must settle on the final requested theme and remove reveal styles.
+  await ev("(()=>{const b=document.querySelector('[aria-label=切換明暗主題]');b.click();b.click();b.click()})()");
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  assert.equal(await ev("!document.documentElement.style.getPropertyValue('--reveal-r')"),true,'no stale theme reveal variables');
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));

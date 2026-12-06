@@ -1,11 +1,11 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-01｜v0.6.1｜雲端部署整合
+更新：2026-12-06｜v0.7.8｜Aurora Motion 穩定性與效能精修
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
 - 禁止將學生名冊、姓名、聯絡資料、成績、個人照片等納入資料模型；Google 登入最小必要身分資訊例外，勿寫入公開 repo。
-- 繁中介面、Inter + Noto Sans TC（本地打包 Google Fonts），通常 400 字重，必要標題 500；Aurora Glass 淡藍、薰衣草紫、薄荷綠、暖粉淡彩毛玻璃漸層、圓角、輕彈回饋、尊重 reduced motion。
+- 繁中介面、Huninn（粉圓官方推薦網頁分支，自託管 Unicode 子集），通常 400 字重，必要標題 500；Aurora Glass 淡藍、薰衣草紫、薄荷綠、暖粉淡彩毛玻璃漸層、圓角、輕彈回饋、尊重 reduced motion。
 - 大區塊可拖曳及鍵盤調整，限幅，窄螢幕改單欄/抽屜；所有教材自由文字使用共用 Markdown 工具列、預覽、匯入；不自動載入外部圖片。未來結構化欄位如日期、下拉、搜尋等屬操作控制，不用 Markdown。
 - 不使用 AI API，先以複製 GPT 內容或匯入 MD 為主。暫不使用 Redux Toolkit；React state 足夠，資料層複雜後評估。
 
@@ -199,3 +199,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 主題採 MDN View Transition 圓形揭示 https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API/Using ，從操作按鈕中心向全頁擴散，520ms easing；快速重複切換 skip、React flushSync、reduced motion 直接切換、無支援/高像素成本回退輕量淡入；不增加動畫套件。側欄游標局部 radial-gradient 參考 https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/interactive-content-reveal ，只對 mouse 使用 rAF 合併最新位置、離開清理、無 React 每幀 state；選中回饋、頁面切換短淡入、桌機 width 360ms（拖曳時關閉 width transition）、手機抽屜 translate。維持單一主要垂直捲動、不重新卸載頁面及草稿。移除截圖左上品牌整塊，保留獨立收合/關閉控制。
 - 全站 Huninn，採指定 https://github.com/justfont/open-huninn-font 官方推薦 Google Fonts 網頁分支 https://github.com/justfont/Huninn（與 jf open-huninn 2.1 原始 TTF 不完全相同），@fontsource/huninn 5.3.1 固定 lock integrity，移除 Inter/Noto；Unicode 子集、閒置載入 CSS、font-display swap、自託管，無執行時 CDN；缺字用系統 fallback。單一 400 字重，保留原標題字重設計由瀏覽器合成。授權全文置 public/licenses/Huninn-OFL.txt。全站 UI 不可選取，Markdown 教材原文、輸入、標籤、附件名等內容例外；不攔截 copy 或 JS clipboard。
 - 效能以原 JS raw/gzip 與 CSS gzip 18KB 維持；CSS raw 上限由 54KB 微調至 57KB（動態新增樣式，不包含延後字型 CSS），增加字型 CSS 與 WOFF2 體積上限，仍限制 250 font files。Chromium Demo 新增 3 次明暗與收合循環 frame interval/長間隔紀錄、游標追蹤、reduced motion、字型實際載入、文字選取、無品牌與 overflow；CI 需通過，並不等於真實裝置 60/120fps。後續依 Demo 回饋改善，真實 iOS/Safari/Android 與 Staging 驗收仍未做。無 schema、授權、資料或部署變更。
+
+## v0.7.8 Aurora Motion 穩定性與效能精修
+- PR #21 已 Merge main 867c97303d1d5fbaf2563465a54e69ea10e1d796；PR Verify 47588553847、main Verify 47589093531 / Demo 47589093491 成功。無其他未合併 PR。使用者要求繼續下一批，本批自行選定動態生命週期及大型閱讀區繪製成本為重點；仍由使用者 Merge，暫不部署 Production/Staging。
+- 光暈維持 mouse-only/rAF、無 React 每幀 state；新增 blur、visibility、resize、scroll、pointercancel、即時 reduced-motion change 清除，rAF 實際命中檢查防止版面改變後殘留。頁面動畫使用 WeakMap 取消同元素舊動畫，動畫結束清除媒體監聽；不動畫超過兩倍 viewport 高或完全離開 viewport 的內容區，保留標題及短內容淡入。主題高成本/不支援 View Transition 時只淡入標題，避免整個長文主區分層；原圓形揭示及意圖切換保留，即時 reduced-motion 可中止進行中 transition，處理 updateCallbackDone rejection。
+- Chromium Demo 增加 blur/即時 reduced-motion 光暈清除與抑制、三次快速主題切換與 CSS 變數清理驗證；保留原三輪 frame timing、所有 build budgets、原測試、schema 6、無新依賴/資料/API/正式部署變更。版本同步 package/lock/README。CI 結果以本 PR 最終 run 為準；未實測 Safari/iOS/Android、120Hz 或真實 staging，不聲稱穩定 60/120 FPS。下一批依實際 Demo 回饋修正，無 UI 阻擋則回到受保護 Staging 驗收。

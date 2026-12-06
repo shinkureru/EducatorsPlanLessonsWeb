@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.8.0｜交付候選版與跨裝置導覽
+更新：2026-12-06｜v0.8.1｜資料完整性與遷移演練
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -217,3 +217,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - <=900px 開啟導覽時設 dialog/aria-modal、main 與底部導覽及 toast inert，背景仍保留 DOM 與草稿，scrim 不進 Tab 順序；焦點移入關閉控制，Tab／Shift+Tab 在可見控制間循環，Escape 或關閉返回開啟按鈕，選頁則聚焦主標題，轉桌機若入口消失則聚焦標題並解除 scroll lock。原展收/光暈/主題動畫、字型、兩欄與資料層均維持，不改 CSS 或增加依賴。native 編輯與確認 dialog 保留優先權。
 - Chromium Demo 增加鍵盤 Tab 雙向循環、背景 inert、兩入口焦點返回、選頁焦點、390/768/1440 breakpoint 清理；原 CI、安全/資料/動畫/大小預算保留。版本統一 package.json/lock/README，schema 6 不變。CI 結果以本 PR 為準。
 - 未完成真正 iOS/Safari/Android、螢幕閱讀器、真實 Staging Access/D1/R2/雙帳號驗收。Staging 資源及 GitHub environment 尚未確認，未執行遠端 check/deploy。後續優先使用者依 STAGING_SETUP 確認獨立資源並手動 check/bootstrap；實際驗收前不得宣稱 v1.0.0 已放行。
+
+## v0.8.1 資料完整性與遷移演練
+- PR #24 已 Merge main f33f68c26aa5134d62c5d7819225a38d452e963d；PR Verify 47590776208、main Verify 47590959648 / Demo 47590959634 成功。無其他未合併 PR。依使用者繼續下一批，自行選定交付前資料完整性；GitHub connector 無法讀取 environment 清單，未確認獨立 Staging，故不觸發遠端操作。
+- 新增 migration-rehearsal.test.mjs（納入現有 npm test）：建立合成 schema 5 的暫存 SQLite 檔案，關閉後備份、升級 schema 6、比對舊表所有欄位/外鍵/版本/附件索引，驗證兩帳號筆記遷移、未知建立日期、UUID、API owner 隔離及實際遷移筆記 ZIP v2 驗證；將原快照複製到獨立檔案復原並重新升級，核對原快照未變。只測附件索引，不含真實 R2 bytes。
+- 追加舊 API stale revision、相同內容不新增歷史、500 筆 quota trigger 原子回滾及另一帳號仍可寫入；測試直接呼叫 workspace handler，quota trigger 例外由上層 Worker 錯誤處理，未改 API 或 schema。所有合成檔案測後清理；原 CI 不變、不增依賴、不改 UI/CSS/budget。
+- 真實 D1 migration history、雲端備份復原、R2、Access、真機尚未驗收，SQLite 檔案複製不是 D1 復原方式。CI 以本 PR 為準。使用者自行 Merge，下一步優先確認 Staging 資源/environment，再依 STAGING_SETUP 手動 check/bootstrap；未批准不得部署正式站。

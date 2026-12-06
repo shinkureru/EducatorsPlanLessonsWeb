@@ -1,4 +1,4 @@
-# Staging 驗收操作表 · v0.7.9
+# Staging 驗收操作表 · v0.8.1
 狀態：尚未實際執行；所有項目待人工或獨立測試環境驗證。不得在正式站執行以下寫入測試。只使用合成內容與測試帳號，不使用學生或真實教材資料。先確認 Staging banner、獨立 Worker/D1/R2、兩個受允許測試帳號，及第三個不允許帳號（若可用）；不要共用瀏覽器 profile、登入 cookie 或密碼。
 ## A. 上線前安全閘門
 | 步驟 | 預期結果 | 實際結果 / 證據 |
@@ -36,3 +36,6 @@
 
 - [ ] deploy / bootstrap 與 deploy / staging 匿名探測：首頁、API、當次實際 JS 入口、另一個 JS（若有）、CSS、WOFF2 抽樣皆被拒絕；保存 Actions run 連結，不保存憑證。另以無痕抽驗其他路徑；抽樣不是完整資安證明。
 - [ ] 效能報告顯示及匯出版本與當次 package.json 一致；已登入 session 版本應相符。若不一致，重新開啟或核對部署版本後再量測。
+
+## E. 離線遷移證據（v0.8.1）
+`npm test` 包含 migration-rehearsal.test.mjs，僅使用暫存 SQLite 與合成資料，無網路、無憑證；保留 schema 5 封閉檔案快照，在獨立檔案復原及重新遷移，比對教案/教材/課程/附件索引/筆記、外鍵、revision、跨帳號與舊 API 衝突/配額回滾。此測試不涵蓋實體 R2 bytes、D1 服務端 migration history 或真實雲端復原；不得直接套用於正式 D1。真實驗收仍待執行。

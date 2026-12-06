@@ -3,12 +3,13 @@ import {Pencil,Trash2,Plus} from 'lucide-react';
 import {useConfirm,deletion} from '../../Confirmation';
 import {ApiError,explainOperation} from '../../apiClient';
 import {CATEGORY_LIMIT,validCategoryName} from '../../lib/categories.mjs';
-import {getCategories,saveCategories} from './categoryCatalog';
+import {getCategories,saveCategories,categoryEvent} from './categoryCatalog';
 import type {Catalog} from './categoryCatalog';
 import './category-settings.css';
 export default function CategorySettings({notify}:{notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm(),lock=useRef(false),[data,setData]=useState<Catalog|null>(null),[busy,setBusy]=useState(false),[name,setName]=useState(''),[editing,setEditing]=useState<string|null>(null),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
  useEffect(()=>{let live=true;setData(null);setError('');void getCategories().then(v=>{if(live)setData(v);}).catch(()=>{if(live)setError('無法載入分類，請重新讀取。');});return()=>{live=false;};},[refresh]);
+ useEffect(()=>{const changed=()=>{if(!lock.current)setRefresh(n=>n+1);};window.addEventListener(categoryEvent,changed);return()=>window.removeEventListener(categoryEvent,changed);},[]);
  const reset=()=>{setName('');setEditing(null);};
  async function apply(names:string[]){
   if(!data||lock.current)return;lock.current=true;setBusy(true);setError('');

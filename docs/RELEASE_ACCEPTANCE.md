@@ -1,4 +1,4 @@
-# v0.9.7 正式交付前驗收（Release candidate）
+# v0.9.8 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 7 migration、Worker dry run 全數成功。
@@ -8,7 +8,7 @@
 ## 使用者／真實裝置驗收（尚未完成）
 - [ ] iPhone Safari、Android Chrome、平板：虛擬鍵盤、橫直向、safe area、44px、中文輸入法、Markdown 選取、匯入/匯出、圖片、日曆。
 - [ ] 桌機 Chrome/Edge/Safari：明暗主題、欄寬、閱讀/編輯、確認焦點、鍵盤操作、列印。
-- [ ] 以受保護的獨立 staging（新 D1/R2、測試帳號、無真實教材）測試正式 Access、session 到期、兩個帳號隔離、真實 API latency、附件上/下載及 v1/v2 ZIP。
+- [ ] 以受保護的獨立 staging（新 D1/R2、測試帳號、無真實教材）測試正式 Access、session 到期、兩個帳號隔離、真實 API latency、附件上/下載及 v1/v2/v3 ZIP。
 - [ ] 真實 D1 schema 5→6 遷移前備份與驗證原 workspace_notes 留存；匯出正式資料（舊版可用格式）並確認附件完整。確認 staging migration 和復原方案。不要直接對正式 DB 試錯。
 - [ ] 正式站尚未開放妹妹使用前，檢查兩個允許帳號與 Google Access policy、Token 到期、CSP/no-store、無匿名 API。憑證不得寫進 GitHub 或文件。
 - [ ] 取得使用者明確上線批准才執行 Production workflow；部署後真實登入 E2E、讀寫/刪除測試資料、備份與版本確認。若出錯停止交付；資料庫遷移不等於可隨意回滾，須先確認 schema 兼容。
@@ -61,3 +61,5 @@
 - [ ] v0.9.6 教材/影片共用編輯按需載入：static resource graph 不含完整編輯器及 Markdown 預覽，入口亦禁止；首次閱讀不請求 ResourceEditor、首次編輯載入及量測、影片重用同一 chunk。保留原附件上傳/下載/刪除/縮圖與原圖、關聯教案、草稿確認及效能 gate。真機及慢網路首次編輯另驗收。
 
 - [ ] v0.9.7 桌機首頁 1440×900、1920×1080 無額外文件捲軸，短視窗仍自然捲動；更多浮動選單開關不改工具列高度、窄視窗可操作；標題/標籤簡單文字、分類下拉、正文保留 Markdown 格式/匯入確認；分類設定新增/改名/刪除、Demo 重置、舊分類保留、私有 owner/revision 及 schema 7 migration。ZIP v2 獨立分類清單尚未納入，正式交付前補備份/還原及雲端實測。原效能/安全門檻不放寬。
+
+- [ ] v0.9.8 ZIP v3 分類清單：實際 Staging 匯出/匯入含未使用分類、空清單、舊文件分類保留、兩帳號隔離、同名合併、100 個超限未寫入、並行修改 revision 衝突、備份期間分類變更拒絕、舊 v1/v2 相容及中斷核對。合成 ZIP/SQLite 不代表正式雲端測試；原 schema 7、所有效能/資安 gate 維持。

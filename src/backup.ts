@@ -8,7 +8,8 @@ import type {Entry} from './plannerApi';
 import {workspaceApi} from './workspaceApi';
 import type {Backup,Inventory} from './workspaceApi';
 import {makeZip,openZip,MANIFEST_LIMIT,ZIP_LIMIT} from './lib/zip.mjs';
-import {validateBackup,checkCapacity} from './lib/backupValidation.mjs';
+import {validateBackup,checkCapacity,planCategoryRestore} from './lib/backupValidation.mjs';
+import {getCategories,saveCategories} from './features/settings/categoryCatalog';
 export {ZIP_LIMIT};
 type Progress=(s:string)=>void;
 const enc=new TextEncoder();
@@ -20,11 +21,13 @@ import {downloadBlob} from './lib/download';
 export {downloadBlob};
 export async function exportBackup(progress:Progress){
  const i=await workspaceApi.inventory();if(i.files.some(f=>f.state!=='ready'||!f.resource_id))throw Error('incomplete_attachments');
- const m:Backup={format:'lesson-studio',version:2,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[]};
+ const catalogue=await getCategories();
+ const m:Backup={format:'lesson-studio',version:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
- const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length;
+ const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length+1;
  function tick(){progress('備份 '+(++n)+' / '+count);}
  function track(x:unknown){total+=enc.encode(JSON.stringify(x)).length+2;if(total>MANIFEST_LIMIT)throw Error('manifest_limit');}
+ track(m.categories);tick();
  for(const x of i.lessons){const l=core(await lessonApi.get(x.id));revision(x.revision,l.revision);track(l);m.lessons.push(l);tick();}
  for(const x of i.resources){const r=resource((await resourceApi.get(x.id)).resource);revision(x.revision,r.revision);track(r);m.resources.push(r);tick();}
  for(const x of i.planner){const p=planner(await plannerApi.get(x.id));revision(x.revision,p.revision);track(p);m.planner.push(p);tick();}
@@ -35,7 +38,7 @@ export async function exportBackup(progress:Progress){
   const blob=await r.blob();if(blob.size!==f.size_bytes)throw Error('attachment_size_mismatch');
   const item={id:f.id,resource_id:f.resource_id!,filename:f.filename,media_type:f.media_type,size_bytes:f.size_bytes,state:f.state};m.files.push(item);track(item);parts.push({name:'files/'+f.id,blob});tick();
  }
- if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory()))throw Error('workspace_changed');
+ if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');
  const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m)],{type:'application/json'})},...parts]);
  const z=await openZip(blob);await validateBackup(m,z);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
@@ -48,12 +51,15 @@ export async function inspectBackup(file:File,progress:Progress){
 export type Checked=Awaited<ReturnType<typeof inspectBackup>>;
 export async function restoreBackup(checked:Checked,progress:Progress,completed:(s:string)=>void){
  const {manifest:m,zip}=checked;const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
+ const categoryUpdate=m.version===3?planCategoryRestore(m,await getCategories()):null;
  const lessonIds=new Map<string,string>(),resourceIds=new Map<string,string>();
  for(const l of m.lessons)lessonIds.set(l.id.toLowerCase(),crypto.randomUUID());
  for(const r of m.resources)resourceIds.set(r.id.toLowerCase(),crypto.randomUUID());
  const related=(id:string|null)=>id?lessonIds.get(id.toLowerCase())!:null;
- let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+(m.history?.length||0)+m.files.length;
+ let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+(m.history?.length||0)+m.files.length+(categoryUpdate?1:0);
  function tick(s:string){completed(s);progress('還原 '+(++done)+' / '+total);}
+ // Apply catalogue first using the target revision; a conflict stops before document writes.
+ if(categoryUpdate){await saveCategories(categoryUpdate);tick('分類清單（合併 '+categoryUpdate.names.length+' 個選項）');}
  for(const l of m.lessons){const id=lessonIds.get(l.id.toLowerCase())!;await lessonApi.save({...l,id,revision:0});tick('教案 '+id);}
  for(const r of m.resources){const id=resourceIds.get(r.id.toLowerCase())!;await resourceApi.save({...r,id,lesson_id:related(r.lesson_id),revision:0});tick('教材 '+id);}
  for(const p of m.planner){const id=crypto.randomUUID();await plannerApi.save({...p,id,lesson_id:related(p.lesson_id),revision:0});tick('教學文件 '+id);}

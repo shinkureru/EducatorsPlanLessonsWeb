@@ -1,6 +1,7 @@
 import {validPayload} from '../../worker/lessons.mjs';
 import {validResource,detectType} from '../../worker/resources.mjs';
 import {validEntry} from '../../worker/planner.mjs';
+import {validCategoryList,validCategoryUpdate,CATEGORY_LIMIT} from './categories.mjs';
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const kinds=['calendar','template','worksheet','idea','reflection'],types=['image/jpeg','image/png','image/webp','application/pdf'],enc=new TextEncoder();
 const fail=()=>{throw Error('invalid_backup_manifest');};
@@ -15,7 +16,7 @@ function validateRows(rows,fields,validator,max){
  return ids;
 }
 export async function validateBackup(m,zip){
- if(!keys(m,['format','version','createdAt','lessons','resources','planner','files','notes',...(m?.version===2?['history']:[])])||m.format!=='lesson-studio'||![1,2].includes(m.version)||typeof m.createdAt!=='string'||m.createdAt.length>40||!Number.isFinite(Date.parse(m.createdAt)))fail();
+ if(!keys(m,['format','version','createdAt','lessons','resources','planner','files','notes',...([2,3].includes(m?.version)?['history']:[]),...(m?.version===3?['categories']:[])])||m.format!=='lesson-studio'||![1,2,3].includes(m.version)||typeof m.createdAt!=='string'||m.createdAt.length>40||!Number.isFinite(Date.parse(m.createdAt)))fail();
  const lessons=validateRows(m.lessons,textKeys,v=>validPayload(v,'create'),500);
  const resources=validateRows(m.resources,resKeys,v=>validResource(v,true),500);
  validateRows(m.planner,planKeys,v=>validEntry(v,true),2500);
@@ -23,7 +24,8 @@ export async function validateBackup(m,zip){
  for(const r of [...m.resources,...m.planner])if(r.lesson_id!==null&&!lessons.has(r.lesson_id.toLowerCase()))fail();
  if(!Array.isArray(m.notes)||m.notes.length>2)fail();const slots=new Set();
  for(const n of m.notes){if(!keys(n,['slot','body_md'])||!['home','focus'].includes(n.slot)||slots.has(n.slot)||typeof n.body_md!=='string'||n.body_md.includes('\u0000')||enc.encode(n.body_md).length>262144)fail();slots.add(n.slot);}
- if(m.version===2){if(m.notes.length!==0||!Array.isArray(m.history)||m.history.length>500)fail();const ids=new Set();const date=v=>typeof v==='string'&&v.length<=32&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));for(const n of m.history){if(!keys(n,['id','slot','body_md','revision','created_at','updated_at'])||typeof n.id!=='string'||!ID.test(n.id)||ids.has(n.id.toLowerCase())||!['home','focus'].includes(n.slot)||typeof n.body_md!=='string'||!n.body_md.trim()||n.body_md.includes('\u0000')||enc.encode(n.body_md).length>262144||!revision(n.revision)||!(n.created_at===null||date(n.created_at))||!date(n.updated_at))fail();ids.add(n.id.toLowerCase());}}
+ if(m.version===3&&!validCategoryList(m.categories))fail();
+ if(m.version>=2){if(m.notes.length!==0||!Array.isArray(m.history)||m.history.length>500)fail();const ids=new Set();const date=v=>typeof v==='string'&&v.length<=32&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));for(const n of m.history){if(!keys(n,['id','slot','body_md','revision','created_at','updated_at'])||typeof n.id!=='string'||!ID.test(n.id)||ids.has(n.id.toLowerCase())||!['home','focus'].includes(n.slot)||typeof n.body_md!=='string'||!n.body_md.trim()||n.body_md.includes('\u0000')||enc.encode(n.body_md).length>262144||!revision(n.revision)||!(n.created_at===null||date(n.created_at))||!date(n.updated_at))fail();ids.add(n.id.toLowerCase());}}
  if(!Array.isArray(m.files)||m.files.length>500||zip.size!==m.files.length+1)fail();
  let size=0;const seen=new Set();
  for(const f of m.files){
@@ -38,4 +40,15 @@ export function checkCapacity(m,i){
  if(i.lessons.length+m.lessons.length>500||i.resources.length+m.resources.length>500||i.files.length+m.files.length>500||sizes(i.files)+sizes(m.files)>250*1024*1024)throw Error('restore_quota');
  if((i.history?.length||0)+(m.history?.length||0)+m.notes.filter(n=>n.body_md.trim()).length>500)throw Error('restore_quota');
  for(const k of kinds)if(i.planner.filter(x=>x.kind===k).length+m.planner.filter(x=>x.kind===k).length>500)throw Error('restore_quota');
+}
+
+// Import only options, never the source account or its revision. Existing target names keep their order.
+export function planCategoryRestore(m,current){
+ if(m.version!==3)return null;
+ if(!validCategoryList(m.categories)||!validCategoryUpdate(current))fail();
+ const names=[...new Set([...current.names,...m.categories])];
+ if(names.length>CATEGORY_LIMIT)throw Error('restore_category_quota');
+ // A revision-zero catalogue is inferred from current documents. Freeze its merged options
+ // before importing documents so archived legacy labels do not silently become new options.
+ return current.revision===0||names.length!==current.names.length?{names,revision:current.revision}:null;
 }

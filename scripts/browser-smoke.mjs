@@ -357,17 +357,34 @@ try{
   await click('dialog[open] .editor-more summary');await wait(80);
   await ev("document.querySelector('dialog[open] .plain-field').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'}))");await until(()=>ev("!document.querySelector('.editor-more[open]')&&!!document.querySelector('dialog.edit-dialog[open]')"));
   console.log('EDITOR_MORE_DISMISS passed: keyboard focus, modal remains open, outside pointer');
-  // Reduced motion keeps disclosure state synchronous and suppresses the animation.
+  // Observe and interrupt the real disclosure in one browser task. A 190ms
+  // animation may finish (or be cancelled) between separate CDP polling calls.
+  // Exercise this before changing the emulated media preference.
+  const freezeDisclosure=async(event=null)=>{
+   const state=await ev(`(()=>{const d=document.querySelector('dialog.edit-dialog[open] .editor-meta');if(!d)return {missing:true};const closed=!d.open,previousOverflow=d.style.overflow,beforeHeight=d.getBoundingClientRect().height,media=matchMedia('(prefers-reduced-motion: reduce)').matches;d.querySelector('summary').click();const animations=d.getAnimations().filter(a=>a.effect?.target===d),before={closed,open:d.open,motion:d.dataset.interactionMotion||null,count:animations.length,overflow:d.style.overflow,previousOverflow,beforeHeight,media,width:innerWidth,height:innerHeight,hidden:document.hidden,themeReveal:document.documentElement.dataset.themeReveal||null};animations.forEach(a=>a.pause());if(${JSON.stringify(event)}!==null)document.dispatchEvent(new Event(${JSON.stringify(event)},{bubbles:true}));return {before,open:d.open,motion:d.dataset.interactionMotion||null,overflow:d.style.overflow,playStates:animations.map(a=>a.playState),dialogOpen:!!document.querySelector('dialog.edit-dialog[open]')};})()`);
+   assert.ok(state.before?.closed&&state.before.open&&!state.before.media&&state.before.motion==='disclosure'&&state.before.count>0&&state.before.overflow==='hidden','actual disclosure animation must start: '+JSON.stringify(state));
+   return state;
+  };
+  for(const event of ['keydown','wheel']){
+   const state=await freezeDisclosure(event);
+   assert.ok(state.open&&state.dialogOpen&&!state.motion&&state.overflow===state.before.previousOverflow&&state.playStates.every(x=>x==='idle'),'shared interruption clears paused animation synchronously: '+event+' '+JSON.stringify(state));
+   await click('dialog[open] .editor-meta summary');await until(()=>ev("!document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"));
+  }
+  console.log('MOTION_SCOPE passed: repeated keydown/wheel cancellation, inline cleanup and disclosure state retained');
+  // Check reduced motion separately and explicitly settle the media change
+  // before asking the application to animate again.
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await until(()=>ev("matchMedia('(prefers-reduced-motion: reduce)').matches"));
+  await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
   await click('dialog[open] .editor-meta summary');assert.equal(await ev("document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')"),true);
-  await click('dialog[open] .editor-meta summary');await cdp('Emulation.setEmulatedMedia',{features:[]});
-  // Rapid disclosure reversal and modal teardown must not leave inline clipping or live animations.
   await click('dialog[open] .editor-meta summary');
-  await until(()=>ev("!!document.querySelector('.editor-meta[data-interaction-motion=disclosure]')"));
-  await ev("document.querySelector('.editor-meta').getAnimations().forEach(a=>a.pause())");
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await until(()=>ev("!matchMedia('(prefers-reduced-motion: reduce)').matches"));
+  await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+  // Rapid disclosure reversal and modal teardown must not leave inline clipping or live animations.
+  await freezeDisclosure();
   await click('dialog[open] .editor-meta summary');await until(()=>ev("!document.querySelector('.editor-meta').open&&!document.querySelector('.editor-meta[data-interaction-motion]')&&!document.querySelector('.editor-meta').style.overflow"));
-  await click('dialog[open] .editor-meta summary');await until(()=>ev("!!document.querySelector('.editor-meta[data-interaction-motion=disclosure]')"));
-  await ev("document.querySelector('.editor-meta').getAnimations().forEach(a=>a.pause())");
+  await freezeDisclosure();
   await textButton('取消編輯','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')&&!document.querySelector('[data-interaction-motion]')"));
   await textButton('編輯教案','main .reader-panel');await until(()=>visible('dialog.edit-dialog[open]'));await until(()=>ev("!document.querySelector('[data-interaction-motion]')"));
   console.log('AURORA_MOTION_II passed: shared highlight, modal morph, disclosure, reduced motion and teardown');

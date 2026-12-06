@@ -456,8 +456,18 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
     }
     await size(390,844);await click(favorite);await until(async()=>await getFavorite()!==initialFavorite);
     await cancelPicker('input[accept=".md,.markdown,.txt"]');
-    // A genuine dialog close request still invokes the custom discard confirmation.
-    await escape();await confirmChoice(false);assert.equal(await visible(dialog),true,'cancel discard retains editor');
+    // Test actual keyboard Escape and a separate native dialog cancel event.
+    const draftBefore=await ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]');window.__favoriteDraftDialog=d;return {body:d.querySelector('textarea[aria-label=教材內容]').value,favorite:d.querySelector('.resource-favorite').getAttribute('aria-pressed')};})()");
+    const assertDraftRetained=async()=>{const result=await ev("(()=>{const d=window.__favoriteDraftDialog;return {connected:d.isConnected,open:d.open,body:d.querySelector('textarea[aria-label=教材內容]')?.value,favorite:d.querySelector('.resource-favorite')?.getAttribute('aria-pressed'),confirm:!!document.querySelector('dialog.confirm-dialog[open]')};})()");assert.deepEqual(result,{connected:true,open:true,...draftBefore,confirm:false},'cancel discard retains same editor, body and favorite');};
+    // Focus a real control in the active editor before sending the browser key.
+    await ev("document.querySelector('dialog.edit-dialog[open] .resource-favorite').focus({preventScroll:true})");
+    await escape();await confirmChoice(false);await assertDraftRetained();
+    assert.equal(await ev("!document.querySelector('dialog.edit-dialog[open]').dispatchEvent(new Event('cancel',{cancelable:true}))"),true,'native dialog cancel default prevented');
+    await confirmChoice(false);await assertDraftRetained();
+    // Model a non-cancelable native close request without losing the draft.
+    await ev("(()=>{const d=document.querySelector('dialog.edit-dialog[open]');d.dispatchEvent(new Event('cancel'));d.close();})()");
+    await until(()=>visible(dialog));await confirmChoice(false);await assertDraftRetained();
+    await ev("delete window.__favoriteDraftDialog");
     await textButton('取消編輯',dialog);await confirmChoice();await until(reader);
     assert.equal(await ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').getAttribute('aria-pressed')"),initialFavorite,'discard does not persist favorite');
     await textButton(label,'main .reader-panel');await until(()=>visible(favorite));await click(favorite);await textButton('儲存',dialog);await until(reader);
@@ -465,7 +475,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
     // Restore the fixture for the following attachment and reset checks.
     await click('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite');await until(()=>ev("document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite')?.getAttribute('aria-pressed')==='"+initialFavorite+"'&&!document.querySelector('main .content > div:not([hidden]) > .lesson-library .reader-panel:not(.reader-behind) .resource-favorite').disabled"));
     await textButton(label,'main .reader-panel');await until(()=>visible(dialog+' textarea'));
-    console.log('FAVORITE_PICKER passed: '+path+' reader/filter/save/discard, four viewports, bubbling attachment and Markdown cancellation, real Escape');
+    console.log('FAVORITE_PICKER passed: '+path+' reader/filter/save/discard, four viewports, bubbling attachment and Markdown cancellation, real Escape, native cancel and close recovery');
    }
    if(path==='/calendar'){assert.ok(plannerEditorRequests()>0,'calendar edit loads shared planner editor');console.log('PLANNER_EDITOR_METRICS '+JSON.stringify({coldEditorMs:Date.now()-resourceEditStarted,editorRequests:plannerEditorRequests()}));}
    if(['/worksheets','/ideas','/templates','/reflection'].includes(path))assert.equal(plannerEditorRequests(),1,'all planner routes reuse editor');

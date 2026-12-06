@@ -3,8 +3,6 @@ import CollectionState from './CollectionState';
 import {explainOperation,invalidateLists} from './apiClient';
 import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Plus,Search,RefreshCw,ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
-import MarkdownEditor from './MarkdownEditor';
-import EditDialog from './EditDialog';
 import {Skeleton,PendingStatus} from './LoadingFeedback';
 import {useConfirm,discard,deletion} from './Confirmation';
 import ChunkBoundary from './ChunkBoundary';
@@ -12,6 +10,7 @@ import {downloadBlob} from './lib/download';
 import {workspaceApi} from './workspaceApi';
 import type {Slot,HistoryNote,HistorySummary} from './workspaceApi';
 const Preview=lazy(()=>import('./MarkdownPreview'));
+const NoteEditor=lazy(()=>import('./features/notes/NoteEditor'));
 const eventName='lesson:notes-changed';
 const time=(s:string|null)=>s?new Date(s).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'舊筆記 · 原始時間未知';
 const headline=(s:string)=>s.trim().split('\n')[0].replace(/^\s*[#>\-]+\s*/,'').slice(0,64)||'隨手記';
@@ -48,7 +47,7 @@ export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:st
  <div className="lesson-pagination"><button className="icon" aria-label="筆記上一頁" disabled={page===1||loading} onClick={()=>setPage(n=>n-1)}><ChevronLeft size={16}/></button><span>第 {page} 頁</span><button className="icon" aria-label="筆記下一頁" disabled={!more||loading} onClick={()=>setPage(n=>n+1)}><ChevronRight size={16}/></button></div>
  </div>{error&&!draft&&<p role="alert" className="lesson-error">{error}</p>}
  {opening&&<Skeleton variant="document" label="載入筆記內容…"/>}{selected&&!opening&&<article className="read-document note-reader" aria-label="筆記詳情"><ReaderToolbar onBack={backToList} backLabel="返回筆記庫" busy={busy||!!draft} more={<><button className="secondary" disabled={busy} onClick={()=>{setDraft({...empty(selected.slot),body_md:selected.body_md});setDirty(true);setError('');}}><Copy size={15}/>另存新筆記</button><button className="secondary" onClick={()=>downloadBlob(new Blob([selected.body_md],{type:'text/markdown;charset=utf-8'}),'teaching-note.md')}><Download size={15}/>匯出</button><button className="secondary danger" disabled={busy} onClick={()=>void remove()}><Trash2 size={15}/>刪除</button></>}>{busy&&!draft&&<PendingStatus/>}<button className="primary" disabled={busy} onClick={()=>{setDraft({...selected});setDirty(false);setError('');}}>編輯筆記</button></ReaderToolbar><div className="reader-meta"><span>{selected.slot==='home'?'隨手記':'快速筆記'}</span><span>{time(selected.created_at)}</span>{selected.revision>1&&<span>更新 {time(selected.updated_at)}</span>}</div><ChunkBoundary><Suspense fallback={<Skeleton variant="document" label="載入筆記內容…"/>}><Preview value={selected.body_md} outline/></Suspense></ChunkBoundary><ReaderEnd onBack={backToList} backLabel="返回筆記庫" busy={busy||!!draft}/></article>}
- {draft&&<EditDialog active={active} title={draft.revision?'編輯筆記':'新增筆記'} busy={busy} onCancel={cancel} actions={<div className="lesson-actions" aria-busy={busy}>{busy&&<PendingStatus label="儲存筆記…"/>}<button className="secondary" disabled={busy} onClick={cancel}>取消編輯</button><button className="primary" disabled={busy||!dirty||!draft.body_md.trim()} onClick={()=>void save()}>儲存筆記</button><span role="status">{dirty?'尚未儲存':draft.revision?'已儲存':'新筆記'}</span></div>}><div className="edit-dialog-content">{error&&<p role="alert" className="lesson-error">{error}</p>}<fieldset disabled={busy} className="lesson-fields"><MarkdownEditor key={draft.id} label={label} value={draft.body_md} onChange={v=>{if(!lock.current){setDraft(d=>d?{...d,body_md:v}:d);setDirty(true);}}} notify={notify} storageLabel={dirty?'尚未儲存':'筆記內容'}/></fieldset></div></EditDialog>}
+ {draft&&<ChunkBoundary><Suspense fallback={active?<div role="status" className="glass-section"><Skeleton variant="compact" label="載入筆記編輯器…"/><button className="secondary" onClick={()=>void cancel()}>取消編輯</button></div>:null}><NoteEditor active={active} draft={draft} busy={busy} dirty={dirty} error={error} label={label} notify={notify} onCancel={cancel} onSave={()=>void save()} onChange={v=>{if(!lock.current){setDraft(d=>d?{...d,body_md:v}:d);setDirty(true);}}}/></Suspense></ChunkBoundary>}
  
  </section>;
 }

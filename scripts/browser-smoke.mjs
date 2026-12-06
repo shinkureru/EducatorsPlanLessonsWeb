@@ -152,6 +152,13 @@ try{
   await until(()=>visible('main .note-rows .lesson-row'));await click('main .note-rows .lesson-row');await until(()=>ev("Array.from(document.querySelectorAll('main .note-reader img.demo-figure')).some(x=>x.complete&&x.naturalWidth===800)"));await route('/');await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await visible('main .note-reader'),false,'note re-entry shows list');
   assert.equal(await ev("(()=>{const h=document.querySelector('.note-history-head').getBoundingClientRect(),s=document.querySelector('.note-collection .section-heading').getBoundingClientRect();return s.top-h.bottom>=12})()"),true,'note heading breathing room');
   const noteEditor='dialog[open] textarea[aria-label="備課隨手記"]';
+  const noteEditorRequests=()=>requests.filter(path=>/\/assets\/NoteEditor-[^/]+\.js$/.test(path)).length;
+  assert.equal(noteEditorRequests(),0,'note collection and reader must not load editor chunk');
+  const editStarted=Date.now();await textButton('新增筆記','main .note-history');await until(()=>visible(noteEditor));
+  assert.ok(noteEditorRequests()>0,'first edit loads dedicated editor chunk');
+  console.log('NOTE_EDITOR_METRICS '+JSON.stringify({coldEditorMs:Date.now()-editStarted,editorRequests:noteEditorRequests()}));
+  await textButton('取消編輯','dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
+  console.log('NOTE_EDITOR_LAZY passed: list and reader separate, edit on demand and cancel');
   const backNote=async()=>{await textButton('返回筆記庫','main .note-reader');await until(()=>visible('main .note-history-head'));};
   for(const body of ['第一筆獨立測試','第二筆獨立測試']){await textButton('新增筆記','main .note-history');await until(()=>visible(noteEditor));await setText(noteEditor,body);await textButton('儲存筆記','dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await until(()=>visible('main .note-reader'));if(body==='第一筆獨立測試')await backNote();}
   await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));assert.equal(await visible('main .note-collection'),false);

@@ -12,3 +12,9 @@ test('transitive static feature implementation fails; empty tree-shaken module d
  assert.throws(()=>assertEntryBoundaries(bundle),/plannerApi/);
  bundle['common.js'].modules=module('/repo/src/plannerApi.ts',0);assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
 });
+
+test('note list has a separate static graph from editor and reader',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['note.js']),'note.js':chunk(module('/repo/src/CloudNote.tsx'),['shared.js'],false,['editor.js']),'shared.js':chunk(module('/repo/src/workspaceApi.ts')),'editor.js':chunk(module('/repo/src/features/notes/NoteEditor.tsx'),['edit.js']),'edit.js':chunk(module('/repo/src/MarkdownEditor.tsx'))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['shared.js'].imports=['edit.js'];assert.throws(()=>assertEntryBoundaries(bundle),/note list/);
+});

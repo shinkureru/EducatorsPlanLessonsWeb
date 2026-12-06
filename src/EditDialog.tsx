@@ -1,7 +1,15 @@
 import {useLayoutEffect,useRef,useId,useEffect,useState} from 'react';
 import type {ReactNode} from 'react';
 import ConnectionBanner from './ConnectionBanner';
-import {X} from 'lucide-react';
+import {X,MoreHorizontal} from 'lucide-react';
+import './editor-layout.css';
+export function EditorMore({children,busy=false}:{children:ReactNode;busy?:boolean}){
+ const ref=useRef<HTMLDetailsElement>(null);
+ return <details ref={ref} className="editor-more"><summary className="secondary" aria-disabled={busy} onClick={e=>{if(busy)e.preventDefault();}}><MoreHorizontal size={16}/>更多</summary><div className="editor-more-items" onClick={e=>{const b=e.target instanceof Element?e.target.closest('button'):null;if(b&&!b.disabled&&ref.current){ref.current.open=false;if(document.activeElement===b)ref.current.querySelector('summary')?.focus({preventScroll:true});}}}>{children}</div></details>;
+}
+export function EditorMeta({children}:{children:ReactNode}){
+ return <details className="editor-meta"><summary>分類、標籤與其他設定</summary><div className="editor-meta-fields">{children}</div></details>;
+}
 export default function EditDialog({active,title,busy=false,onCancel,children,actions}:{active:boolean;title:string;busy?:boolean;onCancel:()=>void;children:ReactNode;actions:ReactNode}){
  const ref=useRef<HTMLDialogElement>(null),id=useId();const [notice,setNotice]=useState('');const [noticeKind,setNoticeKind]=useState<'success'|'error'|'info'>('success');
  useEffect(()=>{let timer:ReturnType<typeof setTimeout>;const f=(e:Event)=>{if(!ref.current?.open)return;const d=(e as CustomEvent<{msg:string;kind:'success'|'error'|'info'}>).detail;setNotice(d.msg);setNoticeKind(d.kind);clearTimeout(timer);timer=setTimeout(()=>setNotice(''),3200);};window.addEventListener('lesson:notice',f);return()=>{clearTimeout(timer);window.removeEventListener('lesson:notice',f);};},[]);

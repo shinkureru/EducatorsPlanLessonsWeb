@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.9.0｜側欄放大、字型啟動與 Demo 修復
+更新：2026-12-06｜v0.9.1｜字型預載與首屏等待
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -282,3 +282,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 
 ### PR #34 第二次 CI 修正
 - Verify 47627347835/job 146011726055：unit、production build 及容量通過；production Chromium responsive and synthetic performance smoke 在 line 379 首次導覽尚無 documentElement 時讀 dataset，引發 TypeError，未取得速度數據，Demo 及後續檢查尚未執行。統一 fontVisible poll，必須具備 html/root/h1、實際可見及有效 fontStatus 才通過；正常/延遲/恢復重整額外確認 performance.timeOrigin 已更新，避免舊頁面假陽性；主題啟動等待亦防空節點。不捕捉或忽略一般 JS 例外，不延長既有等待與效能上限。僅改測試與交接，不改正式程式、版本或部署；完整 CI 尚待重跑。
+
+## v0.9.1 字型預載與首屏等待
+- PR #34 第三輪 Verify 47636270384 成功，Merge main 7831c91757eba03c0aaa5b323e8732051dcb3842；main Verify 47637408796 / Demo 47637408787 成功。main job 146043675598 production JS306579/99081、CSS56775/12268、font CSS110409/38395、lazy JS273480/92732、lazy CSS2024/760 bytes，222 font files/WOFF2 2473240 bytes。慢網路 shell3924/FCP3868/note1770ms、fontStatus fallback；v0.8.9 2473/2488/711ms，退步須優先處理。Demo 三輪 P95 50/50/50、max67/83/67ms、>50ms 3/2/2、median17，editor87 intervals P95 17/max233ms，無非遞增 timestamp，非真機 FPS。
+- 自行選擇降低字型啟動成本：measure-build 在原 gate 通過後，從實際 hashed fonts CSS 的 unicode-range 與本機 WOFF2 檔案尺寸，針對固定公開首屏字元選最多2個高覆蓋子集（總≤48000 bytes），加上既有 font CSS preload；同源、正確 Demo base、crossorigin，font hints low priority，不讀私人文字、不新增資源或依賴，不預載全部222檔。保留原動態 fonts import / fallback / CSP，無額外 runtime code path 用於 hints。原 font CSS/WOFF2 容量單獨計量，提前請求可能競爭頻寬，待 CI 實測。
+- 保留1400ms 自應用啟動字型等待上限，另加 navigation 3200ms 軟截止（已耗時過長則立即回退），縮短慢網路追加等待；本頁 fallback 鎖定避免晚換字，可能提高慢網路 fallback 比例，不宣稱全部情境必定顯示 Huninn。新增 fontWaitMs 數據。測試單元驗證 base、範圍、來源/尺寸限制，Chromium 阻塞 app JS 驗證實際提前請求，保留正常重整/故意停住字型/回復及全部原效能 gates。無新增動畫或資料/API/schema/CSP/預算變更。CI 以本 PR 為準；真機、實際瀏覽器 zoom、投影、Staging 尚未驗收。使用者自行 Merge，不部署 Production/Staging。

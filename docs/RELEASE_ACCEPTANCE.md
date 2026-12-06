@@ -1,4 +1,4 @@
-# v0.8.8 正式交付前驗收（Release candidate）
+# v0.8.9 正式交付前驗收（Release candidate）
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 6 migration、Worker dry run 全數成功。
@@ -43,3 +43,5 @@
 - [ ] v0.8.7 正文優先：桌機正文高度至少300px，短欄位格式可展開，分類/標籤/關聯/時間/狀態等預設收合，儲存取消可見、更多保留原操作及確認。320px、390×420 鍵盤縮小視窗、1440px 驗證；總覽移除本週備課紀錄並保留區塊間距。各文件圖文、草稿與資料不變。
 
 - [ ] v0.8.8 動效：桌機共享背景、編輯入口 morph、短距離設定與更多展收；快速操作、resize、即時減少動態與低成本回退、草稿及確認不受影響。CI 每次原初始容量限制及 lazy JS/CSS 紀錄；主題三輪與編輯交互幀間隔（median≤34、p95≤150、max<350ms，編輯 long task max<350ms）為合成防嚴重退步門檻，不等於 60/120 FPS。實際真機、教室投影、Staging 另驗收。
+
+- [ ] v0.8.9 動效互斥/速度：頁面入場僅標題與可見短 hero，暫停共享背景後切主題應清理；快速收合及關閉編輯無殘留 clipping/動畫。CI 受限 150ms RTT、1.6Mbps、4x CPU、390×844 local mock：shell/FCP≤5000ms、note list≤2500ms；lazy JS raw/gzip≤320/110KB、lazy CSS≤12/4KB（不含獨立 font CSS，仍有原限制）。保留原初始與幀時間 gate；門檻僅防嚴重退步，不是正式站或真機保證。

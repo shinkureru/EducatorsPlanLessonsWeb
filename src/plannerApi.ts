@@ -1,5 +1,6 @@
 import {jsonRequest} from './apiClient';
-import {demo,ApiError} from './lessonApi';
+import {demo,ApiError,demoLessonAnalytics} from './lessonApi';
+import {demoCourseLinks} from './lib/courseCoverage.mjs';
 import {publicDemo} from './demoMode';
 import {sampleLessonId,samplePlanner} from './demoSamples';
 import {todayLocal} from './lib/calendar.mjs';
@@ -9,14 +10,17 @@ export type {Kind} from './features/planner/pages';
 export {plannerPages} from './features/planner/pages';
 export type Entry={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;scheduled_date:string|null;start_time:string|null;end_time:string|null;status:'planned'|'done';lesson_id:string|null;revision:number};
 export type EntrySummary=Omit<Entry,'body_md'>;
+export type CourseFilter='total'|'unlinked'|'material'|'worksheet';
+export type CourseScope={from:string;to:string;filter:CourseFilter};
 const mem=new Map<string,Entry>(),created=new Map<string,string>();
 if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1),s=samplePlanner[p.kind];mem.set(id,{id,kind:p.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:50':null,status:p.kind==='reflection'?'done':'planned',lesson_id:sampleLessonId,revision:2});created.set(id,new Date().toISOString());});
 function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/planner'+p,m,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},15000,signal);}
 
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
 export const plannerApi={
- async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
-  if(!demo)return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{}),...(exactCategory===null?{}:{exactCategory})}),'GET',undefined,signal);
+ async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null,coverage?:CourseFilter):Promise<{items:EntrySummary[];hasMore:boolean}>{
+  if(!demo)return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{}),...(exactCategory===null?{}:{exactCategory}),...(coverage?{coverage}:{})}),'GET',undefined,signal);
+  if(coverage&&range){const {demoResourceAnalytics}=await import('./resourceApi');signal?.throwIfAborted();const ids=new Set(demoCourseLinks([...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics()],range).filter(r=>r[coverage]).map(r=>r.id));const items=[...mem.values()].filter(e=>ids.has(e.id)).map(summary);return {items,hasMore:false};}
   const r=[...mem.values()].filter(e=>e.kind===kind&&(exactCategory===null||e.category_md===exactCategory)&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
   return {items:(range?r:r.slice((page-1)*30,page*30)).map(summary),hasMore:!range&&r.length>page*30};
  },
@@ -29,4 +33,4 @@ export const plannerApi={
  },
  async remove(e:Entry){if(!demo){await call('/'+e.id,'DELETE',{revision:e.revision});return;}if(mem.get(e.id)?.revision!==e.revision)throw new ApiError(409,'revision_conflict');mem.delete(e.id);created.delete(e.id);}
 };
-export function demoPlannerAnalytics(){if(!demo)throw Error('demo_only');return [...mem.values()].map(r=>({kind:r.kind,lesson_id:r.lesson_id,scheduled_date:r.scheduled_date,status:r.status,category:r.category_md,created_at:created.get(r.id)??null}));}
+export function demoPlannerAnalytics(){if(!demo)throw Error('demo_only');return [...mem.values()].map(r=>({kind:r.kind,id:r.id,lesson_id:r.lesson_id,scheduled_date:r.scheduled_date,status:r.status,category:r.category_md,created_at:created.get(r.id)??null}));}

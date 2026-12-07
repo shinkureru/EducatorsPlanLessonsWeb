@@ -1,5 +1,5 @@
 import {useRef} from 'react';
-import {Upload,Download,Link2,FileText} from 'lucide-react';
+import {Upload,Download,Link2,FileText,Trash2} from 'lucide-react';
 import MarkdownEditor from '../../MarkdownEditor';
 import FavoriteToggle from '../../components/FavoriteToggle';
 import {PlainField,CategoryTags,LinkedLesson} from '../../components/DocumentFields';

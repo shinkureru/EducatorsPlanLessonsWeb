@@ -576,7 +576,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
  const lessonReadsBefore=requests.filter(x=>x==='/api/lessons').length;
- await ev("window.__retainedEditor=document.querySelector('dialog.edit-dialog[open]')");
+ // Keep the DOM reference in Chromium; Runtime.evaluate(returnByValue) must only return a primitive.
+ assert.equal(await ev("(()=>{window.__retainedEditor=document.querySelector('dialog.edit-dialog[open]');return !!window.__retainedEditor;})()"),true,'capture active editor reference');
  await browserRoute('/resources');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await overflow();
  await until(()=>visible('main .lesson-library .empty-lessons'));
  assert.equal(await ev("document.querySelectorAll('main .content > div[hidden] .collection-list').length"),0,'inactive collection nodes are removed even with an unsaved draft');

@@ -276,9 +276,15 @@ try{
   await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   // Pause the active CSS sweep so interruption assertions cannot pass merely by waiting for completion.
   const pauseSweep=async()=>{await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>a.animationName==='aurora-sweep')"));await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').forEach(a=>a.pause())");};
+  // Scoped suppression applies only during native snapshots, not ordinary control motion.
+  const normalControlTransition=await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty");
+  assert.notEqual(normalControlTransition,'none','ordinary desktop control transitions remain enabled');
   await click('[aria-label="切換明暗主題"]');await pauseSweep();
+  assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),'none','snapshot suppresses redundant live control transitions');
+  assert.equal(await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').length"),2,'both Aurora masks remain animated');
   await ev("window.dispatchEvent(new WheelEvent('wheel',{deltaY:80,bubbles:true}))");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),normalControlTransition,'interruption restores normal control transitions');
   await click('[aria-label="切換明暗主題"]');await pauseSweep();
   await ev("document.querySelector('.sidebar a').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'}))");
   await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
@@ -288,14 +294,23 @@ try{
   await cdp('Emulation.setEmulatedMedia',{features:[]});
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('SWEEP_INTERRUPT passed: wheel, pointer, live reduced motion');
-  const motionSamples=[];
+  const motionSamples=[],phaseSamples=[];
   for(let cycle=0;cycle<3;cycle++){
    await ev("(()=>{cancelAnimationFrame(window.__motionRaf||0);const frames=[];window.__motionFrames=frames;function sample(t){if(window.__motionFrames!==frames)return;frames.push(t);window.__motionRaf=requestAnimationFrame(sample)}window.__motionRaf=requestAnimationFrame(sample)})()");
+   const boundaries=[await ev("performance.now()")];
    await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+   boundaries.push(await ev("performance.now()"));
    await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await overflow();
+   boundaries.push(await ev("performance.now()"));
    await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);await overflow();
+   boundaries.push(await ev("performance.now()"));
    await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
-   motionSamples.push(summarizeFrames(await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;return frames})()")));
+   boundaries.push(await ev("performance.now()"));
+   const frames=await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;return frames})()");
+   motionSamples.push(summarizeFrames(frames));
+   // Diagnostic samples use the same rAF stream; omit gaps crossing phase boundaries.
+   const labels=['darkSweep','collapse','expand','lightSweep'];
+   phaseSamples.push(Object.fromEntries(labels.map((label,i)=>[label,{durationMs:Math.round(boundaries[i+1]-boundaries[i]),...summarizeFrames(frames.filter(t=>t>=boundaries[i]&&t<boundaries[i+1]))}])));
   }
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
   const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
@@ -327,6 +342,7 @@ try{
   await size(390,844);await click('[aria-label="開啟導覽"]');await wait(400);assert.equal(await compactSidebar(),true,'mobile sidebar compact');await overflow();await click('.sidebar .mobile-close');
   console.log('AURORA_SWEEP passed: native mask animation, fallback, compact desktop/mobile sidebar');
   console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
+  console.log('AURORA_PHASE_METRICS '+JSON.stringify(phaseSamples));
   console.log('PRODUCT_POLISH: no-result clear, selected state, contained table, both themes verified');
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');
@@ -554,7 +570,12 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  }else{
  await size(390,844);await cdp('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:100000,connectionType:'cellular4g'});await cdp('Emulation.setCPUThrottlingRate',{rate:4});
  const initialRequestIndex=requests.length,started=Date.now();await cdp('Page.navigate',{url});
- await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');assert.equal(requests.includes('/api/categories'),false,'home must not fetch categories');const noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted;
+ await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');assert.equal(requests.includes('/api/categories'),false,'home must not fetch categories');const noteStartPerf=await ev("performance.now()"),noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted,noteReadyPerf=await ev("performance.now()");
+ // Split the first note visit into request initiation, transport, and post-response UI/polling.
+ const noteNetwork=await ev("performance.getEntriesByType('resource').filter(e=>new URL(e.name).pathname==='/api/notes/history').map(e=>({start:e.startTime,responseStart:e.responseStart,end:e.responseEnd}))");
+ assert.equal(noteNetwork.length,1,'first note visit has exactly one completed history resource');
+ const noteEntry=noteNetwork[0];assert.ok(noteEntry.end>=noteEntry.responseStart&&noteEntry.responseStart>=noteEntry.start&&noteEntry.end<=noteReadyPerf,'valid note resource timing');
+ console.log('NOTE_LOAD_PHASE_METRICS '+JSON.stringify({beforeRequestMs:Math.round(noteEntry.start-noteStartPerf),firstByteMs:Math.round(noteEntry.responseStart-noteEntry.start),responseTransferMs:Math.round(noteEntry.end-noteEntry.responseStart),afterResponseMs:Math.round(noteReadyPerf-noteEntry.end),totalMs:Math.round(noteReadyPerf-noteStartPerf)}));
  const timing=await ev(`({fontStatus:document.documentElement.dataset.fontStatus,fontReason:document.documentElement.dataset.fontReason,fontWaitMs:Number(document.documentElement.dataset.fontWaitMs),paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})),navigation:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)})`);
  console.log('LESSON_BROWSER_METRICS '+JSON.stringify({shellMs,noteMs,initialFontRequests,fontRequests:requests.slice(initialRequestIndex).filter(isFontRequest).length,...timing,profile:'local mock, Chromium, 390x844, 150ms RTT, 1.6Mbps down, 4x CPU'}));
  assert.ok(Number.isFinite(timing.fontWaitMs)&&timing.fontWaitMs>=0&&['ready','deadline','timeout','error'].includes(timing.fontReason),'font wait telemetry');

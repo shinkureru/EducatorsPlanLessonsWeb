@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.17｜逐堂課程缺口連動
+更新：2026-12-07｜v0.10.18｜統計日期台灣時區統一
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -505,3 +505,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 既有 /api/planner GET 加 coverage=total/unlinked/material/worksheet，只接受 calendar、7日合法範圍、page1、無其他查詢或 exactCategory；owner-scoped 共用 worker/courseCoverage.mjs CTE 與 aggregate 完全同一判斷，白名單 predicate、去重素材 JOIN、500上限（既有 calendar 每 owner 限500）。回傳既有 summary 不含正文或 owner，首頁仍單一 GET/無 ID，不額外預取清單；Demo 按需 dynamic import resource metadata，同 demoCourseLinks 計數/篩選。useCollectionRead 以 requestedKey 避免切換查詢時一幀顯示舊結果，原同 key 保留、AbortSignal cleanup 與草稿機制不變。
 - 新增 SQLite 四種篩選與聚合一致性、跨 owner、錯誤參數、刪素材刷新、空結果；純模型 Demo IDs/flags；Chromium Demo 正數（seed 在範圍時）／零筆／reader／清除／六尺寸、cloud mock coverage query/URL。原效能、容量、安全、響應式 gates 保留；未新增套件或 migration，完整 CI/真機尚待確認，未部署。下一批統一活動統計台灣時區，之後標籤與逐頁密度精修。尚無從缺口清單直接建立關聯教材/學習單的捷徑。
 - 本批另以獨立精簡 SQLite fixture 實際執行共用 CTE，聚合 (5,3,1,2) 及四種逐堂 ID 順序皆符合預期；非完整 migration/Worker/Chromium 驗收，完整 CI 仍待確認。
+
+## v0.10.18 全站備課統計台灣時區統一
+- PR #61 已 Merge main dffa83db9ae4a4e2f6936d5f51fabbfb1d8e24c6；Verify 47847098660、Demo 47847098668 成功。細部效能／容量數據未在本次重新擷取。
+- 統計以現代台灣民用日期 UTC+8 為基準（非裝置時區）：Worker D1 date(created_at,'+8 hours')、Demo 共用 taiwanDay、近期課程同一 now 的 range.from；近7/30天含今天，本月獨立日界線，未知建立日期不算新增。原 UTC 儲存時間、民用排課日期、owner 隔離、單一 GET、no-store 及既有 scope 快照不變。API dayBasis 改 Asia/Taipei，舊 UTC 或 coverage.from 不一致 payload 會拒絕；Worker 與前端需同版部署。首頁標明台灣時間，沒有新增畫面區塊或套件，無 migration。
+- 新增純模型與 SQLite 跨午夜／月份／7及30日界線／未知日期／明示 offset／跨年閏日驗證；瀏覽器 mock 同步新格式及首頁標籤驗收。保留原效能、資安、容量、響應式 gates。完整 CI 與真機待確認，不自行 Merge 或部署。下一批優先從課程缺口快捷建立關聯教材與學習單，其後標籤／長期教學主題分析、逐頁空間密度精修。

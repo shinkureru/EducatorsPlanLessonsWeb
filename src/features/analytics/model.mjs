@@ -1,5 +1,6 @@
 import {validCoverage} from '../../lib/courseCoverage.mjs';
-// The same UTC creation-date buckets and document/category definitions apply to Demo and cloud.
+import {taiwanDay} from '../../lib/calendar.mjs';
+// The same Taiwan creation-date buckets and document/category definitions apply to Demo and cloud.
 export const types=[
  ['lesson','教案','/lessons'],['material','教材','/resources'],['film','影片／作文','/films'],
  ['worksheet','學習單／活動','/worksheets'],['idea','靈感／提示詞','/ideas'],['template','範本','/templates'],
@@ -11,7 +12,7 @@ const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isF
 export function offset(day,n){const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 export function validAnalytics(v){
- if(!v||!validCoverage(v.coverage)||v.dayBasis!=='UTC'||!validDay(v.asOf)||!Array.isArray(v.groups)||!Array.isArray(v.days)||!(v.registeredCategories===null||Array.isArray(v.registeredCategories)&&v.registeredCategories.every(c=>typeof c==='string')))return false;
+ if(!v||!validCoverage(v.coverage)||v.dayBasis!=='Asia/Taipei'||!validDay(v.asOf)||v.coverage.from!==v.asOf||!Array.isArray(v.groups)||!Array.isArray(v.days)||!(v.registeredCategories===null||Array.isArray(v.registeredCategories)&&v.registeredCategories.every(c=>typeof c==='string')))return false;
  return v.groups.every(g=>g&&known.has(g.kind)&&(g.category===null||typeof g.category==='string')&&['total','last7','last30','month','unknown'].every(k=>integer(g[k]))&&g.last7<=g.last30&&g.last30+g.unknown<=g.total&&g.month<=g.total-g.unknown)
  &&v.days.every(d=>d&&known.has(d.kind)&&validDay(d.day)&&d.day>=offset(v.asOf,-29)&&d.day<=v.asOf&&integer(d.total));
 }
@@ -24,13 +25,13 @@ export function aggregateDemo(rows,registeredCategories,asOf,coverage){
   g.total++;
   const ms=r.created_at===null?NaN:Date.parse(r.created_at);
   if(!Number.isFinite(ms)){g.unknown++;continue;}
-  const day=new Date(ms).toISOString().slice(0,10);
+  const day=taiwanDay(new Date(ms));
   if(day>asOf)continue;
   if(day.slice(0,7)===asOf.slice(0,7))g.month++;
   if(day>=week)g.last7++;
   if(day>=first){g.last30++;const k=JSON.stringify([r.kind,day]);const d=days.get(k)||{kind:r.kind,day,total:0};d.total++;days.set(k,d);}
  }
- return {dayBasis:'UTC',asOf,groups:[...groups.values()],days:[...days.values()],registeredCategories:[...registeredCategories],coverage};
+ return {dayBasis:'Asia/Taipei',asOf,groups:[...groups.values()],days:[...days.values()],registeredCategories:[...registeredCategories],coverage};
 }
 /** @param {{asOf:string,groups:{kind:string,category:string|null,total:number,last7:number,last30:number,month:number,unknown:number}[],days:{kind:string,day:string,total:number}[],registeredCategories:string[]|null}} data */
 export function summarize(data){

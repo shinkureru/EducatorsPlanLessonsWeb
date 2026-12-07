@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.10.17 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.10.18 · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -108,7 +108,7 @@ Markdown 生命週期：編輯器預覽使用 React Activity，背景隱藏與�
 
 內容優先改版規格見 [UX_ANALYTICS_ROADMAP](docs/UX_ANALYTICS_ROADMAP.md)：本批建立私人分析聚合 API、行事曆當日 agenda 並排及窄版選日定位、收合側欄圖示對齊；下一批接上新版首頁，非已完成首頁分析。
 
-首頁改為備課分析：九種核心紀錄、文件與分類分布、近7/30天與本月建立趨勢、客觀缺口提示。正式站單一 owner 聚合 GET，Demo 統計可編輯的記憶體資料；不下載全文，不新增圖表套件，明示 UTC。規劃見 [UX_ANALYTICS_ROADMAP](docs/UX_ANALYTICS_ROADMAP.md)。
+首頁改為備課分析：九種核心紀錄、文件與分類分布、近7/30天與本月建立趨勢、客觀缺口提示。正式站單一 owner 聚合 GET，Demo 統計可編輯的記憶體資料；不下載全文，不新增圖表套件，統一台灣日期（UTC+8，含今天）。規劃見 [UX_ANALYTICS_ROADMAP](docs/UX_ANALYTICS_ROADMAP.md)。
 
 備課分析新增近期課程關聯：台灣日期含今天七天的未完成排課、尚未關聯教案，以及有效關聯教案下的教材／學習單缺口；不以未關聯推論未備課。
 

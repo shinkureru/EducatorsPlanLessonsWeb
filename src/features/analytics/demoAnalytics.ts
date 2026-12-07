@@ -8,5 +8,6 @@ import {courseRange,demoCoverage} from '../../lib/courseCoverage.mjs';
 export async function demoAnalytics(signal:AbortSignal){
  const catalog=await getCategories(signal);signal.throwIfAborted();
  const rows=[...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics(),...demoNoteAnalytics()],now=new Date();
- return aggregateDemo(rows,catalog.names,now.toISOString().slice(0,10),demoCoverage(rows,courseRange(now)));
+ const range=courseRange(now);
+ return aggregateDemo(rows,catalog.names,range.from,demoCoverage(rows,range));
 }

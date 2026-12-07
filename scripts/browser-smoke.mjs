@@ -1,3 +1,4 @@
+import {courseRange} from '../src/lib/courseCoverage.mjs';
 // Chromium smoke and synthetic performance test; no credentials or real cloud data.
 import assert from 'node:assert/strict';
 import {summarizeFrames} from './frame-metrics.mjs';
@@ -35,7 +36,7 @@ const server=createServer((req,res)=>{
   }
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   if(path==='/api/analytics'&&analyticsFault){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/analytics'?{dayBasis:'UTC',asOf:new Date().toISOString().slice(0,10),groups:[],days:[],registeredCategories:['未準備分類']}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/analytics'?{dayBasis:'UTC',asOf:new Date().toISOString().slice(0,10),groups:[],days:[],registeredCategories:['未準備分類'],coverage:{...courseRange(),total:0,linked:0,missingMaterial:0,missingWorksheet:0}}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
@@ -166,6 +167,13 @@ try{
   assert.equal(await analyticsCount('lesson'),2);assert.equal(await analyticsCount('note'),2);assert.equal(await analyticsCount('calendar'),1);
   assert.equal(await analyticsCount('material'),1);assert.equal(await analyticsCount('film'),1);
   assert.equal(await ev("document.querySelectorAll('.analytics-count').length"),9);
+  const coverageCount=kind=>ev(`Number(document.querySelector(${JSON.stringify('[data-course="'+kind+'"]')})?.textContent)`);
+  const expectedCourse=await ev("(()=>{const n=new Date(),local=[n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-'),tw=new Date(n.getTime()+8*3600000).toISOString().slice(0,10),end=new Date(Date.parse(tw)+6*86400000).toISOString().slice(0,10);return Number(local>=tw&&local<=end);})()");
+  assert.equal(await coverageCount('total'),expectedCourse);assert.equal(await coverageCount('unlinked'),0);
+  if(expectedCourse){assert.equal(await coverageCount('material'),0);assert.equal(await coverageCount('worksheet'),0);}
+  assert.equal(await ev("document.querySelector('.analytics-directions').open"),false);
+  await click('.analytics-directions summary');assert.equal(await ev("document.querySelector('.analytics-directions').open"),true);await click('.analytics-directions summary');
+  console.log('COURSE_COVERAGE_DEMO passed: seeded relations, Taiwan range, compact directions disclosure');
   assert.equal(await ev("document.querySelectorAll('.analytics-day').length"),30);
   await click('.analytics-period button:first-child');assert.equal(await ev("document.querySelectorAll('.analytics-day').length"),7);await click('.analytics-period button:last-child');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
@@ -212,7 +220,7 @@ try{
   await size(1280,900);await assertHomeFits('desktop 1280x900 home fits without legacy single-column rule');
   await size(1920,1080);await assertHomeFits('desktop 1920x1080 home fits');
   await size(1440,600);assert.equal(await ev("document.documentElement.scrollHeight>innerHeight&&getComputedStyle(document.documentElement).overflowY!=='hidden'"),true,'short desktop may naturally scroll');
-  for(const [w,h] of [[320,640],[390,844],[768,1024]]){await size(w,h);await overflow();assert.equal(await visible('.analytics-counts'),true);}
+  for(const [w,h] of [[320,640],[390,844],[768,1024]]){await size(w,h);await overflow();assert.equal(await visible('.analytics-counts'),true);assert.equal(await visible('.analytics-course'),true);}
   await size(390,844);await overflow();console.log('HOME_HEIGHT passed: no surplus scroll, short viewport remains scrollable');
   await route('/settings');await until(()=>visible('.category-form input'));
   const setCategoryName=async(value)=>{await ev(`(()=>{const e=document.querySelector('.category-form input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
@@ -655,6 +663,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  const homeApi=requests.filter(p=>p.startsWith('/api/')&&p!=='/api/session');assert.deepEqual(homeApi,['/api/analytics'],'homepage reads only one aggregate, not individual collections');
  assert.equal(await ev("Array.from(document.querySelectorAll('.analytics-count strong')).every(e=>e.textContent==='0')"),true,'successful empty response displays genuine zeros');
  assert.equal(await ev("document.querySelector('.category-stat[data-category=未準備分類]')?.textContent.includes('0 份')"),true);
+ assert.equal(await ev("document.querySelector('[data-course=total]').textContent"),'0','empty upcoming courses');
+ assert.equal(await ev("document.querySelector('[data-course=material]')===null"),true,'no material judgment without linked courses');
  console.log('ANALYTICS_HOME_METRICS '+JSON.stringify({aggregateRequests:homeApi.length,afterShellMs:analyticsMs}));
  const noteStartPerf=await ev("performance.now()"),noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted,noteReadyPerf=await ev("performance.now()");
  const firstNoteStates=await ev("(()=>{window.__firstNoteObserver.disconnect();const states=window.__firstNoteStates;delete window.__firstNoteObserver;delete window.__firstNoteStates;return states;})()");

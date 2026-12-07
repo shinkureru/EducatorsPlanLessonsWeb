@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.14｜備課分析首頁
+更新：2026-12-07｜v0.10.15｜近期課程關聯分析
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -485,3 +485,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 ### PR #58 第四輪 CI 與第五輪 Markdown 依賴精修
 - Verify 47829968330/job 146665982752：單元、tsc、Production build/Chromium、Demo build/讀寫、audit、migration、部署設定與無憑證封裝均通過；Staging build 的 lazy JS gzip110989 > 110000，超989B。Production lazy JS299729/108898、Demo296362/109480、Staging303792/110989 bytes（raw/gzip），較第三輪分別減369/381/440 gzip bytes；初始 JS303209/98075、302016/97685、303425/98154，CSS56210/12146、lazy CSS7575/2756。Production shell3299/FCP3244/note657ms，首頁單一 aggregate GET、shell後553ms（前輪2063ms）；Demo editor P95 17/max317ms、longTasks0，側欄 collapse P95 83/67/50、expand67/67/50ms。單次合成不可推論因果，Staging dry run 尚未到達。
 - 第五輪縮小修改範圍，針對最大 lazy chunk MarkdownPreview（第四輪174350 raw/約53910 gzip bytes）移除唯讀渲染不需要的 GFM Markdown 序列化註冊。使用原 remark-gfm 已鎖定的 micromark-extension-gfm 3.0.0 與 mdast-util-gfm 3.1.0 公開解析 API，在 remarkGfmRead 註冊相同預設 micromark/MDAST 擴充、不註冊 gfmToMarkdown，讓 Rollup 可 tree-shake 序列化路徑。兩套件已存在 lock graph，僅改直接依賴宣告，不新增下載套件或升版；保留 remark-gfm 作為輸出比對基準。MarkdownEditor 的文字匯入/匯出、GFM 表格/待辦/刪除線/自動連結/註腳、skipHtml、URL 安全策略、圖片限制、列印與目錄 memo 皆不更動。新增 ReactMarkdown SSR 比對完整 remark-gfm 的多種語法、連結安全及 extension 陣列測試；保留原 Chromium 及所有容量門檻，不把 lazy bytes 移到入口。未能在本地安裝完整依賴（DNS/快取不可用），新測試與打包節省量待 CI，不宣稱已通過，不 Merge 或部署。
+
+## v0.10.15 近期課程關聯分析
+- PR #58 最終31ace3d 已 Merge main 493d2e4572e0f819b00e312cf15067d8a614b9ea；Verify 47837817470/job146693269707、Demo47837817500 成功；109/109單元、全三環境容量、Staging read-only 30次量測、資安0漏洞。Production lazy JS275396/101524、Demo272029/102160、Staging279518/103662 bytes（raw/gzip），相較第四輪 Staging 少7327 gzip bytes，餘6338B；初始 JS303209/98073、302016/97682、303425/98152；CSS56210/12146、lazy CSS7575/2756。shell3300/FCP3244/note661、首頁 aggregate GET 1、shell後908ms（前輪553ms退步）；editor P95 17/max283ms、longTasks0；側欄 collapse67/83/83、expand67/83/83ms（前輪83/67/50、67/67/50退步）。合成非因果，真機尚未驗收。
+- 依 UX_ANALYTICS_ROADMAP 新增同一 /api/analytics 回傳 coverage：台灣民用日期 UTC+8、含今天共7天、只計 planned calendar，依每次排課計數；LEFT JOIN 教案必須同 owner，教材限 material、學習單限 worksheet，以同 owner 素材 DISTINCT lesson_id 集合 LEFT JOIN 檢查，不計影片為教材，不重複計資源。無有效教案的課程不判定教材/學習單缺口；done/過去/範圍外排課排除。回傳只有起迄日與四個計數，仍一個 GET、同 D1 batch、無正文或ID、無 migration。原建立趨勢仍UTC，未做時區改版。
+- Demo 原有記憶體 metadata 加入必要關聯鍵供同源計算，不回傳ID、不額外載入私人正文；首頁沿用右下既有面板，近期關聯優先顯示，舊零筆/偏少提示移至可展開 details（避免增加一整張卡）；既有連結僅進入對應功能、不提供逐堂精準篩選。未關聯不等於未備課。新增 SQLite 跨帳號/重複排課/完成/時區邊界及純模型移除教案或教材測試、Demo seed/展開與手機平板驗收、production真零驗收；原六尺寸、容量、安全、響應式 gates 保留。未新增套件或正式部署，完整 CI 與真機尚待確認。下一批分類 drill-down 或時區一致性、逐頁密度，依永久規格及效能數據接續。
+- 提交後精修：教材與學習單先按 owner/kind 形成去重關聯集合再 JOIN，避免逐堂掃描；SQLite fixture 加入相同教案多份教材與學習單，不得放大課程數。查詢計畫與實際 D1 耗時尚待驗證。

@@ -17,6 +17,7 @@
 ## 分批狀態
 - [x] v0.10.13 提交本規格及永久交接索引；新增 /api/analytics owner 聚合 counts/category/7/30 UTC 日桶，真實 SQLite owner/空資料/未知日期及 worker 驗證測試。PR #57 已 Merge，main Verify/Demo 成功。
 - [x] v0.10.13 行事曆第一階段並排與窄版選日定位、空狀態縮減、收合圖示中心修正；保留原功能與查詢取消。四尺寸 geometry 及雙主題收合中心測試通過；真機仍待確認。
-- [x] v0.10.14 提交首頁實際替換、真實資料接入、Demo 同源聚合、九類數量、文件/分類分布、7/30天與本月趨勢及基本缺口。統計 UTC asOf 與本月獨立查詢；首頁只讀聚合，字型決策後按需載入，無圖表套件。新增冷載入/錯誤/恢復/Demo 異動/四至六尺寸驗收，第一輪正式版單元／建置／Chromium 通過，Demo lazy gzip 超標519B；第二輪抽取共用元件後 107/107 單元通過，TypeScript 因附件刪除圖示 Trash2 缺少匯入失敗；第三輪 Production/Demo/資安/Migration 均通過，Staging lazy gzip 超1429B；第四輪共用 Hooks 後 Production/Demo/資安/Migration 全通過，Staging lazy gzip 仍超989B；第五輪精簡唯讀 Markdown GFM 解析依賴，保留所有語法與安全策略，原容量及功能驗收不變，完整 CI 尚待確認。
-- [ ] 後續分類/標籤與關聯缺口、活動時區及 drill-down；各功能首屏空間密度逐頁驗收（筆記、教案、教材、影片、規劃、設定、編輯與讀者）；既有 memo/Activity/AbortController 優化繼續，效能退步依分段數據檢查。
+- [x] v0.10.14 提交首頁實際替換、真實資料接入、Demo 同源聚合、九類數量、文件/分類分布、7/30天與本月趨勢及基本缺口。統計 UTC asOf 與本月獨立查詢；首頁只讀聚合，字型決策後按需載入，無圖表套件。新增冷載入/錯誤/恢復/Demo 異動/四至六尺寸驗收，第一輪正式版單元／建置／Chromium 通過，Demo lazy gzip 超標519B；第二輪抽取共用元件後 107/107 單元通過，TypeScript 因附件刪除圖示 Trash2 缺少匯入失敗；第三輪 Production/Demo/資安/Migration 均通過，Staging lazy gzip 超1429B；第四輪共用 Hooks 後 Production/Demo/資安/Migration 全通過，Staging lazy gzip 仍超989B；第五輪 GFM 解析精簡成功，PR #58 已 Merge，main Verify/Demo 與 Staging 量測通過。
+- [x] v0.10.15 提交近期課程關聯摘要：台灣日期含今天7天、未完成排課、有無有效教案及教材／學習單關聯；單一 aggregate GET、owner 隔離、Demo 同源、舊缺口提示可展開；完整 CI 尚待確認。
+- [ ] 後續分類/標籤、逐堂關聯 drill-down、活動時區；各功能首屏空間密度逐頁驗收（筆記、教案、教材、影片、規劃、設定、編輯與讀者）；既有 memo/Activity/AbortController 優化繼續，效能退步依分段數據檢查。
 - 每批先確認 main/PR/CI，再開獨立 PR、更新此進度與 PROJECT_HANDOFF；使用者自行 Merge；不部署 Staging/Production。

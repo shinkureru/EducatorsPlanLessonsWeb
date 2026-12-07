@@ -16,7 +16,7 @@ export default function AnalyticsHome({kind}:{kind:ConnectionKind}){
  const reload=()=>{setData(null);setFailed(false);if(allowed)setRefresh(n=>n+1);else void checkConnection();};
  const error=failed||(!allowed&&kind!=='checking');
  const busy=!error&&(!summary||!allowed);
- if(!summary||!allowed||failed)return <section className="analytics-home" aria-label="備課分析資料" aria-busy={busy}><div className="analytics-status glass-section">{error?<><p role="alert">暫時無法取得備課統計，未顯示未確認的數據。</p><button className="secondary" onClick={reload}>重新取得統計</button></>:<p role="status">正在取得備課統計…</p>}</div></section>;
+ if(!data||!summary||!allowed||failed)return <section className="analytics-home" aria-label="備課分析資料" aria-busy={busy}><div className="analytics-status glass-section">{error?<><p role="alert">暫時無法取得備課統計，未顯示未確認的數據。</p><button className="secondary" onClick={reload}>重新取得統計</button></>:<p role="status">正在取得備課統計…</p>}</div></section>;
  const categories=all?summary.categories:summary.categories.slice(0,5);
  const zero=summary.categories.filter(c=>c.state==='registered'&&c.total===0);
  const least=summary.documents.filter(c=>c.total===Math.min(...summary.documents.map(d=>d.total)));

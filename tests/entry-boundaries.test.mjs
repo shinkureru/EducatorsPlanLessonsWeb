@@ -38,3 +38,5 @@ test('all planner routes keep their common editor out of the static collection g
  bundle['reader.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/planner list/);
  bundle['reader.js'].imports=[];bundle['main.js'].imports=['editor.js'];assert.throws(()=>assertEntryBoundaries(bundle),/static entry/);
 });
+
+test('analytics loads demo records only through a dynamic boundary',()=>{const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['analytics.js']),'analytics.js':chunk(module('/repo/src/features/analytics/AnalyticsHome.tsx'),[],false,['demo.js']),'demo.js':chunk(module('/repo/src/features/analytics/demoAnalytics.ts'),['records.js']),'records.js':chunk(module('/repo/src/lessonApi.ts'))};assert.doesNotThrow(()=>assertEntryBoundaries(bundle));bundle['analytics.js'].imports=['demo.js'];assert.throws(()=>assertEntryBoundaries(bundle),/analytics static graph/);});

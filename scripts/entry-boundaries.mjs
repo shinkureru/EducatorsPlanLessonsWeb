@@ -9,6 +9,9 @@ export function assertEntryBoundaries(bundle){
  const forbidden=/\/src\/(?:plannerApi|lessonApi|resourceApi|workspaceApi|demoSamples|Planner|LessonLibrary|ResourceLibrary|CloudNote)\.(?:ts|tsx)$/;
  const violations=entryModules(bundle).filter(id=>forbidden.test(id));
  if(violations.length)throw Error('Feature implementation leaked into static entry: '+violations.map(x=>x.split('/src/').at(-1)).join(', '));
+ const analyticsRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&id.replaceAll('\\','/').split('?')[0].endsWith('/src/features/analytics/AnalyticsHome.tsx'))).map(([file])=>file);
+ const analyticsLeaks=entryModules(bundle,analyticsRoots).filter(id=>forbidden.test(id)||id.endsWith('/src/features/analytics/demoAnalytics.ts'));
+ if(analyticsLeaks.length)throw Error('Feature implementation leaked into analytics static graph: '+analyticsLeaks.map(x=>x.split('/src/').at(-1)).join(', '));
  const heavy=/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor|resources\/ResourceEditor|planner\/PlannerEditor)|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/;
  const entryHeavy=entryModules(bundle).filter(id=>heavy.test(id));if(entryHeavy.length)throw Error('Editor or preview leaked into static entry: '+entryHeavy.map(x=>x.split('/src/').at(-1)).join(', '));
  for(const [component,label] of [['CloudNote','note'],['LessonLibrary','lesson'],['ResourceLibrary','resource'],['Planner','planner']]){

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.6｜編輯器背景生命週期
+更新：2026-12-07｜v0.10.7｜Markdown 預覽 Activity
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -397,3 +397,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47757652489/job 146424572533：npm test、production build、CALENDAR_QUERY_METRICS 同月0/跨月1、SEARCH_QUERY_METRICS 快速輸入1/相同提交0/明確刷新1 全過；browser-smoke.mjs:586 在 activeListeners 深度比較失敗，實際 category1/notice1/guard1/menu2，預期 menu1。推定 React DOM 對 details 內建 non-delegated toggle listener 也被 CDP 計入，不能單靠該數字認定自訂監聽器洩漏；inactive/resume 及後段 Demo/audit/migration/Staging 尚未執行。
 - 同 PR 修正量測：使用同一 dialog 中 React 渲染且未註冊自訂 toggle 的 EditorMeta details 作為對照，斷言 framework baseline 恰為1且三階段不變；MoreActions 實際 toggle 總數減去這個實測基準，嚴格維持自訂 menu active1/inactive0/resume1，等價總數2/1/2；其他 category/notice/guard、背景請求、通知/選單清理、同一草稿實例、所有原響應式、資安、容量及動效測試不放寬。新增 frameworkToggleBaseline 遙測。未更改正式程式；第二輪 CI 仍須確認對照及後續斷言。
 - 第一輪 production JS303760/98207、CSS56012/12118、lazy JS294228/105303、lazy CSS3192/1375 bytes；受限 shell3267/FCP3268/note472ms、fallback timeout521ms、font1/1。較前批 main shell3235/note735ms 首屏小幅退步而筆記改善，單次合成結果不證明因果；本批編輯幀時間/長任務尚未跑到。未 Merge 或部署，真機未驗收。
+
+## v0.10.7 Markdown 預覽 Activity（第二階段）
+- PR #50 已 Merge main bdc2ff2fab3958781b32a59888e0baa70da902bd；main Verify 47759991364 / Demo 47759991369 成功。job 146431990726 production JS303760/98207、CSS56012/12118、lazy JS294228/105303、lazy CSS3192/1375 bytes；staging lazy JS298586/107532。受限 shell3259/FCP3260/note462ms、fallback timeout609ms；主題 P95 50/50/50ms，editor P95 17/max267ms、longTasks0。EDITOR_LIFECYCLE_METRICS framework baseline1，category/notice/guard/menu active1/1/1/1、inactive0/0/1/0、resume1/1/1/1，背景分類讀取0、恢復1；audit 0 vulnerabilities。note 462ms 較735ms改善，單次合成不證明因果。
+- 實際盤點：AttachmentPreview 既有 active observer disconnect、AbortController 與 URL revoke；readCoordinator 合併多消費者 GET，不能任意 abort；DocumentActions 在每次編輯渲染都 join 完整文件（即使匯出選單未開），MarkdownEditor 每輪 encode 正文統計，預覽原本隱藏功能仍留在一般更新優先級。自選安全小批：使用現有 React 19.3.1 Activity，僅包使用者已開啟的 Markdown 唯讀預覽，active hidden/visible；不預載未開啟的預覽，不包編輯器/草稿守護/附件/寫入/確認/安全 effect。依官方 https://react.dev/reference/react/Activity hidden 清理 Effects、保留 DOM/狀態且低優先更新，不保證完全停止 JS 或網路；不增加背景預覽長期快取。MarkdownEditor bytes 依 value memo，保留實際輸入容量驗證；DocumentActions 按需組合匯出/列印全文（原格式不變）。共用套用教案、教材、影片、五類規劃及筆記。
+- Production mock Chromium 新增 MARKDOWN_ACTIVITY 回歸：320/768/1440/390px 預覽跨頁隱藏 display none、同一 DOM 恢復、原 draft guard 持續1、切回編輯保留正文與原 overflow。原監聽器、收藏、選檔、資料讀寫、資安、容量與動畫 gates 保留。此次未重構 readCoordinator 或取消共用 API 請求；未變更 CSS/API/schema、依賴、資料格式或正式部署。CI 以本 PR 為準，沒有量測 Activity 專屬 CPU/RAM/FPS 或真機改善，使用者自行 Merge。
+- 下一批評估讀取協調及過期請求生命週期，保持帳號隔離、快取一致性及寫入/草稿安全；每批響應式、效能檢查與永久交接必須更新。

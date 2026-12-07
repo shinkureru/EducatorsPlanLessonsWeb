@@ -13,6 +13,6 @@ export default function LessonEditor({active,draft,busy,dirty,saved,error,notify
  {error&&<div className="lesson-error" role="alert"><AlertCircle size={17}/>{error}</div>}
  <fieldset disabled={busy} className="lesson-fields"><div className="compact-editor"><h3>教案標題</h3><PlainField value={draft.title_md} onChange={v=>change('title_md',v)} label="教案標題" maxBytes={512} notify={notify}/></div>
  <EditorMeta><div className="lesson-meta"><div className="compact-editor"><h3>分類</h3><CategorySelect active={active} value={draft.category_md} onChange={v=>change('category_md',v)}/></div><div className="compact-editor"><h3>標籤（每行一個）</h3><PlainField value={draft.tags_md} onChange={v=>change('tags_md',v)} label="標籤" maxBytes={2048} notify={notify} rows={2}/></div></div>
- </EditorMeta><h3>教案內容</h3><MarkdownEditor key={draft.id+'-body'} value={draft.body_md} onChange={v=>change('body_md',v)} label="教案內容" notify={notify} storageLabel={dirty?'尚未儲存':saved}/></fieldset>
+ </EditorMeta><h3>教案內容</h3><MarkdownEditor active={active} key={draft.id+'-body'} value={draft.body_md} onChange={v=>change('body_md',v)} label="教案內容" notify={notify} storageLabel={dirty?'尚未儲存':saved}/></fieldset>
  </div></EditDialog>;
 }

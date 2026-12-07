@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.4｜穩定搜尋與行事曆查詢
+更新：2026-12-07｜v0.10.5｜背景清單渲染隔離
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -376,3 +376,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 自選小批讀取效能：教案搜尋以 applyLessonFilters 共用 trim、條件比較及回傳 identity；重複提交相同條件且已第一頁不再重跑清單，明確搜尋從其他頁仍回第一頁，防抖350ms保留。行事曆 periodAnchor 正規化民用週/月，range useMemo，實際裁切 from/to 作為查詢依賴，跳至同區間日期不重啟清單，即使10秒 cache 過期；跨區間、可見性、重新進入、資料異動及原明確 refresh 規則保留。其他規劃頁不再建立無用月曆 range；日課程篩選排序與統計按依賴記憶化，日期標記每輪只算一次 today。其他清單搜尋原 primitive state、序列防過期回應、TTL/讀取合併與草稿隔離保持，不聲稱全部頁面重新設計。
 - 新增純函式測試（identity/分頁/各欄位、週月邊界、日期上下界），正式 mock Chromium 驗證快速輸入加 submit 只有1次 GET、等待10秒 cache 過期後相同提交0次、手動刷新1次；320/768/1440px 同月跳日0次、跨月1次及原響應式 overflow，新增 SEARCH_QUERY_METRICS / CALENDAR_QUERY_METRICS。保留原全部資安、動畫、容量、資料及響應式測試，未降低門檻。未新增套件、API/schema、CSS、動畫、持久快取或正式部署；CI 以本 PR 為準，真機與實際雲端仍未驗收。
 - 固定每批流程：確認 main/前批 CI 與實際程式，響應式同步、檢查並改善順暢度、更新永久交接檔與效能基準、資安/測試、獨立 PR、使用者自行 Merge；不得擅自部署 Staging/Production。
+
+## v0.10.5 背景清單渲染隔離
+- PR #48 已 Merge main 03c0171fcb41e811dc55f5eaad942ec84c52d838；main Verify 47754195478 / Demo 47754195553 成功。job 146413719144 production JS303760/98204、CSS56012/12118、lazy JS294050/105223、lazy CSS3192/1375 bytes；staging lazy JS298408/107437。受限 shell3247/FCP3264/note853ms、fallback timeout653ms、font1/1；相較 v0.10.3 note486ms 本次退步，單次合成不證明因果。主題 P95 50/67/67、max100/83/100ms，editor P95 17/max300ms、longTasks0；CALENDAR_QUERY_METRICS 同月0/跨月1，SEARCH_QUERY_METRICS 快速輸入1/相同提交0/明確刷新1；教材影片 FAVORITE_PICKER、audit 0 vulnerabilities 均過。真機效能未驗收。
+- 自選小批背景渲染：App 仍保留 visited 功能父層，LessonLibrary、ResourceLibrary（教材/影片）、Planner（五類）與 CloudNote 的 collection-list 改為僅 active 掛載；離頁移除清單 DOM、避免背景 rows.map 等子樹建構，父層 rows/filter/page/draft/busy 等狀態、編輯器 DOM 與本地編輯狀態保留。同頁閱讀時維持 hidden list，原列焦點／scroll 還原不變；回頁重建清單沿用原 active load、快取、序列防過期回應與寫入/帳號隔離。未卸載整個功能頁、未改編輯器或備份、未宣稱清除全部背景記憶體。
+- 新增 Demo 全功能走訪後量測 INACTIVE_COLLECTION_METRICS：首頁清單 DOM 0、背景清單 0、320/768/1440px 搜尋保存與筆記來源篩選保存。Production mock 新增 INACTIVE_DRAFT：跨頁草稿開啟時無背景清單 DOM／教案 GET、編輯 dialog 同一實例保留並正確恢復；原四尺寸、選檔、收藏、讀取、資安及動效 gates 全保留。此次無新增套件、CSS/API/schema、資料格式或正式部署；CI 以本 PR 為準，DOM 減少不等於已量得 RAM 或 FPS 改善，真機、雲端仍待驗收。使用者自行 Merge，下一批依 CI 及回饋再精修讀取速度。

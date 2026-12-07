@@ -117,6 +117,47 @@ try{
   const normalOrigin=await ev('performance.timeOrigin');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>fontVisible(['ready'],normalOrigin));await until(()=>visible('.demo-banner'));
   console.log('FONT_DEADLINE passed: no font traffic after delayed app, normal reload restores Huninn');
+  // The header shortcut uses the same intent-only code warming as the other navigation controls.
+  const noteModuleRequests=()=>requests.filter(p=>/\/assets\/CloudNote-[^/]+\.js$/.test(p)).length;
+  const warmBefore=noteModuleRequests();
+  const featureBefore=await ev("performance.getEntriesByType('resource').filter(e=>/\\/assets\\/CloudNote-[^/]+\\.js$/.test(new URL(e.name).pathname)).length");
+  assert.equal(featureBefore,0,'cold overview has not loaded note code');
+  // Network quality estimates may change after the intentionally stalled font/app reloads above.
+  // Exercise both guard branches explicitly, without changing actual network transport.
+  await size(1440,900);await until(()=>visible('[aria-label="前往筆記庫"]'));
+  // Headless CDP may update activeElement without dispatching focusin when the page itself lacks focus.
+  await cdp('Page.bringToFront');await cdp('Emulation.setFocusEmulationEnabled',{enabled:true});
+  assert.equal(await ev("document.hasFocus()"),true,'headless document must have real focus');
+  await ev("(()=>{const b=document.querySelector('[aria-label=前往筆記庫]');const d={focus:0,pointer:0,errors:[]};window.__noteIntentDiagnostics=d;b.addEventListener('focusin',()=>d.focus++);b.addEventListener('pointerenter',()=>d.pointer++);window.addEventListener('vite:preloadError',e=>d.errors.push(String(e.payload||'preload error')));document.addEventListener('securitypolicyviolation',e=>d.errors.push(e.violatedDirective+' '+e.blockedURI));})()");
+  const focusNote=()=>ev("(()=>{const b=document.querySelector('[aria-label=前往筆記庫]'),d=window.__noteIntentDiagnostics,n=d.focus;b.blur();b.focus();return {active:document.activeElement===b,focused:document.hasFocus(),event:d.focus-n};})()");
+  const hoverNote=async()=>{await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});const p=await ev("(()=>{const r=document.querySelector('[aria-label=前往筆記庫]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()");await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...p});await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});};
+  const setIntentNetwork=(saveData,effectiveType)=>ev(`(()=>{Object.defineProperty(navigator,'connection',{configurable:true,value:{saveData:${JSON.stringify(saveData)},effectiveType:${JSON.stringify(effectiveType)}}});return [navigator.connection.saveData,navigator.connection.effectiveType];})()`);
+  const nativeNetwork=await ev("(()=>{window.__intentNetworkDescriptor=Object.getOwnPropertyDescriptor(navigator,'connection');return {saveData:navigator.connection?.saveData??null,effectiveType:navigator.connection?.effectiveType??null};})()");
+  try{
+   for(const [saveData,type] of [[true,'4g'],[false,'2g'],[false,'slow-2g']]){
+    assert.deepEqual(await setIntentNetwork(saveData,type),[saveData,type]);
+    assert.deepEqual(await focusNote(),{active:true,focused:true,event:1},'header shortcut dispatches native focusin');
+    const priorPointer=await ev("window.__noteIntentDiagnostics.pointer");await hoverNote();assert.equal(await ev("window.__noteIntentDiagnostics.pointer"),priorPointer+1,'guard also exercised by real pointer input');
+    await wait(300);
+    assert.equal(noteModuleRequests(),warmBefore,'guard prevents module warming');
+   }
+   assert.deepEqual(await setIntentNetwork(false,'4g'),[false,'4g']);
+   assert.deepEqual(await focusNote(),{active:true,focused:true,event:1},'native focusin on fast network');
+   try{await until(()=>noteModuleRequests()>warmBefore,5000);}catch(e){
+    // Report whether the native event reached the control and whether Vite or CSP rejected the load.
+    const d=await ev("window.__noteIntentDiagnostics");throw Error('Note focus warming did not request module: '+JSON.stringify({nativeNetwork,diagnostics:d,requests:requests.slice(-20)}),{cause:e});
+   }
+   await until(()=>ev("performance.getEntriesByType('resource').some(e=>/\\/assets\\/CloudNote-[^/]+\\.js$/.test(new URL(e.name).pathname))"));
+   assert.equal(noteModuleRequests(),warmBefore+1,'exactly one note module request');
+   assert.deepEqual(await focusNote(),{active:true,focused:true,event:1});await hoverNote();await wait(300);assert.equal(noteModuleRequests(),warmBefore+1,'repeated focus and pointer intent do not request the module again');
+   assert.equal(await visible('main .note-history-head'),false,'intent loads code, not note UI');
+   assert.equal(await ev("document.querySelector('main').dataset.route"),'/');
+   assert.equal(requests.some(p=>p.includes('/api/')),false,'demo intent never requests private data');
+  }finally{
+   await ev("(()=>{const d=window.__intentNetworkDescriptor;if(d)Object.defineProperty(navigator,'connection',d);else delete navigator.connection;delete window.__intentNetworkDescriptor;document.querySelector('[aria-label=前往筆記庫]').blur();})()");
+   await cdp('Emulation.setFocusEmulationEnabled',{enabled:false});await size(390,844);
+  }
+  console.log('NOTE_INTENT_WARM passed: saveData/2g/slow-2g skip, 4g focus once, no navigation, note mount or API; native network '+JSON.stringify(nativeNetwork));
   assert.equal(await ev("!document.querySelector('main img.demo-figure')&&!document.querySelector('main').textContent.includes('本週備課紀錄')"),true,'overview keeps only hero and quick actions');
   assert.ok(await ev("document.querySelector('.content .section-heading').getBoundingClientRect().top-document.querySelector('.hero').getBoundingClientRect().bottom>=16"),'dashboard breathing room');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
@@ -269,6 +310,8 @@ try{
   // The first group label and collapse control share a row; no abandoned branding gap.
   const compactSidebar=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect(),h=document.querySelector('.nav-controls').getBoundingClientRect(),l=document.querySelector('.nav-primary-label').getBoundingClientRect(),a=document.querySelector('.sidebar nav a').getBoundingClientRect();return h.top-s.top<=24&&h.height<=48&&Math.abs(l.top+l.height/2-h.top-h.height/2)<3&&a.top-h.bottom<=12&&a.top-s.top<=85})()");
   assert.equal(await compactSidebar(),true,'compact sidebar heading and first link');
+  const sidebarMotionProperties=()=>ev("(()=>({width:getComputedStyle(document.querySelector('.sidebar')).transitionProperty,label:getComputedStyle(document.querySelector('.sidebar nav a span')).transitionProperty,account:getComputedStyle(document.querySelector('.sidebar .account div')).transitionProperty}))()");
+  const desktopMotion=await sidebarMotionProperties();assert.deepEqual(desktopMotion,{width:'width',label:'opacity',account:'opacity'},'single sidebar width transition; labels fade without independent layout tween');
   await click('[aria-label="切換明暗主題"]');
   await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>a.animationName==='aurora-sweep')"));
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
@@ -321,6 +364,7 @@ try{
   await ev("window.dispatchEvent(new Event('blur'))");await until(()=>ev("!document.querySelector('[data-spotlight=true]')"));
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  assert.deepEqual(await sidebarMotionProperties(),{width:'none',label:'none',account:'none'},'reduced motion disables sidebar and label transitions');
   await until(()=>ev("!document.querySelector('[data-spotlight=true]')"));
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:navPoint.x+10,y:navPoint.y});await wait(100);
   assert.equal(await ev("!document.querySelector('[data-spotlight=true]')"),true,'reduced motion suppresses spotlight');
@@ -570,7 +614,11 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  }else{
  await size(390,844);await cdp('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:100000,connectionType:'cellular4g'});await cdp('Emulation.setCPUThrottlingRate',{rate:4});
  const initialRequestIndex=requests.length,started=Date.now();await cdp('Page.navigate',{url});
- await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');assert.equal(requests.includes('/api/categories'),false,'home must not fetch categories');const noteStartPerf=await ev("performance.now()"),noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted,noteReadyPerf=await ev("performance.now()");
+ await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');assert.equal(requests.includes('/api/categories'),false,'home must not fetch categories');await ev("(()=>{window.__firstNoteStates=[];const watch=()=>{const state=document.querySelector('main .note-history .skeleton-list')?'loading':document.querySelector('main .note-history .empty-lessons')?'empty':null;if(state&&window.__firstNoteStates.at(-1)!==state)window.__firstNoteStates.push(state);};window.__firstNoteObserver=new MutationObserver(watch);window.__firstNoteObserver.observe(document.querySelector('main'),{childList:true,subtree:true});})()");
+ const noteStartPerf=await ev("performance.now()"),noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted,noteReadyPerf=await ev("performance.now()");
+ const firstNoteStates=await ev("(()=>{window.__firstNoteObserver.disconnect();const states=window.__firstNoteStates;delete window.__firstNoteObserver;delete window.__firstNoteStates;return states;})()");
+ assert.deepEqual(firstNoteStates,['loading','empty'],'cold note list displays loading before confirmed empty result');
+ console.log('NOTE_FIRST_STATE passed: loading before empty, no unconfirmed empty flash');
  // Split the first note visit into request initiation, transport, and post-response UI/polling.
  const noteNetwork=await ev("performance.getEntriesByType('resource').filter(e=>new URL(e.name).pathname==='/api/notes/history').map(e=>({start:e.startTime,responseStart:e.responseStart,end:e.responseEnd}))");
  assert.equal(noteNetwork.length,1,'first note visit has exactly one completed history resource');

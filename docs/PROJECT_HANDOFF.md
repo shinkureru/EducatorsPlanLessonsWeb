@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.10｜主題動畫與分段效能診斷
+更新：2026-12-07｜v0.10.11｜側欄與筆記首訪精修
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -422,3 +422,19 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 原 AURORA_MOTION_METRICS 混合明暗與側欄動效，不是單獨主題 P95。保留原完整 rAF 門檻，另外以同一 rAF 串流按 performance.now 邊界分出 darkSweep/collapse/expand/lightSweep 四段（AURORA_PHASE_METRICS），不包含跨界幀間隔，僅診斷含測試輪詢的耗時，非 GPU trace。Chromium 新增 snapshot control transition none、兩個 aurora-sweep 動畫存在、wheel 中斷後正常 transition 恢復的斷言。原減少動態、快速切換、手機/平板/桌機、溢出、草稿、安全及效能門檻不變。
 - NOTE_LOAD_PHASE_METRICS：原首訪 noteMs 保留；新增同源 Resource Timing，驗證首訪恰一次完成的 history request，記錄點擊至請求開始、首位元組（含排隊/連線/mock server 延遲）、傳輸與回應後到可見空清單（含輪詢）。不記錄正文/帳號、不新增 production telemetry、不預取私人資料。尚未確認具體筆記瓶頸，下一批依分段數據選擇改善；不因一次波動任意修改門檻。
 - 本批完整 CI、實際裝置 GPU/CPU/FPS 及正式雲端驗收仍待確認。使用者自行 Merge，不部署 Staging/Production。固定同步響應式、效能檢查與永久交接。
+
+## v0.10.11 側欄與筆記首訪精修
+- PR #54 已 Merge main 070941ae933b554df8b36971ef7820d038b0f335；main Verify 47768334915 / Demo 47768334828 成功。job 146458584706 production JS303760/98208、CSS56094/12128、lazy JS295931/105984、lazy CSS3192/1375 bytes；staging lazy JS300285/108221。受限 shell3266/FCP3276/note819ms、fallback timeout484ms；NOTE_LOAD_PHASE_METRICS before468/firstByte252/transfer2/after99/total821ms；三輪混合 P95 83/67/83ms，分段 dark33/50/50、collapse83/83/83、expand83/67/83、light33/67/100ms；editor P95 17/max267ms、longTasks0，audit 0 vulnerabilities。note 相比499ms退步；側欄反覆高幀間隔與請求前占57%是診斷方向，未證明唯一因果。
+- 自選小批：桌面側欄原外層 width 與每個標籤/帳號 max-width 同時 transition；移除後者獨立的 max-width 插值，維持收合終值、寬度0.36秒、opacity 0.16秒及原 gap/ellipsis，減少同時觸發的排版屬性；reduced motion 明確停用標籤與帳號/群組文字 transitions。手機 drawer transform、Aurora Sweep、選取 spotlight、配色及既有響應式不改。外層 width 仍需 layout，未宣稱完全 compositor-only 或 GPU/FPS 改善。
+- 頂部筆記 shortcut 過去未沿用 sidebar/quick-card warmRoute；補 pointerenter/focus 意圖載入，沿用 saveData/2g/slow-2g guard 與一次動態 import，不提前掛載、不讀取私人資料、不增加初始靜態依賴。純點擊冷啟動未保證縮短，手機無 hover 時按需載入；CloudNote 初次 loading=true，避免首次回應前顯示空清單。未調整 session pin、快取或資料 API。
+- Demo Chromium 驗證從乾淨首頁 focus 觸發 CloudNote 模組、未掛載筆記、仍首頁、無 API；production cold visit MutationObserver 驗證 loading→empty 順序，保留原冷載入計時與單一 history GET、分段量測；桌面 computed transition width/opacity 與 reduced motion none 驗證。原四尺寸、手機抽屜、側欄收合展開、草稿、Activity、收藏、取消請求、選檔、容量、資安與效能 gates 保留。沒有新增套件、資料格式、API/schema、正式部署。CI 尚待確認，使用者自行 Merge；真機與正式雲端未驗收。下一批依分段結果續檢查側欄 layout 與模組依賴，固定同步響應式、順暢度及永久交接。
+
+### PR #55 第一輪 CI 修正
+- Verify 47810301920/job 146598666697：單元測試、正式 build、production responsive/synthetic smoke、Demo build 通過；NOTE_FIRST_STATE loading→empty 已過；Demo smoke 在 browser-smoke.mjs:127 等待 noteModuleRequests===warmBefore+1 逾時（25秒），停於 FONT_DEADLINE 後，尚未跑到側欄新斷言、Demo 讀寫、audit/migration/Staging。不能由逾時單獨證明是正式預載功能故障。既有 warmRoute 有 saveData/2g/slow-2g guard，前段測試故意延遲 app/font，headless 網路品質估計不受控制，且未檢查實際 focus 是否成功。
+- 第二輪只修測試：在桌面 viewport 明確檢查真實 header shortcut focus，暫時覆寫 navigator.connection 的測試讀值（不改實際 transport），分別驗證 saveData、2g、slow-2g 三種不預載，4g 一次預載，重複聚焦不重複下載；保留不掛載、不導覽、零 API 的原驗收與冷模組請求檢查，finally 還原原 descriptor、焦點與390px viewport。記錄原生網路估計供診斷。未放寬成功門檻、未移除省流量 guard、未改正式程式。實際逾時原因尚需第二輪 CI 驗證。
+- 第一輪 production JS303817/98212、CSS56128/12133、lazy JS295931/105997、lazy CSS3192/1375 bytes；shell3279/FCP3276/note827ms、fallback timeout680ms；NOTE_LOAD_PHASE_METRICS before501/firstByte252/transfer1/after76/total830ms，冷首訪較819ms略退，不能以此判定意圖預載效益。Demo JS302567/97784、CSS56128/12133、lazy JS289867/105358；尚無本批側欄分段與 editor 幀間隔結果。保留原全部門檻，真機未驗收，未 Merge 或部署。
+
+### PR #55 第二輪 CI 結果與第三輪修正
+- Verify 47811198136/job 146601720584：單元測試、production build/smoke、NOTE_FIRST_STATE、Demo build 均通過；Demo browser-smoke.mjs:140 仍等待 CloudNote HTTP request 逾時。此輪已通過受控 saveData/2g/slow-2g 與 4g 讀值以及 activeElement 檢查，因此不能再將逾時直接歸因網路品質；尚無側欄分段、編輯幀及後續 audit/migration/Staging 結果。
+- 第三輪測試修正：CDP Page.bringToFront、Emulation.setFocusEmulationEnabled 明確建立 document focus，驗證 document.hasFocus 及真實 focusin 事件計數，而非僅 activeElement。低速/省流量每種 guard 同時用 CDP mouseMoved 真實 pointerenter 驗證，4g 仍要求 focus 單獨觸發一次模組 GET，重複 focus/hover 不重複下載。保留實際模組完成、未掛載、未導覽、零 API 等驗收，finally 恢復 focus emulation、網路 descriptor、390px viewport。新增 Vite preload error、CSP violation、原生事件計數及近期 HTTP 路徑的失敗診斷；未延長 timeout（focus 等待縮至5秒，模組完成仍原預設）。headless document focus 為待驗證假設，不宣稱已證實根因；未更動正式功能程式或門檻。獨立容器無法解析 github.com，無依賴快取，未能重跑完整專案；以 PR CI 為準。
+- 第二輪 production JS303817/98212、CSS56128/12133、lazy JS295931/105997、lazy CSS3192/1375 bytes；shell3298/FCP3260/note833ms、fallback timeout595ms；NOTE_LOAD_PHASE_METRICS before525/firstByte252/transfer3/after55/total834ms。冷載入較首輪827ms略退，未量得意圖預載效益，真機未驗收。未 Merge 或部署。

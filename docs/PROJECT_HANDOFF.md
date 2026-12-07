@@ -3,6 +3,7 @@
 更新：2026-12-07｜v0.10.13｜內容優先改版與分析基礎
 
 ## 工作規則
+- v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
 - 禁止將學生名冊、姓名、聯絡資料、成績、個人照片等納入資料模型；Google 登入最小必要身分資訊例外，勿寫入公開 repo。
 - 繁中介面、Huninn（粉圓官方推薦網頁分支，自託管 Unicode 子集），通常 400 字重，必要標題 500；Aurora Glass 淡藍、薰衣草紫、薄荷綠、暖粉淡彩毛玻璃漸層、圓角、輕彈回饋、尊重 reduced motion。
@@ -455,3 +456,4 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 使用者明確要求永久記錄新版首頁分析（核心總數、偏向/偏少、趨勢、可行動缺口）、行事曆第一眼可用、全站不濫用空間、收合 icon 圓框同心及響應式。完整已確認設計、資料定義、限制、參考、分批進度寫入 docs/UX_ANALYTICS_ROADMAP.md；後續換對話先讀此檔，不重頭規劃。原計畫首頁優先，本批先完成資料安全基礎，同時優先交付兩個明確 UI 問題，首頁 UI 下批接入（尚未移除舊首頁，不宣稱已完成）。 
 - worker/analytics.mjs 新增 owner-scoped read-only GET /api/analytics，已由 worker 原 auth、account pin、no-store 路由包覆；D1 batch 按類型/分類聚合全量 count、7/30 天與未知日期、UTC 每日桶、註冊分類清單（未建立目錄 null），不回傳文章正文、標題或 ID，不需 migration。不從備份或遍歷頁面取統計。新增 SQLite 測試 owner/未知/空資料、auth/pin/方法與快取。尚未接首頁或 Demo 聚合；現有首頁冷載入不新增請求。後續 UI 明確區分資料缺少與不足、UTC 與民用日期、行事曆事件與內容，避免假統計。
 - Planner 行事曆日期工具/格與當日課程拆成同一 board 的兩個 flex 子區塊，可用寬度足夠即並排、狹窄自然堆疊；選日若 agenda 在 viewport 下方即定位，保留週優先/月可選/跳日/新增/同區間零 GET、單一文件捲動；空狀態減少裝飾與高度。收合側欄 44×44、padding-inline 0、justify center、margin auto，明暗一致，桌面限定，保留 Spotlight/動效及手機 drawer。新增 Chromium 四尺寸 agenda geometry 與桌面雙主題 icon/按鈕/rail 中心測試；原動畫、清單、草稿、取消請求、容量與安全 gates 不變。未量新版實際真機首屏、GPU/FPS，不新增依賴或 schema，不 Merge 或部署。下一批依 CI 完成首頁 UI 與 Demo 同源聚合，逐頁檢查空間密度。
+- 提交前補充檢查：行事曆 results JSX 僅 active 時建立，避免重新引入 inactive rows.map；獨立 Node 22 SQLite 精簡 schema fixture 實跑相同 counts/daily SQL 通過（5 筆總數、3 筆近期、未知日期1、他帳與空帳分離）。未執行完整專案 migration/auth/Chromium；以本 PR CI 為準。

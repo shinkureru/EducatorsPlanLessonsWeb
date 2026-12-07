@@ -34,7 +34,7 @@ test('course coverage is owner-scoped, occurrence-based and limited to Taiwan up
 });
 
 test('category drilldown is exact before pagination across seven document kinds and owner scoped',async()=>{
- const {db,sql}=setup(),env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db};
+ const {db,sql}=setup(),env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db,FILES:{}};
  const handler=createHandler(async()=>({owner:'a'}));
  const lessons=sql.prepare('INSERT INTO lessons(id,owner_id,title_md,category_md) VALUES (?,?,?,?)');
  const resources=sql.prepare('INSERT INTO resources(id,owner_id,kind,title_md,category_md) VALUES (?,?,?,?,?)');

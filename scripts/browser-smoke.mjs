@@ -482,6 +482,20 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    if(path!=='/resources'&&path!=='/films')assert.equal(await ev("document.querySelector('dialog[open]').querySelectorAll('.editor').length===1&&!document.querySelector('dialog[open] .compact-tools')"),true,'planner metadata uses plain controls');
    await overflow();await textButton('取消編輯','dialog.edit-dialog[open]');await until(reader);await route('/');await route(path);await until(()=>visible('main .collection-list'));assert.equal(await reader(),false,'re-entry shows list: '+path);
   }
+  // All collection pages have now been visited. Their state survives, but inactive list DOM must not accumulate.
+  const hiddenLists=()=>ev("document.querySelectorAll('main .content > div[hidden] .collection-list').length");
+  const listNodes=()=>ev("document.querySelectorAll('main .collection-list,main .collection-list *').length");
+  await route('/lessons');await until(()=>visible('main .lesson-list .lesson-row'));
+  const hiddenSearch='main .lesson-list input[aria-label="搜尋教案"]';
+  const setHiddenSearch=async(value)=>ev(`(()=>{const e=document.querySelector(${JSON.stringify(hiddenSearch)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await setHiddenSearch('保留搜尋-zz-105');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));
+  const activeNodes=await listNodes();assert.ok(activeNodes>0);assert.equal(await hiddenLists(),0,'only active collection DOM exists');
+  await route('/');await until(async()=>await listNodes()===0);assert.equal(await hiddenLists(),0,'home retains no inactive collection DOM');
+  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await route('/lessons');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));assert.equal(await ev("document.querySelector('main .lesson-list input[aria-label=搜尋教案]').value"),'保留搜尋-zz-105');assert.equal(await hiddenLists(),0);await overflow();await route('/');await until(async()=>await listNodes()===0);}
+  await size(390,844);await route('/lessons');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));await textButton('清除篩選','main .lesson-list');await until(()=>visible('main .lesson-list .lesson-row'));
+  await route('/notes');await until(()=>visible('main .note-filters'));await textButton('快速筆記','main .note-filters');await until(()=>ev("document.querySelector('main .note-filters button[aria-pressed=true]')?.textContent==='快速筆記'"));
+  await route('/');await until(async()=>await listNodes()===0);await route('/notes');await until(()=>visible('main .note-filters'));assert.equal(await ev("document.querySelector('main .note-filters button[aria-pressed=true]')?.textContent"),'快速筆記');await textButton('全部','main .note-filters');
+  console.log('INACTIVE_COLLECTION_METRICS '+JSON.stringify({activeListNodes:activeNodes,homeListNodes:0,inactiveLists:await hiddenLists(),viewports:[320,768,1440],retainedSearch:true,retainedNoteFilter:true}));
   await route('/resources');if(await reader())await textButton('返回清單','main .reader-panel');await openSample();
   const seedSelector='main .attachment-tile:has(img[alt="閱讀角空間與動線.png"])';
   await until(()=>visible('main .attachment-tile'));await ev("document.querySelector('main .attachment-tile').scrollIntoView({block:'center'})");
@@ -562,9 +576,15 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
  const lessonReadsBefore=requests.filter(x=>x==='/api/lessons').length;
+ // Keep the DOM reference in Chromium; Runtime.evaluate(returnByValue) must only return a primitive.
+ assert.equal(await ev("(()=>{window.__retainedEditor=document.querySelector('dialog.edit-dialog[open]');return !!window.__retainedEditor;})()"),true,'capture active editor reference');
  await browserRoute('/resources');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await overflow();
  await until(()=>visible('main .lesson-library .empty-lessons'));
+ assert.equal(await ev("document.querySelectorAll('main .content > div[hidden] .collection-list').length"),0,'inactive collection nodes are removed even with an unsaved draft');
+ assert.equal(await ev("window.__retainedEditor.isConnected&&!window.__retainedEditor.open"),true,'inactive draft editor remains mounted but closed');
+ assert.equal(requests.filter(x=>x==='/api/lessons').length,lessonReadsBefore,'inactive lesson page does not start list reads');
  await browserRoute('/lessons');await until(()=>visible('dialog[open] '+title));assert.equal(await ev("document.querySelector('dialog[open] textarea[aria-label=\"教案標題\"]').value"),'草稿保留測試');
+ assert.equal(await ev("window.__retainedEditor===document.querySelector('dialog.edit-dialog[open]')"),true,'same draft editor instance restored');await ev("delete window.__retainedEditor");console.log('INACTIVE_DRAFT passed: no inactive list DOM or reads, same editor instance and draft restored');
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  await size(390,844);
  const draftValue=()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value");

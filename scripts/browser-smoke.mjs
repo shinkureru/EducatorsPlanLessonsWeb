@@ -698,6 +698,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    assert.ok([g.toolbar,g.title,g.meta].every(r=>Math.abs(r.left-g.body.left)<=2&&Math.abs(r.right-g.body.right)<=2)&&!g.nested&&g.font>=17,'aligned readable document column '+JSON.stringify(g));
   }
   console.log('READER_DENSITY passed: common toolbar/title/meta/body column, six widths, readable type and natural scroll');
+  // The density suite ends inside a lesson reader. Leave that route before
+  // the existing lesson re-entry/reset test; same-hash navigation is not re-entry.
+  await size(1440,900);await route('/');await until(()=>visible('main .analytics-counts'));
+  assert.equal(await reader(),false,'density suite leaves lesson reader before re-entry test');
   // A CDP reload acknowledgement is not a completed navigation. First settle
   // the hash route, then prove the document was actually replaced before reading it.
   await cdp('Page.navigate',{url:url+'#/lessons'});

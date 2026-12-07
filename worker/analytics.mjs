@@ -22,11 +22,16 @@ export async function handleAnalytics(req,db,owner,now=new Date()){
  SELECT l.id AS linked FROM planner_entries p
  LEFT JOIN lessons l ON l.id=p.lesson_id AND l.owner_id=p.owner_id
  WHERE p.owner_id=? AND p.kind='calendar' AND p.status='planned' AND p.scheduled_date BETWEEN ? AND ?
+ ), materials AS (
+ SELECT DISTINCT lesson_id FROM resources WHERE owner_id=? AND kind='material' AND lesson_id IS NOT NULL
+ ), worksheets AS (
+ SELECT DISTINCT lesson_id FROM planner_entries WHERE owner_id=? AND kind='worksheet' AND lesson_id IS NOT NULL
  )
  SELECT count(*) AS total,count(linked) AS linked,
- count(CASE WHEN linked IS NOT NULL AND NOT EXISTS(SELECT 1 FROM resources r WHERE r.owner_id=? AND r.kind='material' AND r.lesson_id=upcoming.linked) THEN 1 END) AS missingMaterial,
- count(CASE WHEN linked IS NOT NULL AND NOT EXISTS(SELECT 1 FROM planner_entries w WHERE w.owner_id=? AND w.kind='worksheet' AND w.lesson_id=upcoming.linked) THEN 1 END) AS missingWorksheet
- FROM upcoming`;
+ count(CASE WHEN linked IS NOT NULL AND materials.lesson_id IS NULL THEN 1 END) AS missingMaterial,
+ count(CASE WHEN linked IS NOT NULL AND worksheets.lesson_id IS NULL THEN 1 END) AS missingWorksheet
+ FROM upcoming LEFT JOIN materials ON materials.lesson_id=upcoming.linked
+ LEFT JOIN worksheets ON worksheets.lesson_id=upcoming.linked`;
  const [groups,days,categories,courses]=await db.batch([db.prepare(counts).bind(asOf,owner,owner,owner,owner),db.prepare(daily).bind(asOf,owner,owner,owner,owner),db.prepare(catalog).bind(owner),db.prepare(coverage).bind(owner,range.from,range.to,owner,owner)]);
  const registered=categories.results[0]?JSON.parse(categories.results[0].names_json):null;
  return Response.json({dayBasis:'UTC',asOf,groups:groups.results,days:days.results,registeredCategories:registered,coverage:{...range,...courses.results[0]}});

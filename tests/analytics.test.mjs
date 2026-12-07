@@ -24,7 +24,7 @@ test('analytics is read-only, authenticated, account pinned and no-store',async(
 
 test('course coverage is owner-scoped, occurrence-based and limited to Taiwan upcoming planned dates',async()=>{
  const {db,sql}=setup(),now=new Date('2026-12-07T16:30:00Z');
- sql.exec("INSERT INTO lessons(id,owner_id) VALUES ('l1','a'),('l2','a'),('foreign','b'); INSERT INTO resources(id,owner_id,kind,title_md,lesson_id) VALUES ('r1','a','material','x','l1'),('r2','a','film','x','l2'),('r3','b','material','x','l2'); INSERT INTO planner_entries(id,owner_id,kind,title_md,lesson_id) VALUES ('w1','a','worksheet','x','l2'),('w2','b','worksheet','x','l1');");
+ sql.exec("INSERT INTO lessons(id,owner_id) VALUES ('l1','a'),('l2','a'),('foreign','b'); INSERT INTO resources(id,owner_id,kind,title_md,lesson_id) VALUES ('r1','a','material','x','l1'),('r4','a','material','x','l1'),('r2','a','film','x','l2'),('r3','b','material','x','l2'); INSERT INTO planner_entries(id,owner_id,kind,title_md,lesson_id) VALUES ('w1','a','worksheet','x','l2'),('w3','a','worksheet','x','l2'),('w2','b','worksheet','x','l1');");
  const insert=sql.prepare("INSERT INTO planner_entries(id,owner_id,kind,title_md,scheduled_date,status,lesson_id) VALUES (?,?,'calendar','x',?,?,?)");
  for(const row of [['c1','a','2026-12-08','planned','l1'],['c2','a','2026-12-14','planned','l1'],['c3','a','2026-12-10','planned','l2'],['c4','a','2026-12-10','planned',null],['c5','a','2026-12-10','planned','foreign'],['c6','a','2026-12-07','planned','l1'],['c7','a','2026-12-15','planned','l1'],['c8','a','2026-12-10','done','l2'],['c9','b','2026-12-10','planned','foreign']])insert.run(...row);
  const d=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',now)).json();

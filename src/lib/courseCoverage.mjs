@@ -9,17 +9,16 @@ export function validCoverage(c){
  &&c.linked<=c.total&&c.missingMaterial<=c.linked&&c.missingWorksheet<=c.linked;
 }
 /** @param {{kind:string,id?:string,lesson_id?:string|null,scheduled_date?:string|null,status?:string}[]} rows @param {{from:string,to:string}} range */
-export function demoCoverage(rows,range){
+export function demoCourseLinks(rows,range){
  const ids=kind=>new Set(rows.filter(r=>r.kind===kind).map(r=>kind==='lesson'?r.id:r.lesson_id).filter(Boolean));
  const lessons=ids('lesson'),materials=ids('material'),worksheets=ids('worksheet');
- const c={...range,total:0,linked:0,missingMaterial:0,missingWorksheet:0};
- for(const r of rows){
-  if(r.kind!=='calendar'||r.status!=='planned'||!r.scheduled_date||r.scheduled_date<range.from||r.scheduled_date>range.to)continue;
-  c.total++;
-  if(!r.lesson_id||!lessons.has(r.lesson_id))continue;
-  c.linked++;
-  if(!materials.has(r.lesson_id))c.missingMaterial++;
-  if(!worksheets.has(r.lesson_id))c.missingWorksheet++;
- }
- return c;
+ return rows.filter(r=>r.kind==='calendar'&&r.status==='planned'&&r.scheduled_date&&r.scheduled_date>=range.from&&r.scheduled_date<=range.to).map(r=>{
+  const linked=!!r.lesson_id&&lessons.has(r.lesson_id);
+  return {id:r.id,total:true,unlinked:!linked,material:linked&&!materials.has(r.lesson_id),worksheet:linked&&!worksheets.has(r.lesson_id)};
+ });
+}
+/** @param {{kind:string,id?:string,lesson_id?:string|null,scheduled_date?:string|null,status?:string}[]} rows @param {{from:string,to:string}} range */
+export function demoCoverage(rows,range){
+ const links=demoCourseLinks(rows,range);
+ return {...range,total:links.length,linked:links.filter(r=>!r.unlinked).length,missingMaterial:links.filter(r=>r.material).length,missingWorksheet:links.filter(r=>r.worksheet).length};
 }

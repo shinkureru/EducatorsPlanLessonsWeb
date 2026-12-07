@@ -1,3 +1,4 @@
+import {coverageCTE,coursePredicate} from './courseCoverage.mjs';
 import {validDate,addDays} from '../src/lib/calendar.mjs';
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const kinds=['calendar','template','worksheet','idea','reflection'];
@@ -33,6 +34,12 @@ export async function handlePlanner(req,db,owner){
   const kind=u.searchParams.get('kind'),q=u.searchParams.get('q')||'',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory');
   if(exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!kinds.includes(kind)||enc.encode(q).length>256||q.includes('\u0000')||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
   const from=u.searchParams.get('from'),to=u.searchParams.get('to');
+  const coverage=u.searchParams.get('coverage');
+  if(coverage!==null){
+   if(kind!=='calendar'||exactCategory!==null||q||page!==1||!Object.hasOwn(coursePredicate,coverage)||!validDate(from)||!validDate(to)||to!==addDays(from,6))return err(400,'invalid_coverage');
+   const items=await all(db,coverageCTE+' SELECT '+summary.split(',').map(c=>'p.'+c).join(',')+' FROM course_links JOIN planner_entries p ON p.id=course_links.course_id AND p.owner_id=? WHERE '+coursePredicate[coverage]+' ORDER BY p.scheduled_date,p.start_time IS NULL,p.start_time,p.id LIMIT 500',owner,from,to,owner,owner,owner);
+   return json({items,hasMore:false});
+  }
   if(from!==null||to!==null){
    if(exactCategory!==null||kind!=='calendar'||!validDate(from)||!validDate(to)||to<from||to>addDays(from,41))return err(400,'invalid_range');
    const items=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND scheduled_date BETWEEN ? AND ? ORDER BY scheduled_date,start_time,id LIMIT 500',owner,kind,from,to);

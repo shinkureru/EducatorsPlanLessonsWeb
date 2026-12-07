@@ -15,3 +15,4 @@ main[data-route="/calendar"] .page-heading{margin-bottom:12px}
 .calendar-agenda .collection-copy{max-width:none;gap:3px}
 .calendar-agenda .collection-state .secondary{min-height:40px}
 @media(max-width:600px){.calendar-board{gap:10px}.calendar-picker,.calendar-agenda{flex-basis:100%}.calendar-agenda .collection-state .secondary{min-height:44px}}
+.course-agenda>.section-heading{flex-wrap:wrap}.course-agenda .lesson-row-text{min-width:0}.course-agenda .lesson-row-text small{white-space:normal;overflow-wrap:anywhere}

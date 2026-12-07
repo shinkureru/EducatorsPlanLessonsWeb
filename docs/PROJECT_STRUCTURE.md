@@ -2,6 +2,7 @@
 本文件是逐批遷移的方向，不是已完成的大規模搬移。避免同一批同時改路徑、功能和資料格式。
 
 ## 現況與目標
+- components/EditorActions.tsx、DocumentActions.tsx 的 DocumentMenu、DocumentFields 的 CategoryTags/LinkedLesson、CollectionPagination、lib/lockedOperation.ts：共用呈現與鎖定操作流程，功能各自保留草稿與資料狀態；編輯工具列只在 lazy editor 載入。
 - src/features/analytics：AnalyticsHome、analyticsApi、model.mjs 與按需 CSS；shell 字型決策後載入，正式環境不載入 Demo 資料模組。demoAnalytics 只用既有可變記憶體資料的 metadata 快照，統計不讀全文或附件。
 - docs/UX_ANALYTICS_ROADMAP.md：使用者已確認的長期備課分析與內容優先改版規格，逐批更新進度。
 - worker/analytics.mjs：owner-scoped GET /api/analytics，只回傳分類/類型數量與 UTC 日桶；不包含正文或文件 ID；首頁已接入；統計 asOf、UTC 近7/30日與本月，資料不持久快取。

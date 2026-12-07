@@ -1,11 +1,11 @@
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useCallback,useLayoutEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {ArrowLeft,ArrowUp} from 'lucide-react';
 import MoreActions from './components/MoreActions';
 /** Restore the selected row's focus and the collection's document scroll position. */
 export function useReadingNavigation(active:boolean,reading:boolean){
  const previous=useRef(false),listY=useRef(0),lastRow=useRef<HTMLElement|null>(null);
- const rememberList=(id?:string)=>{if(!reading){listY.current=window.scrollY;lastRow.current=id?Array.from(document.querySelectorAll<HTMLElement>('main .collection-list .lesson-row[data-record-id]')).find(e=>e.dataset.recordId===id&&e.getClientRects().length)||null:null;}};
+ const rememberList=useCallback((id?:string)=>{if(!reading){listY.current=window.scrollY;lastRow.current=id?Array.from(document.querySelectorAll<HTMLElement>('main .collection-list .lesson-row[data-record-id]')).find(e=>e.dataset.recordId===id&&e.getClientRects().length)||null:null;}},[reading]);
  useLayoutEffect(()=>{if(!active){previous.current=false;listY.current=0;lastRow.current=null;return;}if(reading!==previous.current){if(!reading){const row=lastRow.current;if(row?.isConnected&&row.getClientRects().length&&!row.hasAttribute('disabled'))row.focus({preventScroll:true});else{const button=Array.from(document.querySelectorAll<HTMLButtonElement>('main .collection-list .primary')).find(e=>e.getClientRects().length&&!e.disabled);button?.focus({preventScroll:true});}}window.scrollTo({top:reading?0:listY.current,behavior:'instant'});previous.current=reading;}},[active,reading]);
  return rememberList;
 }

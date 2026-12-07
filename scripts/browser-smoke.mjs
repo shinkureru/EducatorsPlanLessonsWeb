@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
-const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];
+const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
@@ -22,6 +22,11 @@ const server=createServer((req,res)=>{
  if(path.startsWith('/api/')){
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
+  // Deliberately hold a selected GET until the browser cancels it; timeout prevents a stuck server on failure.
+  if(heldSearch&&path==='/api/lessons'&&req.method==='GET'&&parsed.searchParams.get('q')===heldSearch){
+   const q=heldSearch;heldSearchStarts.push(q);const timer=setTimeout(()=>{if(!res.destroyed){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'test_hold_timeout'}));}},10000);
+   res.on('close',()=>{clearTimeout(timer);if(!res.writableEnded)cancelledSearches.push(q);});return;
+  }
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
@@ -570,6 +575,14 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  const beforeSearch=searchReads();await setLessonSearch('快');await setLessonSearch('快速');await setLessonSearch('快速搜尋');await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));await wait(450);assert.equal(searchReads(),beforeSearch+1,'debounced typing and submit make one query');
  await wait(10200);const repeatedSearch=searchReads();await click('main .lesson-list .lesson-filters button[type="submit"]');await wait(450);assert.equal(searchReads(),repeatedSearch,'unchanged submit does not re-read after cache expiry');
  await click('main .lesson-list [aria-label="重新載入清單"]');await until(()=>searchReads()===repeatedSearch+1);await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));console.log('SEARCH_QUERY_METRICS '+JSON.stringify({rapidTypingRequests:1,unchangedSubmitRequests:0,explicitRefreshRequests:1}));
+ // Verify real transport cancellation on superseded search and route departure.
+ heldSearch='取消讀取-搜尋';await setLessonSearch(heldSearch);await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>heldSearchStarts.includes('取消讀取-搜尋'));
+ await setLessonSearch('取消後的新搜尋');await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>cancelledSearches.includes('取消讀取-搜尋'));await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));
+ heldSearch='取消讀取-離頁';await setLessonSearch(heldSearch);await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>heldSearchStarts.includes('取消讀取-離頁'));
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/resources"]');await until(()=>cancelledSearches.includes('取消讀取-離頁'));await until(()=>visible('main .lesson-library .collection-state[data-state="empty"]'));await wait(350);
+ assert.deepEqual(heldSearchStarts,['取消讀取-搜尋','取消讀取-離頁'],'cancelled reads never retry');assert.deepEqual(cancelledSearches,heldSearchStarts,'both unused transports closed');
+ heldSearch='';await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));assert.equal(await ev("document.querySelector('main .lesson-list input[aria-label=搜尋教案]').value"),'取消讀取-離頁');await overflow();
+ console.log('LIST_CANCEL_METRICS '+JSON.stringify({abandonedRequests:heldSearchStarts.length,cancelledTransports:cancelledSearches.length,retries:0,restoredSearch:true}));
  await click('main .lesson-list .collection-state button');await until(()=>visible('main .lesson-list .collection-state[data-state="empty"]'));listFault=true;await click('main .lesson-list [aria-label="重新載入清單"]');await until(()=>visible('main .lesson-list .collection-state[data-state="error"]'));listFault=false;await click('main .lesson-list .collection-state button');await until(()=>visible('main .lesson-list .collection-state[data-state="empty"]'));await click('main .lesson-list .collection-state button');
  const title='textarea[aria-label="教案標題"]';await until(()=>visible(title));await ev(`(()=>{const e=document.querySelector('${title}');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'草稿保留測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await until(()=>ev("document.querySelector('textarea[aria-label=\"教案標題\"]').value==='草稿保留測試'"));

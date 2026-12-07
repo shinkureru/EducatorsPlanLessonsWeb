@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.7｜Markdown 預覽 Activity
+更新：2026-12-07｜v0.10.8｜清單讀取消費者生命週期
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -403,3 +403,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 實際盤點：AttachmentPreview 既有 active observer disconnect、AbortController 與 URL revoke；readCoordinator 合併多消費者 GET，不能任意 abort；DocumentActions 在每次編輯渲染都 join 完整文件（即使匯出選單未開），MarkdownEditor 每輪 encode 正文統計，預覽原本隱藏功能仍留在一般更新優先級。自選安全小批：使用現有 React 19.3.1 Activity，僅包使用者已開啟的 Markdown 唯讀預覽，active hidden/visible；不預載未開啟的預覽，不包編輯器/草稿守護/附件/寫入/確認/安全 effect。依官方 https://react.dev/reference/react/Activity hidden 清理 Effects、保留 DOM/狀態且低優先更新，不保證完全停止 JS 或網路；不增加背景預覽長期快取。MarkdownEditor bytes 依 value memo，保留實際輸入容量驗證；DocumentActions 按需組合匯出/列印全文（原格式不變）。共用套用教案、教材、影片、五類規劃及筆記。
 - Production mock Chromium 新增 MARKDOWN_ACTIVITY 回歸：320/768/1440/390px 預覽跨頁隱藏 display none、同一 DOM 恢復、原 draft guard 持續1、切回編輯保留正文與原 overflow。原監聽器、收藏、選檔、資料讀寫、資安、容量與動畫 gates 保留。此次未重構 readCoordinator 或取消共用 API 請求；未變更 CSS/API/schema、依賴、資料格式或正式部署。CI 以本 PR 為準，沒有量測 Activity 專屬 CPU/RAM/FPS 或真機改善，使用者自行 Merge。
 - 下一批評估讀取協調及過期請求生命週期，保持帳號隔離、快取一致性及寫入/草稿安全；每批響應式、效能檢查與永久交接必須更新。
+ 
+## v0.10.8 清單讀取消費者生命週期
+- PR #51 已 Merge main 073e53f1864b528e5b9e7b9173274c49d49baa68；main Verify 47763661928 / Demo 47763661593 成功。job 146443765203 production JS303760/98199、CSS56012/12118、lazy JS294358/105340、lazy CSS3192/1375 bytes；staging lazy JS298716/107561。受限 shell3283/FCP3248/note476ms、fallback timeout597ms；主題 P95 33/50/50ms，editor P95 17/max183ms、longTasks0。MARKDOWN_ACTIVITY 四尺寸通過、原 EDITOR_LIFECYCLE_METRICS active1/1/1/1、inactive0/0/1/0、resume1/1/1/1，audit 0 vulnerabilities。筆記較462ms略退、最大幀267→183ms；單次合成非因果，真機未驗收。
+- 自選小批：原清單 Effect 序列可忽略舊回應但 transport 仍執行。readCoordinator 每個共用 pending job 使用 AbortController 與消費者計數；各清單（教案、教材、影片、五類規劃、筆記）及教材/規劃的關聯教案選項傳入 Effect 專用 AbortSignal，cleanup 先讓舊回應失效再取消消費者。最後一位消費者離開才移除 pending、abort transport；仍有消費者（包括未傳 signal 的既有呼叫）不取消，cache hit clone、10秒/32項上限、generation invalidation 與原 clear 不取消仍需結果的舊消費者語意保留。取消不得重試、預先取消不開始讀取，取消 retry delay 即清計時器，已放棄工作即使底層忽略 abort 也不回填快取。apiClient 僅對清單 GET 啟用，保留 session pin、帳號驗證、原 timeout、正常暫態錯誤重試一次及原寫入單次嘗試。未取消明細、分類、備份、附件、資料寫入或安全監聽。
+- 單元測試新增共享保護、最後取消、已取消訊號、generation 隔離與重試取消；production mock Chromium 以實際 HTTP server close 驗證快速搜尋換條件及離頁均取消持有的 GET、沒有重試，回頁重新讀取且搜尋保留（LIST_CANCEL_METRICS）。維持原手機/平板/桌機、Activity、草稿、收藏、選檔、容量、動畫與資安門檻。未新增套件、API/schema、CSS、資料格式或正式部署；CI 以本 PR 為準，未量測真機 RAM、CPU 或雲端節省幅度。使用者自行 Merge。
+- 後續依 CI 結果檢查非共用分類 GET 取消、讀取快取及低速網路體驗，持續響應式、效能檢查、永久交接。

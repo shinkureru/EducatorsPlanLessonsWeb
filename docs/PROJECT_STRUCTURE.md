@@ -19,6 +19,7 @@
 - src/backup.ts、BackupPanel.tsx：備份流程與設定介面；src/lib/backupValidation.mjs 負責 ZIP 格式、容量、分類合併的純驗證，分類操作重用 categoryCatalog，不另建資料通道。
 - src/motion.ts：既有動效入口；src/motion/interruptions.mjs：共用暫態動畫中斷監聽生命週期，獨立單元測試，不依賴 React 或功能頁。主題與字型外框責任後續漸進整理。
 - src/lib/listFilters.mjs：教案正規化搜尋條件與分頁 identity；src/lib/calendar.mjs：民用日期與穩定週／月區間，Planner 以實際區間作為清單依賴。
+- src/lib/readCoordinator.mjs、apiClient.ts：清單 metadata GET 共用、10秒/32項快取、消費者 AbortSignal 與最後消費者中斷傳輸；非清單交易不加入共用取消。各清單及關聯教案選項 Effect 負責 consumer cleanup。
 - src/lib：共用純工具與政策。
 - worker、migrations：後端、資料庫版本，不與前端混放。
 - scripts、tests、docs、public：建置驗收、自動化測試、文件、公開靜態資源。

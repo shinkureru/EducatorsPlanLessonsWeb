@@ -11,12 +11,12 @@ export type Entry={id:string;kind:Kind;title_md:string;body_md:string;category_m
 export type EntrySummary=Omit<Entry,'body_md'>;
 const mem=new Map<string,Entry>();
 if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1),s=samplePlanner[p.kind];mem.set(id,{id,kind:p.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:50':null,status:p.kind==='reflection'?'done':'planned',lesson_id:sampleLessonId,revision:2});});
-function call<T>(p:string,m='GET',body?:unknown):Promise<T>{return jsonRequest<T>('/api/planner'+p,m,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'});}
+function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/planner'+p,m,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},15000,signal);}
 
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
 export const plannerApi={
- async list(kind:Kind,q:string,page:number,range?:{from:string;to:string}):Promise<{items:EntrySummary[];hasMore:boolean}>{
-  if(!demo)return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{})}));
+ async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal):Promise<{items:EntrySummary[];hasMore:boolean}>{
+  if(!demo)return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{})}),'GET',undefined,signal);
   const r=[...mem.values()].filter(e=>e.kind===kind&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
   return {items:(range?r:r.slice((page-1)*30,page*30)).map(summary),hasMore:!range&&r.length>page*30};
  },

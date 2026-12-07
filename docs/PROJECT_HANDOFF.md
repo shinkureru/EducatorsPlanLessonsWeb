@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.13｜內容優先改版與分析基礎
+更新：2026-12-07｜v0.10.14｜備課分析首頁
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -462,3 +462,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47820183122/job 146632383942：npm test（含 analytics SQLite、owner/auth/account pin/no-store）、tsc、Vite build、入口及功能容量檢查通過。Production browser-smoke.mjs:658 的 throttled startup and note-list regression budget 失敗：shell5466ms > 5000ms；note701ms <=2500ms、FCP4068ms <=5000ms。NOTE_FIRST_STATE 通過，NOTE_LOAD_PHASE before424/firstByte252/transfer5/after22/total703ms。font fallback deadline/wait1ms、初始及總字型請求0；DOMContentLoaded 3835ms。與上一版 production shell3221/note2396/FCP3256 比較，首屏變慢、筆記變快，並非所有指標都退步。行事曆、收合側欄幾何、Demo、audit/migration/Staging 尚未執行。
 - 初始 JS303850/98222、CSS56210/12146、lazy JS296646/106271、lazy CSS4207/1770 bytes；相對上一版初始 JS+33/+12、CSS+82/+13 bytes；規劃功能額外 CSS1015/395 bytes，依舊按需載入。新 API 未接首頁，沒有證據證明本批 UI 或 API 是首屏超標原因，也不能直接確認為 runner 波動。字型截止保護已實際生效，不應以取消字型或放寬門檻掩蓋問題。
 - 第二輪只新增失敗診斷 STARTUP_BUDGET_DIAGNOSTICS（量測結束後讀取瀏覽器導航事件與入口／字型／session Resource Timing、傳輸量，不含私人資料或 query）；保留原 shell<=5000、note<=2500、FCP<=5000 及所有其餘 gates，不在同次測試自動重試或挑選較快樣本。正式程式不改，重新完整 CI 驗證；若再次失敗依新數據追查。新版行事曆與側欄仍待驗收，不 Merge 或部署。
+
+## v0.10.14 備課分析首頁
+- PR #57 已 Merge main 1e52b6305036a10d4d6504ae8c824e69f68663be；Verify 47823138427/job 146642506010、Demo 47823138690 成功。原首屏超標未重現；日誌有 shell3261/note818ms/FCP3272ms、font fallback timeout474ms（以該次合成測試為準）；CALENDAR_LAYOUT_METRICS 320/390/768/1440px agenda heading 可見、桌面並排，COLLAPSED_ALIGNMENT 明暗通過；editor P95 17/max283ms、longTasks0；側欄三輪 collapse83/83/67、expand83/67/50ms，audit 0 vulnerabilities。合成非因果，未實測真機。
+- 依 UX_ANALYTICS_ROADMAP 已移除舊 hero/quick-grid/開始備課及工作總覽命名，根路由改備課分析、手機分析。九種紀錄入口、七類核心文件比重（排課/筆記排除）、分類含零筆/舊分類/未分類與目錄缺失提示、7/30天日桶與本月新增、未知日期、基本相對少量/零筆提示；不以數量評分、不任意要求補幾份。使用 CSS bars 無圖表套件、緊湊桌面雙欄/手機單欄、自然文件捲動、分類前五筆可展開。實際 drill-down 只進入既有功能，不帶分類篩選；關聯課程素材缺口及標籤分析留後續。
+- Worker 聚合使用單一 UTC asOf 參數供兩查詢，新增 month 欄位獨立於近30日避免31日月份漏首日；維持 owner/account/no-store，無 migration。正式首頁字型決策後 lazy 載入 AnalyticsHome，單一 GET，不提早讀全文/功能清單，離頁 AbortSignal，回首頁重取，失敗顯示錯誤不假零，帳號狀態非 ready 不展示舊統計；保留原安全和草稿機制。Demo-only dynamic module 從現有 records/mem/history 及分類目錄讀 metadata；教材與規劃新增本機記憶體建立日期 map，新增/刪除同步，更新不改建立日期，不改正式文件 schema、備份格式或附件。Demo 不呼叫 API，重新整理重置。
+- 純 model 測試涵蓋 UTC 偏移、31日、未知日期、文件分母、零筆/舊分類、錯誤 payload；Worker 原 SQLite 測試更新；Chromium 新增首頁只一聚合、真空資料、錯誤不顯示數字及重試、Demo 筆記新增/刪除後回頁計數、分類零筆及趨勢切換。原 desktop 1280/1440/1920 無 surplus scroll、短視窗可自然捲動、320/390/768 overflow、原冷啟動 5000ms/筆記2500ms/FCP5000ms、安全、容量、草稿等 gates 保留。未在本地執行完整專案 CI 或真機，未新增套件、正式部署；使用者自行 Merge。下一批依實測與 roadmap 優先做關聯課程素材缺口、首頁密度與時區評估。

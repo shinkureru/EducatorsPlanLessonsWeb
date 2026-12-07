@@ -2,8 +2,9 @@
 本文件是逐批遷移的方向，不是已完成的大規模搬移。避免同一批同時改路徑、功能和資料格式。
 
 ## 現況與目標
+- src/features/analytics：AnalyticsHome、analyticsApi、model.mjs 與按需 CSS；shell 字型決策後載入，正式環境不載入 Demo 資料模組。demoAnalytics 只用既有可變記憶體資料的 metadata 快照，統計不讀全文或附件。
 - docs/UX_ANALYTICS_ROADMAP.md：使用者已確認的長期備課分析與內容優先改版規格，逐批更新進度。
-- worker/analytics.mjs：owner-scoped GET /api/analytics，只回傳分類/類型數量與 UTC 日桶；不包含正文或文件 ID；首頁尚未接入。
+- worker/analytics.mjs：owner-scoped GET /api/analytics，只回傳分類/類型數量與 UTC 日桶；不包含正文或文件 ID；首頁已接入；統計 asOf、UTC 近7/30日與本月，資料不持久快取。
 - src/features/planner/calendar-layout.css：隨規劃功能按需載入，日期選擇與當日 agenda 響應式佈局；保留單一文件捲動。
 - src/App.tsx、main.tsx：入口、路由、共用外框；不得靜態載入各功能資料 API 或完整功能頁。已訪問功能父層保留狀態；LessonLibrary、ResourceLibrary、Planner、CloudNote 只在 active 時掛載 collection-list DOM，編輯器仍保留，避免切頁丟稿。
 - src/features/planner/PlannerEditor.tsx：五種規劃文件共用按需編輯視窗，Planner 保留日期、狀態、草稿與資料操作。

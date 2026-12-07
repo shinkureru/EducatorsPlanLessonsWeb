@@ -10,6 +10,7 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
+let analyticsFault=false;
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
@@ -33,7 +34,8 @@ const server=createServer((req,res)=>{
    if(categoryFault){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   }
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  if(path==='/api/analytics'&&analyticsFault){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
+  const data=path==='/api/analytics'?{dayBasis:'UTC',asOf:new Date().toISOString().slice(0,10),groups:[],days:[],registeredCategories:['未準備分類']}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
@@ -158,8 +160,14 @@ try{
    await cdp('Emulation.setFocusEmulationEnabled',{enabled:false});await size(390,844);
   }
   console.log('NOTE_INTENT_WARM passed: saveData/2g/slow-2g skip, 4g focus once, no navigation, note mount or API; native network '+JSON.stringify(nativeNetwork));
-  assert.equal(await ev("!document.querySelector('main img.demo-figure')&&!document.querySelector('main').textContent.includes('本週備課紀錄')"),true,'overview keeps only hero and quick actions');
-  assert.ok(await ev("document.querySelector('.content .section-heading').getBoundingClientRect().top-document.querySelector('.hero').getBoundingClientRect().bottom>=16"),'dashboard breathing room');
+  await until(()=>visible('main .analytics-counts'));
+  assert.equal(await ev("!document.querySelector('main .hero,main .quick-grid,main img.demo-figure')&&document.querySelector('main h1').textContent==='備課分析'"),true,'old overview replaced');
+  const analyticsCount=kind=>ev(`Number(document.querySelector(${JSON.stringify('.analytics-count[data-kind="'+kind+'"] strong')})?.textContent)`);
+  assert.equal(await analyticsCount('lesson'),2);assert.equal(await analyticsCount('note'),2);assert.equal(await analyticsCount('calendar'),1);
+  assert.equal(await analyticsCount('material'),1);assert.equal(await analyticsCount('film'),1);
+  assert.equal(await ev("document.querySelectorAll('.analytics-count').length"),9);
+  assert.equal(await ev("document.querySelectorAll('.analytics-day').length"),30);
+  await click('.analytics-period button:first-child');assert.equal(await ev("document.querySelectorAll('.analytics-day').length"),7);await click('.analytics-period button:last-child');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
   assert.equal(await visible('.mobile-tabbar'),true,'phone bottom navigation visible');
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
@@ -197,13 +205,14 @@ try{
   };
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
   const setText=async(selector,value)=>{await until(()=>visible(selector));await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
-  await route('/');await size(1440,900);await until(()=>visible('main .quick-grid'));await wait(350);
-  const homeGeometry=()=>ev("(()=>({viewport:{width:innerWidth,height:innerHeight,scrollHeight:document.documentElement.scrollHeight},blocks:Object.fromEntries(['body','#root','.workspace','.sidebar','.main','.topbar','.content','.demo-banner','.page-heading','.hero','.section-heading','.quick-grid'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [s,{top:r.top,bottom:r.bottom,height:r.height,scrollHeight:e.scrollHeight,marginTop:c.marginTop,marginBottom:c.marginBottom}]}))}))()");
+  await route('/');await size(1440,900);await until(()=>visible('main .analytics-counts'));await wait(350);
+  const homeGeometry=()=>ev("(()=>({viewport:{width:innerWidth,height:innerHeight,scrollHeight:document.documentElement.scrollHeight},blocks:Object.fromEntries(['body','#root','.workspace','.sidebar','.main','.topbar','.content','.demo-banner','.page-heading','.analytics-home','.analytics-counts','.analytics-panels'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [s,{top:r.top,bottom:r.bottom,height:r.height,scrollHeight:e.scrollHeight,marginTop:c.marginTop,marginBottom:c.marginBottom}]}))}))()");
   const assertHomeFits=async(label)=>{const g=await homeGeometry();console.log('HOME_GEOMETRY '+JSON.stringify(g));assert.ok(g.viewport.scrollHeight<=g.viewport.height+1,label+' '+JSON.stringify(g));};
   await assertHomeFits('desktop 1440x900 home has no surplus document scroll');
   await size(1280,900);await assertHomeFits('desktop 1280x900 home fits without legacy single-column rule');
   await size(1920,1080);await assertHomeFits('desktop 1920x1080 home fits');
   await size(1440,600);assert.equal(await ev("document.documentElement.scrollHeight>innerHeight&&getComputedStyle(document.documentElement).overflowY!=='hidden'"),true,'short desktop may naturally scroll');
+  for(const [w,h] of [[320,640],[390,844],[768,1024]]){await size(w,h);await overflow();assert.equal(await visible('.analytics-counts'),true);}
   await size(390,844);await overflow();console.log('HOME_HEIGHT passed: no surplus scroll, short viewport remains scrollable');
   await route('/settings');await until(()=>visible('.category-form input'));
   const setCategoryName=async(value)=>{await ev(`(()=>{const e=document.querySelector('.category-form input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
@@ -213,7 +222,7 @@ try{
   await setCategoryName('暫存分類');await textButton('新增分類','.category-settings');await until(()=>hasCategory('暫存分類'));
   await click('.category-settings [aria-label="刪除分類 暫存分類"]');await confirmChoice(false);assert.equal(await hasCategory('暫存分類'),true);
   await click('.category-settings [aria-label="刪除分類 暫存分類"]');await confirmChoice();await until(async()=>!await hasCategory('暫存分類'));
-  await route('/');console.log('CATEGORY_SETTINGS passed: add, rename, custom delete confirmation');
+  await route('/');await until(()=>visible('.category-stat[data-category="跨領域研習"]'));assert.equal(await ev("document.querySelector('.category-stat[data-category=跨領域研習]').textContent.includes('0 份')"),true,'registered zero-count category appears on home');console.log('CATEGORY_SETTINGS passed: add, rename, custom delete confirmation');
   const reader=()=>visible('main .reader-panel:not(.reader-behind) .reader-body .markdown');
   const openSample=async()=>{await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(x=>x.getClientRects().length)"));const ok=await ev("(()=>{const x=Array.from(document.querySelectorAll('main .lesson-row')).find(x=>x.getClientRects().length);if(!x)return false;x.click();return true;})()");assert.equal(ok,true);await until(reader);};
   await click('[aria-label="前往筆記庫"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/notes'"));await until(()=>visible('main .note-history-head'));
@@ -253,6 +262,7 @@ try{
   await click('main .note-reader .reader-more summary');await textButton('另存新筆記','main .note-reader');await setText(noteEditor,'第三筆副本');await textButton('儲存筆記','dialog[open]');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===5"));
   await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice(false);assert.equal(await ev("document.querySelectorAll('main .note-rows .lesson-row').length"),5,'cancel deletion retains note');await click('main .note-reader .reader-more summary');await textButton('刪除','main .note-reader');await confirmChoice();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===4"));
   await textButton('新增快速筆記','main .note-history');await setText(noteEditor,'快速筆記測試');await textButton('儲存筆記','dialog[open]');await until(()=>visible('main .note-reader'));assert.equal(await ev("document.querySelector('main .note-reader').textContent.includes('快速筆記')"),true);await backNote();await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===5"));await textButton('快速筆記','main .note-filters');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===2"));assert.equal(await ev("document.querySelector('main .note-rows').textContent.includes('快速筆記測試')"),true);await textButton('全部','main .note-filters');await until(()=>ev("document.querySelectorAll('main .note-rows .lesson-row').length===5"));
+  await route('/');await until(async()=>await analyticsCount('note')===5);await route('/notes');await until(()=>visible('main .note-rows'));console.log('ANALYTICS_DEMO passed: real editable demo records, category zero, nine counts, trend toggle and return refresh');
   // A synthetic 85-heading note exercises the same renderer used by every document reader.
   const longNote=Array.from({length:85},(_,i)=>'## '+(i===22||i===75?'重複標題':'長篇段落 '+String(i+1).padStart(2,'0'))+'\n\n'+('教學內容與引導問題。'.repeat(8))).join('\n\n')+'\n\n```text\n'+('x'.repeat(400))+'\n```\n\n| 欄位一 | 欄位二 | 欄位三 | 欄位四 |\n| --- | --- | --- | --- |\n| '+('教材'.repeat(35))+' | '+('觀察'.repeat(35))+' | '+('討論'.repeat(35))+' | '+('反思'.repeat(35))+' |';
   await textButton('新增筆記','main .note-history');await setText(noteEditor,longNote);await textButton('儲存筆記','dialog[open]');await until(()=>visible('main .note-reader .reader-outline summary'));
@@ -641,6 +651,11 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await size(390,844);await cdp('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:100000,connectionType:'cellular4g'});await cdp('Emulation.setCPUThrottlingRate',{rate:4});
  const initialRequestIndex=requests.length,started=Date.now();await cdp('Page.navigate',{url});
  await until(()=>fontVisible(['ready','fallback']));const shellMs=Date.now()-started,initialFontRequests=requests.slice(initialRequestIndex).filter(isFontRequest).length;assert.equal(requests.includes('/api/notes/history'),false,'home no longer fetches notes');assert.equal(requests.includes('/api/categories'),false,'home must not fetch categories');await ev("(()=>{window.__firstNoteStates=[];const watch=()=>{const state=document.querySelector('main .note-history .skeleton-list')?'loading':document.querySelector('main .note-history .empty-lessons')?'empty':null;if(state&&window.__firstNoteStates.at(-1)!==state)window.__firstNoteStates.push(state);};window.__firstNoteObserver=new MutationObserver(watch);window.__firstNoteObserver.observe(document.querySelector('main'),{childList:true,subtree:true});})()");
+ const analyticsStarted=Date.now();await until(()=>visible('main .analytics-counts'));const analyticsMs=Date.now()-analyticsStarted;
+ const homeApi=requests.filter(p=>p.startsWith('/api/')&&p!=='/api/session');assert.deepEqual(homeApi,['/api/analytics'],'homepage reads only one aggregate, not individual collections');
+ assert.equal(await ev("Array.from(document.querySelectorAll('.analytics-count strong')).every(e=>e.textContent==='0')"),true,'successful empty response displays genuine zeros');
+ assert.equal(await ev("document.querySelector('.category-stat[data-category=未準備分類]')?.textContent.includes('0 份')"),true);
+ console.log('ANALYTICS_HOME_METRICS '+JSON.stringify({aggregateRequests:homeApi.length,afterShellMs:analyticsMs}));
  const noteStartPerf=await ev("performance.now()"),noteStarted=Date.now();await click('[aria-label="前往筆記庫"]');await until(()=>visible('main .note-history .empty-lessons'));const noteMs=Date.now()-noteStarted,noteReadyPerf=await ev("performance.now()");
  const firstNoteStates=await ev("(()=>{window.__firstNoteObserver.disconnect();const states=window.__firstNoteStates;delete window.__firstNoteObserver;delete window.__firstNoteStates;return states;})()");
  assert.deepEqual(firstNoteStates,['loading','empty'],'cold note list displays loading before confirmed empty result');
@@ -665,6 +680,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.equal(historyScopes.includes('focus'),false,'notes initially query both sources once');assert.equal(requests.includes('/api/inventory'),false,'backup must not fetch on homepage');await overflow();
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});await cdp('Emulation.setCPUThrottlingRate',{rate:1});
  await ev("Array.from(document.querySelectorAll('main .note-filters button')).find(b=>b.textContent.trim()==='快速筆記').click()");await until(()=>visible('main .note-history .skeleton-list'));assert.equal(await visible('.jelly-overlay'),false,'loading must not block screen');await until(()=>visible('main .note-history .empty-lessons'));assert.equal(historyScopes.includes('focus'),true);await overflow();
+ // Check a failed aggregate is never presented as zero, and manual retry recovers.
+ analyticsFault=true;await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/"]');await until(()=>visible('main .analytics-status [role="alert"]'));assert.equal(await visible('.analytics-counts'),false);
+ analyticsFault=false;await click('.analytics-status button');await until(()=>visible('.analytics-counts'));assert.equal(await ev("document.querySelector('.analytics-count[data-kind=lesson] strong').textContent"),'0');
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/notes"]');await until(()=>visible('main .note-history-head'));
  // A stable calendar range should not re-read even after the 10-second metadata cache expires.
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await until(()=>ev("document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));
  const calendarReads=()=>requests.filter(x=>x==='/api/planner').length;

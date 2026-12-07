@@ -27,3 +27,4 @@ export const workspaceApi={
  async inventory():Promise<Inventory>{if(demo)throw new ApiError(403,'demo_only');return call('inventory');}
 };
 export type Backup={format:'lesson-studio';version:1|2|3;createdAt:string;lessons:Draft[];resources:Resource[];planner:Entry[];files:(Attachment&{resource_id:string})[];notes:{slot:Slot;body_md:string}[];history?:HistoryNote[];categories?:string[]};
+export function demoNoteAnalytics(){if(!demo)throw Error('demo_only');return [...history.values()].map(r=>({kind:'note',category:null,created_at:r.created_at}));}

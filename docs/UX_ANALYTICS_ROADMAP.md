@@ -15,8 +15,8 @@
 5. 私人資料：單一 owner-scoped read-only aggregate API，no-store、session pin、無正文/ID/附件檔名；Demo 從同一份記憶體資料統計且零 API，無額外圖表套件、無永久瀏覽器私人快取；離頁 cleanup 取消讀取，保留寫入、附件、草稿、帳號監聽。若服務不可用顯示錯誤而不是假零。無自動正式部署。
 
 ## 分批狀態
-- [x] v0.10.13 提交本規格及永久交接索引；新增 /api/analytics owner 聚合 counts/category/7/30 UTC 日桶，真實 SQLite owner/空資料/未知日期及 worker 驗證測試。尚未接 UI；PR #57 第一輪 API 單元測試及建置通過，完整 CI 未過首屏效能門檻。
-- [x] v0.10.13 行事曆第一階段並排與窄版選日定位、空狀態縮減、收合圖示中心修正；保留原功能與查詢取消。新增 geometry 測試，CI 尚待驗收。UI 實際瀏覽確認仍未完成。
-- [ ] v0.10.14 首頁實際替換、真實資料接入、Demo 同源聚合、圖表與基本缺口；同步修改依賴邊界、首頁 cold start/無多餘 API/無 surplus scroll 測試，保留所有安全與容量 gates；不預先載入所有私人功能模組。
+- [x] v0.10.13 提交本規格及永久交接索引；新增 /api/analytics owner 聚合 counts/category/7/30 UTC 日桶，真實 SQLite owner/空資料/未知日期及 worker 驗證測試。PR #57 已 Merge，main Verify/Demo 成功。
+- [x] v0.10.13 行事曆第一階段並排與窄版選日定位、空狀態縮減、收合圖示中心修正；保留原功能與查詢取消。四尺寸 geometry 及雙主題收合中心測試通過；真機仍待確認。
+- [x] v0.10.14 提交首頁實際替換、真實資料接入、Demo 同源聚合、九類數量、文件/分類分布、7/30天與本月趨勢及基本缺口。統計 UTC asOf 與本月獨立查詢；首頁只讀聚合，字型決策後按需載入，無圖表套件。新增冷載入/錯誤/恢復/Demo 異動/四至六尺寸驗收，完整 CI 尚待確認。
 - [ ] 後續分類/標籤與關聯缺口、活動時區及 drill-down；各功能首屏空間密度逐頁驗收（筆記、教案、教材、影片、規劃、設定、編輯與讀者）；既有 memo/Activity/AbortController 優化繼續，效能退步依分段數據檢查。
 - 每批先確認 main/PR/CI，再開獨立 PR、更新此進度與 PROJECT_HANDOFF；使用者自行 Merge；不部署 Staging/Production。

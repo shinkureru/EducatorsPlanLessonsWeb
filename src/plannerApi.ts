@@ -9,8 +9,8 @@ export type {Kind} from './features/planner/pages';
 export {plannerPages} from './features/planner/pages';
 export type Entry={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;scheduled_date:string|null;start_time:string|null;end_time:string|null;status:'planned'|'done';lesson_id:string|null;revision:number};
 export type EntrySummary=Omit<Entry,'body_md'>;
-const mem=new Map<string,Entry>();
-if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1),s=samplePlanner[p.kind];mem.set(id,{id,kind:p.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:50':null,status:p.kind==='reflection'?'done':'planned',lesson_id:sampleLessonId,revision:2});});
+const mem=new Map<string,Entry>(),created=new Map<string,string>();
+if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1),s=samplePlanner[p.kind];mem.set(id,{id,kind:p.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:50':null,status:p.kind==='reflection'?'done':'planned',lesson_id:sampleLessonId,revision:2});created.set(id,new Date().toISOString());});
 function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/planner'+p,m,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},15000,signal);}
 
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
@@ -25,7 +25,8 @@ export const plannerApi={
   const {id,kind,title_md,body_md,category_md,tags_md,scheduled_date,start_time,end_time,status,lesson_id,revision}=e;
   const v={kind,title_md,body_md,category_md,tags_md,scheduled_date,start_time,end_time,status,lesson_id};
   if(!demo)return (await call<{entry:Entry}>(revision?'/'+id:'',revision?'PUT':'POST',revision?{...v,revision}:{...v,id})).entry;
-  const old=mem.get(id);if((old?.revision||0)!==revision)throw new ApiError(409,'revision_conflict');const next={...v,id,revision:revision+1};mem.set(id,next);return {...next};
+  const old=mem.get(id);if((old?.revision||0)!==revision)throw new ApiError(409,'revision_conflict');const next={...v,id,revision:revision+1};mem.set(id,next);if(!old)created.set(id,new Date().toISOString());return {...next};
  },
- async remove(e:Entry){if(!demo){await call('/'+e.id,'DELETE',{revision:e.revision});return;}if(mem.get(e.id)?.revision!==e.revision)throw new ApiError(409,'revision_conflict');mem.delete(e.id);}
+ async remove(e:Entry){if(!demo){await call('/'+e.id,'DELETE',{revision:e.revision});return;}if(mem.get(e.id)?.revision!==e.revision)throw new ApiError(409,'revision_conflict');mem.delete(e.id);created.delete(e.id);}
 };
+export function demoPlannerAnalytics(){if(!demo)throw Error('demo_only');return [...mem.values()].map(r=>({kind:r.kind,category:r.category_md,created_at:created.get(r.id)??null}));}

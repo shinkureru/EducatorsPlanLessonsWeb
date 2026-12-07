@@ -5,13 +5,13 @@ test('analytics uses owner-scoped complete counts, dates, registered empty categ
  const {db,sql}=setup();
  sql.exec("INSERT INTO lessons(id,owner_id,title_md,body_md,category_md,created_at) VALUES ('a','a','私人標題','秘密正文','閱讀',datetime('now')),('b','b','其他帳號','秘密正文','他人',datetime('now')),('c','a','舊教案','','閱讀',datetime('now','-40 days')); INSERT INTO resources(id,owner_id,kind,title_md,category_md) VALUES ('r','a','film','私人影片','作文'); INSERT INTO planner_entries(id,owner_id,kind,title_md,category_md) VALUES ('p','a','worksheet','私人學習單',''); INSERT INTO note_history(owner_id,id,slot,body_md,created_at) VALUES ('a','n','home','私人筆記',NULL); INSERT INTO workspace_categories(owner_id,names_json,revision) VALUES ('a','[\"閱讀\",\"未準備分類\"]',1);");
  const response=await handleAnalytics(new Request(origin+'/api/analytics'),db,'a');const data=await response.json();
- assert.equal(data.dayBasis,'UTC');assert.deepEqual(data.registeredCategories,['閱讀','未準備分類']);
- assert.deepEqual(data.groups.find(x=>x.kind==='lesson'),{kind:'lesson',category:'閱讀',total:2,last7:1,last30:1,unknown:0});
- assert.deepEqual(data.groups.find(x=>x.kind==='note'),{kind:'note',category:null,total:1,last7:0,last30:0,unknown:1});
+ assert.equal(data.dayBasis,'UTC');assert.match(data.asOf,/^\d{4}-\d{2}-\d{2}$/);assert.deepEqual(data.registeredCategories,['閱讀','未準備分類']);
+ assert.deepEqual(data.groups.find(x=>x.kind==='lesson'),{kind:'lesson',category:'閱讀',total:2,last7:1,last30:1,month:1,unknown:0});
+ assert.deepEqual(data.groups.find(x=>x.kind==='note'),{kind:'note',category:null,total:1,last7:0,last30:0,month:0,unknown:1});
  assert.equal(data.groups.reduce((n,x)=>n+x.total,0),5);assert.equal(data.days.reduce((n,x)=>n+x.total,0),3);
  assert.ok(!/私人|秘密|他人|其他帳號/.test(JSON.stringify(data)));
  const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b')).json();assert.equal(other.groups.length,1);assert.equal(other.groups[0].category,'他人');assert.equal(other.registeredCategories,null);
- const empty=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'empty')).json();assert.deepEqual(empty,{dayBasis:'UTC',groups:[],days:[],registeredCategories:null});
+ const empty=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'empty')).json();assert.deepEqual(empty,{dayBasis:'UTC',asOf:data.asOf,groups:[],days:[],registeredCategories:null});
 });
 test('analytics is read-only, authenticated, account pinned and no-store',async()=>{
  const {db}=setup(),env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db};

@@ -17,6 +17,7 @@
 - src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；CategorySelect active 控制訂閱與讀取，回頁刷新分類。EditDialog 與 EditorMore/MoreActions 以 active 控制通知、暫態計時器、選單監聽及顯示用連線訂閱。跨功能元件不得靜態依賴完整功能頁。
 - src/components（持續逐批）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/backup.ts、BackupPanel.tsx：備份流程與設定介面；src/lib/backupValidation.mjs 負責 ZIP 格式、容量、分類合併的純驗證，分類操作重用 categoryCatalog，不另建資料通道。
+- scripts/browser-smoke.mjs：保留整體動效與載入門檻，新增 AURORA_PHASE_METRICS 與 NOTE_LOAD_PHASE_METRICS 分段診斷；src/style.css 的 theme-reveal 範圍暫停控制項重複 transitions，不改平常樣式。
 - src/motion.ts：既有動效入口；src/motion/interruptions.mjs：共用暫態動畫中斷監聽生命週期，獨立單元測試，不依賴 React 或功能頁。主題與字型外框責任後續漸進整理。
 - src/lib/listFilters.mjs：教案正規化搜尋條件與分頁 identity；src/lib/calendar.mjs：民用日期與穩定週／月區間，Planner 以實際區間作為清單依賴。
 - src/lib/readCoordinator.mjs、apiClient.ts：清單 metadata GET 共用、10秒/32項快取、消費者 AbortSignal 與最後消費者中斷傳輸；非清單交易不加入共用取消。各清單及關聯教案選項 Effect 負責 consumer cleanup。

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.9｜分類讀取與低速網路回饋
+更新：2026-12-07｜v0.10.10｜主題動畫與分段效能診斷
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -415,3 +415,10 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 自選小批：apiClient 非共用 GET 也傳 consumerSignal 給 load，讀取解析後再確認取消；分類 getCategories 可選傳 signal，CategorySelect active/refresh cleanup、CategorySettings refresh/unmount cleanup 各自取消獨立 GET；不取消分類 PUT、備份、附件、明細或其他寫入。保留原 session pin、timeout、快取範圍、重試規則（分類 GET 無自動重試）與 revision CAS。CategorySelect 讀取中只停用分類、不阻塞正文，顯示明確 status；失敗不清空上次成功選項但仍 disabled，保留既有分類 fallback，重試成功才允許選取；不新增分類 TTL 或持久快取。設定區塊 aria-busy 反映讀寫狀態。無新增套件、CSS、API/schema、資料格式或正式部署。
 - Production mock Chromium 新增 CATEGORY_READ_METRICS：server 故意保持編輯器及設定頁各一個分類 GET，確認離頁/卸載實際 close、零重試、讀取中正文可編輯、失敗選項保留不可選、手動重試取得新分類；320/390/768/1440px 檢查溢出與草稿內容。保留原 Activity、背景監聽、清單共享取消、收藏、選檔、資安、容量、動畫及響應式驗收。CI 以本 PR 為準，未實測新版真機效能；使用者自行 Merge。
 - 下一批依 CI 追蹤筆記首訪與主題動畫退步，優先量測分階段耗時，再做有依據的改善；每批更新響應式、順暢度、永久交接。
+
+## v0.10.10 主題動畫與分段效能診斷
+- PR #53 已 Merge main a147e96cc72afbaab478d5805026850c348f0dae；main Verify 47766542967 / Demo 47766542863 成功。job 146452907951 production JS303760/98203、CSS56012/12118、lazy JS295931/105898、lazy CSS3192/1375 bytes；staging lazy JS300284/108177。受限 shell3287/FCP3272/note499ms、fallback timeout526ms；CATEGORY_READ_METRICS abandoned2/cancelled2/retries0/manualRetryRecovered true、四尺寸通過；主題三輪混合 P95 67/67/83ms、max150/150/117ms，editor P95 17/max317ms、longTasks0；audit 0 vulnerabilities。相比上一批 note794→499ms、主題83/83/83→67/67/83ms，editor max283→317ms 退步。單次合成非因果，真機未驗收。
+- 自選保守小批：既有 style.css 已全域覆寫 glass backdrop-filter:none，無需再次移除；Aurora Sweep 兩張快照保留互補漸層遮罩、0.72秒曲線、ribbon、viewport pixel 上限、減少動態偏好、fallback 及所有中斷清理。只在 html[data-theme-reveal=sweep] 時暫停 button/a/quick-card 的一般 CSS transitions，避免新快照取得尚在改變的色彩/陰影、重複動畫；清除 dataset 後原 hover/active/側欄與正常動效恢復，不改平常配色、排版、兩張遮罩或視窗尺寸規則。無聲稱 GPU 合成或實際 FPS 改善；沒有新增依賴、API/schema 或資料格式變更。
+- 原 AURORA_MOTION_METRICS 混合明暗與側欄動效，不是單獨主題 P95。保留原完整 rAF 門檻，另外以同一 rAF 串流按 performance.now 邊界分出 darkSweep/collapse/expand/lightSweep 四段（AURORA_PHASE_METRICS），不包含跨界幀間隔，僅診斷含測試輪詢的耗時，非 GPU trace。Chromium 新增 snapshot control transition none、兩個 aurora-sweep 動畫存在、wheel 中斷後正常 transition 恢復的斷言。原減少動態、快速切換、手機/平板/桌機、溢出、草稿、安全及效能門檻不變。
+- NOTE_LOAD_PHASE_METRICS：原首訪 noteMs 保留；新增同源 Resource Timing，驗證首訪恰一次完成的 history request，記錄點擊至請求開始、首位元組（含排隊/連線/mock server 延遲）、傳輸與回應後到可見空清單（含輪詢）。不記錄正文/帳號、不新增 production telemetry、不預取私人資料。尚未確認具體筆記瓶頸，下一批依分段數據選擇改善；不因一次波動任意修改門檻。
+- 本批完整 CI、實際裝置 GPU/CPU/FPS 及正式雲端驗收仍待確認。使用者自行 Merge，不部署 Staging/Production。固定同步響應式、效能檢查與永久交接。

@@ -1,3 +1,5 @@
+import {validExactTag} from '../src/lib/tags.mjs';
+import {exactTagSQL} from './tags.mjs';
 import {coverageCTE,coursePredicate} from './courseCoverage.mjs';
 import {validDate,addDays} from '../src/lib/calendar.mjs';
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,21 +33,21 @@ export async function handlePlanner(req,db,owner){
  if(u.pathname!=='/api/planner'&&(!id||!ID.test(id)))return err(404,'not_found');
  if(req.method==='GET'){
   if(id){const e=await owned(db,id,owner);return e?json({entry:e}):err(404,'not_found');}
-  const kind=u.searchParams.get('kind'),q=u.searchParams.get('q')||'',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory');
-  if(exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!kinds.includes(kind)||enc.encode(q).length>256||q.includes('\u0000')||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
+  const kind=u.searchParams.get('kind'),q=u.searchParams.get('q')||'',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory'),exactTag=u.searchParams.get('exactTag');
+  if(exactTag!==null&&(kind==='calendar'||!validExactTag(exactTag))||exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!kinds.includes(kind)||enc.encode(q).length>256||q.includes('\u0000')||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
   const from=u.searchParams.get('from'),to=u.searchParams.get('to');
   const coverage=u.searchParams.get('coverage');
   if(coverage!==null){
-   if(kind!=='calendar'||exactCategory!==null||q||page!==1||!Object.hasOwn(coursePredicate,coverage)||!validDate(from)||!validDate(to)||to!==addDays(from,6))return err(400,'invalid_coverage');
+   if(kind!=='calendar'||exactCategory!==null||exactTag!==null||q||page!==1||!Object.hasOwn(coursePredicate,coverage)||!validDate(from)||!validDate(to)||to!==addDays(from,6))return err(400,'invalid_coverage');
    const items=await all(db,coverageCTE+' SELECT '+summary.split(',').map(c=>'p.'+c).join(',')+' FROM course_links JOIN planner_entries p ON p.id=course_links.course_id AND p.owner_id=? WHERE '+coursePredicate[coverage]+' ORDER BY p.scheduled_date,p.start_time IS NULL,p.start_time,p.id LIMIT 500',owner,from,to,owner,owner,owner);
    return json({items,hasMore:false});
   }
   if(from!==null||to!==null){
-   if(exactCategory!==null||kind!=='calendar'||!validDate(from)||!validDate(to)||to<from||to>addDays(from,41))return err(400,'invalid_range');
+   if(exactCategory!==null||exactTag!==null||kind!=='calendar'||!validDate(from)||!validDate(to)||to<from||to>addDays(from,41))return err(400,'invalid_range');
    const items=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND scheduled_date BETWEEN ? AND ? ORDER BY scheduled_date,start_time,id LIMIT 500',owner,kind,from,to);
    return json({items,hasMore:false});
   }
-  const rows=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND (? IS NULL OR category_md=?) AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,exactCategory,exactCategory,q,(page-1)*30);
+  const rows=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND (? IS NULL OR category_md=?) AND '+exactTagSQL+' AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,exactCategory,exactCategory,exactTag,exactTag,q,(page-1)*30);
   return json({items:rows.slice(0,30),hasMore:rows.length>30});
  }
  if((req.method==='POST'&&!id)||(req.method==='PUT'&&id)){

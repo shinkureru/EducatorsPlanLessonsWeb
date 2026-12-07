@@ -18,7 +18,7 @@ const empty=(slot:Slot):HistoryNote=>({id:crypto.randomUUID(),slot,body_md:'',re
 export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [rows,setRows]=useState<HistorySummary[]>([]),[more,setMore]=useState(false),[page,setPage]=useState(1),[input,setInput]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState<Slot|''>(slot==='focus'?'focus':'');
- const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[listError,setListError]=useState(''),[refresh,setRefresh]=useState(0);
+ const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[listError,setListError]=useState(''),[refresh,setRefresh]=useState(0);
  const lock=useRef(false),sequence=useRef(0);
  useEffect(()=>{const f=()=>{setPage(1);setRefresh(n=>n+1);};window.addEventListener(eventName,f);return()=>window.removeEventListener(eventName,f);},[]);
  useEffect(()=>{if(!active)return;const visible=()=>{if(!document.hidden)setRefresh(n=>n+1);};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[active]);

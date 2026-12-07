@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {readFileSync,readdirSync} from 'node:fs';import {courseRange} from '../src/lib/courseCoverage.mjs';
-import {handleAnalytics} from '../worker/analytics.mjs';import {createHandler} from '../worker/index.mjs';
+import {handleAnalytics} from '../worker/analytics.mjs';import {handlePlanner} from '../worker/planner.mjs';import {createHandler} from '../worker/index.mjs';
 const origin='https://lesson.example';
 function setup(){const sql=new DatabaseSync(':memory:');const dir=new URL('../migrations/',import.meta.url);for(const p of readdirSync(dir).filter(p=>p.endsWith('.sql')).sort())sql.exec(readFileSync(new URL(p,dir),'utf8'));const db={prepare(q){return{bind(...a){return{async all(){return{results:sql.prepare(q).all(...a)}}}}}},async batch(stmts){return Promise.all(stmts.map(s=>s.all()))}};return {db,sql};}
 test('analytics uses owner-scoped complete counts, dates, registered empty categories and no content',async()=>{
@@ -31,6 +31,18 @@ test('course coverage is owner-scoped, occurrence-based and limited to Taiwan up
  assert.equal(d.asOf,'2026-12-07');assert.deepEqual(d.coverage,{from:'2026-12-08',to:'2026-12-14',total:5,linked:3,missingMaterial:1,missingWorksheet:2});
  assert.ok(!/l1|l2|foreign|c1/.test(JSON.stringify(d.coverage)));
  const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b',now)).json();assert.deepEqual(other.coverage,{from:'2026-12-08',to:'2026-12-14',total:1,linked:1,missingMaterial:1,missingWorksheet:1});
+ const list=(filter,owner='a',extra={})=>handlePlanner(new Request(origin+'/api/planner?'+new URLSearchParams({kind:'calendar',from:d.coverage.from,to:d.coverage.to,coverage:filter,...extra})),db,owner);
+ for(const [filter,ids] of [['total',['c1','c3','c4','c5','c2']],['unlinked',['c4','c5']],['material',['c3']],['worksheet',['c1','c2']]]){
+  const response=await list(filter);assert.equal(response.status,200);const result=await response.json();
+  assert.deepEqual(result.items.map(x=>x.id),ids,filter);assert.equal(result.hasMore,false);assert.ok(result.items.every(x=>!('body_md' in x)&&!('owner_id' in x)));
+ }
+ assert.deepEqual((await (await list('material','b')).json()).items.map(x=>x.id),['c9']);
+ assert.deepEqual(await (await list('total','empty')).json(),{items:[],hasMore:false});
+ for(const [filter,extra] of [['toString',{}],['invalid',{}],['total',{kind:'worksheet'}],['total',{to:'2026-12-15'}],['total',{from:'2026-02-30'}],['total',{page:'2'}],['total',{exactCategory:''}],['total',{q:'x'}]])assert.equal((await list(filter,'a',extra)).status,400);
+ sql.exec("DELETE FROM resources WHERE id IN ('r1','r4')");
+ assert.deepEqual((await (await list('material')).json()).items.map(x=>x.id),['c1','c3','c2']);
+ const fresh=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',now)).json();assert.equal(fresh.coverage.missingMaterial,3);
+
 });
 
 test('category drilldown is exact before pagination across seven document kinds and owner scoped',async()=>{

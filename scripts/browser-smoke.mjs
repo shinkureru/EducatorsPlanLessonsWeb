@@ -11,7 +11,7 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
-let analyticsFault=false;const categoryQueries=[];
+let analyticsFault=false;const categoryQueries=[],courseQueries=[];
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
@@ -19,7 +19,7 @@ function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0
 const isFontRequest=path=>/\/assets\/(?:fonts-[^/]+\.(?:css|js)|[^/]+\.woff2?)$/i.test(path);
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
- const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(parsed.searchParams.has('exactCategory'))categoryQueries.push({path:fullPath,category:parsed.searchParams.get('exactCategory'),page:parsed.searchParams.get('page')});if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
+ const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(parsed.searchParams.has('coverage'))courseQueries.push({path:fullPath,filter:parsed.searchParams.get('coverage'),from:parsed.searchParams.get('from'),to:parsed.searchParams.get('to')});if(parsed.searchParams.has('exactCategory'))categoryQueries.push({path:fullPath,category:parsed.searchParams.get('exactCategory'),page:parsed.searchParams.get('page')});if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
  const path=demo?fullPath.slice(prefix.length):fullPath;
  if(path.startsWith('/api/')){
@@ -222,6 +222,13 @@ try{
   await size(1440,600);assert.equal(await ev("document.documentElement.scrollHeight>innerHeight&&getComputedStyle(document.documentElement).overflowY!=='hidden'"),true,'short desktop may naturally scroll');
   for(const [w,h] of [[320,640],[390,844],[768,1024]]){await size(w,h);await overflow();assert.equal(await visible('.analytics-counts'),true);assert.equal(await visible('.analytics-course'),true);}
   await size(390,844);await overflow();console.log('HOME_HEIGHT passed: no surplus scroll, short viewport remains scrollable');
+  await click('[data-course="total"]');await until(()=>visible('main .course-agenda'));
+  if(expectedCourse){await until(()=>ev("document.querySelector('.course-agenda .lesson-rows')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('.course-agenda .lesson-row').length===1"));await click('.course-agenda .lesson-row');await until(()=>visible('main .reader-panel .reader-body'));await route('/');}
+  else {await until(()=>visible('.course-agenda .collection-state[data-state="search"]'));await route('/');}
+  await until(()=>visible('[data-course="unlinked"]'));await click('[data-course="unlinked"]');await until(()=>visible('.course-agenda .collection-state[data-state="search"]'));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1280,900],[1440,900],[1920,1080]]){await size(w,h);await overflow();assert.equal(await visible('.course-agenda'),true);}
+  await textButton('回到行事曆');await until(()=>visible('.calendar-grid'));assert.equal(await visible('.course-agenda'),false);
+  await size(390,844);await route('/');await until(()=>visible('.analytics-counts'));console.log('COURSE_DRILLDOWN_DEMO passed: saved courses, zero result, clear and six widths');
   await route('/settings');await until(()=>visible('.category-form input'));
   const setCategoryName=async(value)=>{await ev(`(()=>{const e=document.querySelector('.category-form input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
   const hasCategory=name=>ev(`Array.from(document.querySelectorAll('.category-row>span')).some(x=>x.textContent===${JSON.stringify(name)})`);
@@ -712,6 +719,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  analyticsFault=true;await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/"]');await until(()=>visible('main .analytics-status [role="alert"]'));assert.equal(await visible('.analytics-counts'),false);
  analyticsFault=false;await click('.analytics-status button');await until(()=>visible('.analytics-counts'));assert.equal(await ev("document.querySelector('.analytics-count[data-kind=lesson] strong').textContent"),'0');
  await click('.category-stat[data-category="未準備分類"] .category-expand');await click('.category-stat[data-category="未準備分類"] [data-target="material"]');await until(()=>visible('main .category-scope'));await until(()=>categoryQueries.some(x=>x.path==='/api/resources'&&x.category==='未準備分類'&&x.page==='1'));await until(()=>visible('main .collection-state[data-state="search"]'));await click('main .category-scope');await until(()=>visible('main .collection-state[data-state="empty"]'));assert.equal(await visible('main .category-scope'),false);console.log('CATEGORY_DRILLDOWN_CLOUD passed: exact query, zero and clear');
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/"]');await until(()=>visible('[data-course="unlinked"]'));await click('[data-course="unlinked"]');await until(()=>visible('.course-agenda .collection-state[data-state="search"]'));
+ await until(()=>courseQueries.some(x=>x.path==='/api/planner'&&x.filter==='unlinked'&&x.from===courseRange().from&&x.to===courseRange().to));
+ assert.equal(await ev("location.search===''&&location.pathname==='/calendar'"),true,'coverage scope is not in navigation URL');
+ await click('.calendar-workspace>.section-heading .secondary');await until(()=>visible('.calendar-grid'));console.log('COURSE_DRILLDOWN_CLOUD passed: lazy precise query and return');
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/notes"]');await until(()=>visible('main .note-history-head'));
  // A stable calendar range should not re-read even after the 10-second metadata cache expires.
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await until(()=>ev("document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));

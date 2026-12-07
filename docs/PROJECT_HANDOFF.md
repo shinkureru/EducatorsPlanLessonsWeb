@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.16｜分析分類精準連動
+更新：2026-12-07｜v0.10.17｜逐堂課程缺口連動
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -498,3 +498,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 三種 list API 新增可選 exactCategory：null 無額外篩選，空字串僅未分類，其餘完整值（上限512 UTF8 bytes、拒NUL），不 trim、不用模糊搜尋，在 owner/kind 條件下參數化等值 SQL 再 LIMIT/OFFSET，既有 q/舊教案 category/tag/收藏可並用；Demo 同樣等值再分頁。行事曆 range 不接受此篩選，保持既有日期操作。分類查詢會出現在同源 API request query（不在瀏覽器導覽 URL），維持 no-store/session pin，無新增資料庫欄位或套件。
 - 新增真實 SQLite 七種文件跨 owner、31 筆分頁、空分類、相似分類、特殊字元/超長/NUL；Chromium Demo 七路由/零筆/清除/不寫 history/六尺寸與正式 mock 確認 exactCategory GET 及清除。原首屏5000/筆記2500/FCP5000、初始/lazy 容量與所有功能 gates 保留。尚未執行完整專案 CI/真機，使用者自行 Merge。逐堂課程缺口精準連動、統計活動日期台灣化與標籤分析尚未實作；下一批優先逐堂課程篩選並持續逐頁密度與渲染優化。
 - 提交前檢查補齊七類 Worker 整合測試所需的 FILES 空替身；資源 GET 不使用 bucket，維持正式路由原 storage configuration gate。尚未執行完整專案 CI。
+
+## v0.10.17 逐堂課程缺口精準連動
+- PR #60 已 Merge main a64b5ba90508710223b5682901288e1f3b301a6d；Verify 47843867060/job146714326231、Demo47843867263 成功，112/112 單元、三環境容量與既有 gates 通過。Production lazy JS278175/102656、Demo275699/103517、Staging282297/104802 raw/gzip bytes；Staging 餘5198B。首屏3309/FCP3264/note641ms、aggregate GET 1、shell後590ms；editor P95 17/max300ms/longTasks0。相較前批 shell3255、FCP3232、editor max183ms 退步，analytics603→590、note不變；不可由單次合成推論因果，待續追蹤，真機未驗收。
+- 首頁四項課程統計改按鈕，傳入 React 記憶體 scope {from,to,filter}，不放 URL/history/storage；清除、離開行事曆或帳號 changed 移除。使用點擊時顯示的台灣七日日期快照，跨午夜不偷偷改期間；回首頁重取。一般行事曆模式/選日仍保留；篩選狀態用自然捲動的緊湊日期／時間／標題清單，直接開啟原課程 reader/editor，可重新載入、回一般行事曆；未關聯不代表未備課。保存/刪除既有 refresh 保留，課程離開條件後重新查詢會移出清單。
+- 既有 /api/planner GET 加 coverage=total/unlinked/material/worksheet，只接受 calendar、7日合法範圍、page1、無其他查詢或 exactCategory；owner-scoped 共用 worker/courseCoverage.mjs CTE 與 aggregate 完全同一判斷，白名單 predicate、去重素材 JOIN、500上限（既有 calendar 每 owner 限500）。回傳既有 summary 不含正文或 owner，首頁仍單一 GET/無 ID，不額外預取清單；Demo 按需 dynamic import resource metadata，同 demoCourseLinks 計數/篩選。useCollectionRead 以 requestedKey 避免切換查詢時一幀顯示舊結果，原同 key 保留、AbortSignal cleanup 與草稿機制不變。
+- 新增 SQLite 四種篩選與聚合一致性、跨 owner、錯誤參數、刪素材刷新、空結果；純模型 Demo IDs/flags；Chromium Demo 正數（seed 在範圍時）／零筆／reader／清除／六尺寸、cloud mock coverage query/URL。原效能、容量、安全、響應式 gates 保留；未新增套件或 migration，完整 CI/真機尚待確認，未部署。下一批統一活動統計台灣時區，之後標籤與逐頁密度精修。尚無從缺口清單直接建立關聯教材/學習單的捷徑。

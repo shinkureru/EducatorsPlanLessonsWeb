@@ -2,6 +2,7 @@
 本文件是逐批遷移的方向，不是已完成的大規模搬移。避免同一批同時改路徑、功能和資料格式。
 
 ## 現況與目標
+- worker/courseCoverage.mjs 與 src/lib/courseCoverage.mjs：聚合與逐堂 coverage 清單共用關聯判斷，planner GET 僅於選擇首頁課程統計後依七日 scope 讀取摘要；App 記憶體 courseScope、Planner course-agenda 與一般月/週曆切換。
 - App categoryScope 與 components/CategoryScope.tsx：首頁分類到七種文件清單的記憶體導覽，exactCategory 由三個 list API 在分頁前精確匹配；不寫入導覽網址或永久儲存。
 - src/lib/courseCoverage.mjs：台灣七日民用日期、coverage 驗證、Demo 同源計算；worker/analytics.mjs 同一 owner 聚合查詢加入課程關聯計數。
 - src/lib/useCollectionRead.ts、useLinkedLessons.ts：共用清單／關聯教案讀取、debounce 與草稿守護，保留各頁的 key、refresh、取消及筆記特例。apiClient 的 readUncachedJson 供 Staging 固定量測，無快取／重試。

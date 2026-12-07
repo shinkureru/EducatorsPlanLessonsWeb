@@ -670,6 +670,34 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await route('/');await route('/resources');await openSample();assert.equal(await ev("Array.from(document.querySelectorAll('main .attachment-tile')).some(x=>x.textContent.includes('閱讀角空間與動線.png'))"),false,'deleted seed must not resurrect on re-entry');
 
   for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();assert.equal(await visible('.mobile-tabbar'),w<=600);assert.equal(await ev("document.querySelector('.right-panel')===null"),true);assert.equal(await ev("['.workspace','.main','.content','.sidebar','.nav-scroll'].every(s=>{const e=document.querySelector(s);return !e.getClientRects().length||!['auto','scroll'].includes(getComputedStyle(e).overflowY)||e.scrollHeight<=e.clientHeight+1;})"),true,'no nested vertical layout scrolling');}
+  // Content density is checked on every actual collection and settings route, using the same live UI.
+  const densityGeometry=()=>ev("(()=>{const main=document.querySelector('main'),visible=e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden',rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height}},find=s=>Array.from(main.querySelectorAll(s)).find(visible),list=find('.collection-list'),setting=find('.settings'),primary=find('.collection-list .primary')||find('.settings-quick .secondary'),first=find('.collection-list .lesson-row,.collection-list .collection-state .collection-copy,.calendar-grid,.settings .category-form input'),header=find('.page-heading'),nav=document.querySelector('.mobile-tabbar'),fold=visible(nav)?nav.getBoundingClientRect().top:innerHeight;return {route:main.dataset.route,viewport:innerWidth,fold,primary:primary&&rect(primary),first:first&&rect(first),heading:rect(header),nested:[main,main.querySelector('.content'),list,setting].filter(Boolean).some(e=>['auto','scroll'].includes(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1),eyebrow:visible(header.querySelector('.eyebrow'))}})()");
+  const densityResults=[];
+  for(const path of ['/notes','/lessons','/resources','/films','/calendar','/worksheets','/ideas','/templates','/reflection','/settings']){
+   await size(390,844);await route(path);
+   await until(()=>visible(path==='/settings'?'.category-form input':'main .collection-list'));
+   await until(async()=>{const g=await densityGeometry();return !!g.first&&!!g.primary});
+   for(const [w,h] of [[320,640],[390,844],[768,1024],[1280,900],[1440,900],[1920,1080]]){
+    await size(w,h);await overflow();
+    await ev('window.scrollTo({top:0,behavior:"instant"})');await wait(80);
+    const g=await densityGeometry();assert.ok(g.primary&&g.first&&!g.nested&&!g.eyebrow,'content-first controls and one document scroll '+JSON.stringify(g));
+    assert.ok(g.primary.bottom<=g.fold+1,'primary action above fold '+JSON.stringify(g));
+    // A 320px phone can naturally scroll for filters; larger viewports must show the start of the content.
+    if(w>=390)assert.ok(g.first.top<g.fold,'first content above fold '+JSON.stringify(g));
+    if(w<=900)assert.ok(g.primary.height>=44,'touch target '+JSON.stringify(g));
+    densityResults.push({path,width:w,firstTop:Math.round(g.first.top),primaryBottom:Math.round(g.primary.bottom),fold:Math.round(g.fold)});
+   }
+   if(path==='/settings'){const groups=await ev("Array.from(document.querySelectorAll('.settings-quick>section')).map(e=>({top:e.getBoundingClientRect().top,left:e.getBoundingClientRect().left}))");assert.equal(groups.length,2);assert.ok(Math.abs(groups[0].top-groups[1].top)<=1&&groups[0].left<groups[1].left,'settings controls share desktop row');}
+  }
+  console.log('COLLECTION_DENSITY '+JSON.stringify(densityResults));
+  // Measure the reader's actual text/toolbar alignment without changing body typography or testing by snapshots alone.
+  await route('/lessons');await until(()=>visible('main .collection-list .lesson-row'));await openSample();
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1280,900],[1440,900],[1920,1080]]){
+   await size(w,h);await overflow();
+   const g=await ev("(()=>{const p=document.querySelector('main .reader-panel:not(.reader-behind)'),r=s=>{const b=p.querySelector(s).getBoundingClientRect();return {left:b.left,right:b.right,top:b.top}},body=p.querySelector('.reader-body .markdown');return {toolbar:r('.reader-toolbar'),title:r('.reader-title'),meta:r('.reader-meta'),body:r('.reader-body .markdown'),font:parseFloat(getComputedStyle(body).fontSize),nested:['auto','scroll'].includes(getComputedStyle(body).overflowY)&&body.scrollHeight>body.clientHeight+1}})()");
+   assert.ok([g.toolbar,g.title,g.meta].every(r=>Math.abs(r.left-g.body.left)<=2&&Math.abs(r.right-g.body.right)<=2)&&!g.nested&&g.font>=17,'aligned readable document column '+JSON.stringify(g));
+  }
+  console.log('READER_DENSITY passed: common toolbar/title/meta/body column, six widths, readable type and natural scroll');
   // A CDP reload acknowledgement is not a completed navigation. First settle
   // the hash route, then prove the document was actually replaced before reading it.
   await cdp('Page.navigate',{url:url+'#/lessons'});

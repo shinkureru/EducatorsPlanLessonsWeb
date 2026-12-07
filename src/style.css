@@ -198,3 +198,66 @@ html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:li
 /* Fit the desktop dashboard naturally; keep document overflow available for smaller windows. */
 @media(min-width:901px){[data-route="/"] .content{padding-block:20px}[data-route="/"] .page-heading{margin-bottom:16px}[data-route="/"] .hero{padding:18px 26px;min-height:170px;margin-bottom:12px}[data-route="/"] .section-heading{margin:16px 0 10px}[data-route="/"] .quick-card{min-height:64px;padding-block:10px}}
 .category-scope.secondary{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+
+/* v0.10.21 — content-first density: shared collections, document readers and workspace settings.
+   Only natural document scrolling; no hidden content or fixed list height. Preserve touch targets. */
+@media screen{
+ .main:not([data-route="/"]) .content{padding-top:18px}
+ .main:not([data-route="/"]) .page-heading{margin-bottom:12px}
+ .main:not([data-route="/"]) .page-heading .eyebrow{display:none}
+ .main:not([data-route="/"]) .page-heading p{margin-top:3px}
+ .main:not([data-route="/"]) .demo-banner{margin-bottom:10px}
+ .lesson-library,.note-history{gap:8px}
+ .lesson-library>.workspace-privacy{margin:0;font-size:12px}
+ .collection-list.glass-section{padding:clamp(12px,1.5vw,16px)}
+ .collection-list>.section-heading{margin:0 0 10px;flex-wrap:wrap;gap:8px}
+ .collection-list .lesson-filters{gap:6px}
+ .collection-list .lesson-rows{margin-top:10px;gap:6px}
+ .collection-list .lesson-row{min-height:54px;padding:8px 12px;gap:9px}
+ .collection-list .lesson-row-text small{margin-top:2px}
+ .collection-list .lesson-pagination{margin-top:9px}
+ .collection-list:not(.calendar-workspace) .collection-state{min-height:0;margin:10px 0 0;padding:12px;gap:10px;flex-direction:row;text-align:left;justify-content:flex-start;align-items:center;flex-wrap:wrap}
+ .collection-list:not(.calendar-workspace) .collection-copy{flex:1 1 180px;max-width:none;gap:3px}
+ .collection-list:not(.calendar-workspace) .collection-icon{width:36px;height:36px;border-radius:10px}
+ .collection-list:not(.calendar-workspace) .collection-state .secondary{flex:none}
+ .note-collection .note-history-head{margin-bottom:12px}
+ .note-collection .section-heading{margin:0 0 8px}
+ .note-collection .note-query-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+ .note-collection .note-search{flex:1 1 300px;min-width:0;margin:0}
+ .note-collection .note-filters{margin:0;gap:5px}
+ .note-rows{gap:6px}
+ .lesson-library[data-reading=true]>.reader-panel,.note-reader{max-width:48rem;padding:clamp(12px,1.6vw,20px)}
+ .reader-panel>.read-document{gap:10px;padding:0}
+ .reader-panel>.read-document :is(.reader-title,.reader-meta,.reader-tags,.reader-body){width:100%;margin-inline:0}
+ .reader-panel .reader-body,.note-reader .markdown{padding-top:8px}
+ .reader-panel .reader-body .markdown,.note-reader .markdown{max-width:none}
+ .reader-panel>.reader-toolbar,.note-reader>.reader-toolbar{padding-bottom:8px;margin-bottom:10px}
+ .note-reader{gap:10px}
+ .note-reader>.reader-toolbar{margin-bottom:0}
+ .reader-panel .reader-outline,.note-reader .reader-outline{margin-bottom:12px;padding:7px 10px}
+ .reader-panel>.reader-end,.note-reader>.reader-end{margin-top:12px;padding-top:10px}
+ .settings{gap:12px;justify-items:stretch;padding:clamp(12px,1.6vw,18px)}
+ .settings-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .settings-quick>section{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;padding:10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--editor)}
+ .settings-account{display:grid;gap:5px;border-top:1px solid var(--line);padding-top:10px;min-width:0}
+ .settings .category-settings{width:100%;max-width:none}
+ .backup-panel{margin-top:10px}
+}
+@media screen and (max-width:900px){
+ .main:not([data-route="/"]) .content{padding-top:12px}
+ .collection-list .lesson-row{min-height:54px}
+ .collection-list:not(.calendar-workspace) .collection-state .secondary{min-height:44px}
+ .note-collection .note-search input{min-height:44px}
+ .reader-panel .reader-outline>summary,.note-reader .reader-outline>summary{min-height:44px}
+}
+@media screen and (max-width:600px){
+ .main:not([data-route="/"]) .page-heading h1{font-size:24px}
+ .collection-list:not(.calendar-workspace) .collection-icon{display:none}
+ .collection-list:not(.calendar-workspace) .collection-state{gap:6px}
+ .note-collection .note-query-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ .note-collection .note-search{min-width:0;flex-wrap:nowrap}
+ .note-collection .note-filters{gap:4px}
+ .settings-quick{grid-template-columns:minmax(0,1fr)}
+ .settings-quick>section{padding:8px}
+ .reader-panel>.read-document{gap:8px}
+}

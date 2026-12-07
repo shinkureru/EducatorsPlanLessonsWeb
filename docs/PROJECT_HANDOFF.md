@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.18｜統計日期台灣時區統一
+更新：2026-12-07｜v0.10.19｜關聯素材快捷建立
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -510,3 +510,8 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #61 已 Merge main dffa83db9ae4a4e2f6936d5f51fabbfb1d8e24c6；Verify 47847098660、Demo 47847098668 成功。細部效能／容量數據未在本次重新擷取。
 - 統計以現代台灣民用日期 UTC+8 為基準（非裝置時區）：Worker D1 date(created_at,'+8 hours')、Demo 共用 taiwanDay、近期課程同一 now 的 range.from；近7/30天含今天，本月獨立日界線，未知建立日期不算新增。原 UTC 儲存時間、民用排課日期、owner 隔離、單一 GET、no-store 及既有 scope 快照不變。API dayBasis 改 Asia/Taipei，舊 UTC 或 coverage.from 不一致 payload 會拒絕；Worker 與前端需同版部署。首頁標明台灣時間，沒有新增畫面區塊或套件，無 migration。
 - 新增純模型與 SQLite 跨午夜／月份／7及30日界線／未知日期／明示 offset／跨年閏日驗證；瀏覽器 mock 同步新格式及首頁標籤驗收。保留原效能、資安、容量、響應式 gates。完整 CI 與真機待確認，不自行 Merge 或部署。下一批優先從課程缺口快捷建立關聯教材與學習單，其後標籤／長期教學主題分析、逐頁空間密度精修。
+
+## v0.10.19 關聯教材與學習單快捷建立
+- PR #62 已 Merge main 804f486de671c3fbb2353cb176bc851b50a60d9c；PR Verify 47851089593、main Verify 47852056201、Demo 47852055990 均成功。細部效能與容量數據未重新擷取。
+- 首頁無關聯教材／學習單數字進入原七日課程篩選；僅在對應缺口且有已儲存 lesson_id 的列顯示新增教材／學習單按鈕，與課程 reader 分離、非巢狀按鈕，窄版自然換行。直接導航既有目的頁並開啟新 UUID 未儲存草稿、預帶 lesson_id，標題及正文維持原本 starter，不寫入資料庫、不將 ID 放 URL/history/storage。目的頁若已有編輯或忙碌操作，保留原稿且捷徑只可在完成後明確點擊，不自動覆蓋/重播；可取消捷徑，離頁或連線非 ready/demo 清除未處理請求。已開草稿仍遵循原草稿守護與客製確認。使用點擊時已保存課程關聯快照；若教案被刪除，原正式 API owner/lesson_id 原子驗證會拒絕保存；不額外預讀正文或自動重關聯。
+- 正式資源與規劃 API、owner/session pin、安全檢查、附件、schema 不變；首頁仍單一 GET。Demo 新增操作驗收：第二教案新排課、預帶教案選項、取消不寫入、兩種保存後缺口歸零、四尺寸及無 API；保留既有容量/效能/響應式 gates。完整 CI、真機與目的頁舊草稿衝突實機驗收待確認，無新增套件或 migration，未自行 Merge 或部署。下一批標籤與長期教學主題分析，之後逐頁密度及持續效能精修。

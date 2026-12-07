@@ -16,3 +16,6 @@ main[data-route="/calendar"] .page-heading{margin-bottom:12px}
 .calendar-agenda .collection-state .secondary{min-height:40px}
 @media(max-width:600px){.calendar-board{gap:10px}.calendar-picker,.calendar-agenda{flex-basis:100%}.calendar-agenda .collection-state .secondary{min-height:44px}}
 .course-agenda>.section-heading{flex-wrap:wrap}.course-agenda .lesson-row-text{min-width:0}.course-agenda .lesson-row-text small{white-space:normal;overflow-wrap:anywhere}
+
+.course-action-row{display:flex;align-items:center;gap:8px;min-width:0}.course-action-row .lesson-row{flex:1;min-width:0}.course-create{flex:none;white-space:nowrap;min-height:44px}.linked-create-pending{flex-wrap:wrap}
+@media(max-width:480px){.course-action-row{flex-wrap:wrap;gap:4px}.course-action-row .lesson-row{flex-basis:100%}.course-create{margin-left:auto}}

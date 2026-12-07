@@ -10,11 +10,11 @@ export {demo};
 const records=new Map<string,Lesson>();
 const now=()=>new Date().toISOString();
 if(publicDemo){records.set(sampleLesson.id,{...sampleLesson,created_at:now(),updated_at:now()});records.set(sampleExtraLesson.id,{...sampleExtraLesson,created_at:'2026-11-25T08:00:00Z',updated_at:'2026-11-26T08:00:00Z'});}
-function call<T>(path:string,method='GET',body?:unknown):Promise<T>{return jsonRequest<T>('/api/lessons'+path,method,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},12000);}
+function call<T>(path:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/lessons'+path,method,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},12000,signal);}
 
 export const lessonApi={
- async list(f:Filters):Promise<{items:Summary[];hasMore:boolean}>{
-  if(!demo)return call('?'+new URLSearchParams({q:f.q,category:f.category,tag:f.tag,page:String(f.page)}));
+ async list(f:Filters,signal?:AbortSignal):Promise<{items:Summary[];hasMore:boolean}>{
+  if(!demo)return call('?'+new URLSearchParams({q:f.q,category:f.category,tag:f.tag,page:String(f.page)}),'GET',undefined,signal);
   const found=[...records.values()].filter(x=>[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(f.q.toLowerCase())&&(!f.category||x.category_md===f.category)&&(!f.tag||x.tags_md.toLowerCase().includes(f.tag.toLowerCase()))).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
   return {items:found.slice((f.page-1)*30,f.page*30).map(({body_md:_,...x})=>x),hasMore:found.length>f.page*30};
  },

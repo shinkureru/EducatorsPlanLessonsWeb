@@ -655,7 +655,13 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.ok(Number.isFinite(timing.fontWaitMs)&&timing.fontWaitMs>=0&&['ready','deadline','timeout','error'].includes(timing.fontReason),'font wait telemetry');
  if(timing.fontReason==='deadline')assert.equal(requests.slice(initialRequestIndex).filter(isFontRequest).length,0,'expired font deadline leaves bandwidth for the note route');
  const fcp=timing.paint.find(p=>p.name==='first-contentful-paint')?.ms;
- assert.ok(shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000,'throttled startup and note-list regression budget');
+ const startupWithinBudget=shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000;
+ if(!startupWithinBudget){
+  // Capture additional diagnostics after the measured window; never change the budget or retry a failing sample.
+  const details=await ev("(()=>{const n=performance.getEntriesByType('navigation')[0];const fields=['fetchStart','requestStart','responseStart','responseEnd','domInteractive','domContentLoadedEventStart','domContentLoadedEventEnd','domComplete','loadEventEnd'];return {navigation:Object.fromEntries(fields.map(k=>[k,Math.round(n[k])])),timeOrigin:performance.timeOrigin,resources:performance.getEntriesByType('resource').filter(e=>{const p=new URL(e.name).pathname;return p.startsWith('/assets/')||p==='/theme-init.js'||p==='/api/session';}).map(e=>({path:new URL(e.name).pathname,initiator:e.initiatorType,start:Math.round(e.startTime),request:Math.round(e.requestStart),firstByte:Math.round(e.responseStart),end:Math.round(e.responseEnd),transferBytes:e.transferSize})),fontStatus:document.documentElement.dataset.fontStatus,fontReason:document.documentElement.dataset.fontReason};})()");
+  console.log('STARTUP_BUDGET_DIAGNOSTICS '+JSON.stringify({shellMs,noteMs,fcp,details}));
+ }
+ assert.ok(startupWithinBudget,'throttled startup and note-list regression budget');
  assert.equal(historyScopes.includes('focus'),false,'notes initially query both sources once');assert.equal(requests.includes('/api/inventory'),false,'backup must not fetch on homepage');await overflow();
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});await cdp('Emulation.setCPUThrottlingRate',{rate:1});
  await ev("Array.from(document.querySelectorAll('main .note-filters button')).find(b=>b.textContent.trim()==='快速筆記').click()");await until(()=>visible('main .note-history .skeleton-list'));assert.equal(await visible('.jelly-overlay'),false,'loading must not block screen');await until(()=>visible('main .note-history .empty-lessons'));assert.equal(historyScopes.includes('focus'),true);await overflow();

@@ -1,0 +1,34 @@
+/* Shared lazy collection density rules. The shell and homepage do not load collection-specific CSS. */
+@media screen{
+ .lesson-library,.note-history{gap:8px}
+ .lesson-library>.workspace-privacy{margin:0;font-size:12px}
+ .collection-list.glass-section{padding:clamp(12px,1.5vw,16px)}
+ .collection-list>.section-heading{margin:0 0 10px;flex-wrap:wrap;gap:8px}
+ .collection-list .lesson-filters{gap:6px}
+ .collection-list .lesson-rows{margin-top:10px;gap:6px}
+ .collection-list .lesson-row{min-height:54px;padding:8px 12px;gap:9px}
+ .collection-list .lesson-row-text small{margin-top:2px}
+ .collection-list .lesson-pagination{margin-top:9px}
+ .collection-list:not(.calendar-workspace) .collection-state{min-height:0;margin:10px 0 0;padding:12px;gap:10px;flex-direction:row;text-align:left;justify-content:flex-start;align-items:center;flex-wrap:wrap}
+ .collection-list:not(.calendar-workspace) .collection-copy{flex:1 1 180px;max-width:none;gap:3px}
+ .collection-list:not(.calendar-workspace) .collection-icon{width:36px;height:36px;border-radius:10px}
+ .collection-list:not(.calendar-workspace) .collection-state .secondary{flex:none}
+ .note-collection .note-history-head{margin-bottom:12px}
+ .note-collection .section-heading{margin:0 0 8px}
+ .note-collection .note-query-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+ .note-collection .note-search{flex:1 1 300px;min-width:0;margin:0}
+ .note-collection .note-filters{margin:0;gap:5px}
+ .note-rows{gap:6px}
+}
+@media screen and (max-width:900px){
+ .collection-list .lesson-row{min-height:54px}
+ .collection-list:not(.calendar-workspace) .collection-state .secondary{min-height:44px}
+ .note-collection .note-search input{min-height:44px}
+}
+@media screen and (max-width:600px){
+ .collection-list:not(.calendar-workspace) .collection-icon{display:none}
+ .collection-list:not(.calendar-workspace) .collection-state{gap:6px}
+ .note-collection .note-query-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ .note-collection .note-search{min-width:0;flex-wrap:nowrap}
+ .note-collection .note-filters{gap:4px}
+}

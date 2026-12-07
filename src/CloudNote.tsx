@@ -1,3 +1,4 @@
+import './collection-density.css';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';

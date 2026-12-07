@@ -1,3 +1,4 @@
+import './collection-density.css';
 import CategoryScope from './components/CategoryScope';
 import {useLinkedCreate,LinkedCreatePending} from './components/LinkedCreate';
 import type {LinkedCreate} from './components/LinkedCreate';

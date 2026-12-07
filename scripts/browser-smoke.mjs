@@ -10,6 +10,7 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
+let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
@@ -26,6 +27,10 @@ const server=createServer((req,res)=>{
   if(heldSearch&&path==='/api/lessons'&&req.method==='GET'&&parsed.searchParams.get('q')===heldSearch){
    const q=heldSearch;heldSearchStarts.push(q);const timer=setTimeout(()=>{if(!res.destroyed){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'test_hold_timeout'}));}},10000);
    res.on('close',()=>{clearTimeout(timer);if(!res.writableEnded)cancelledSearches.push(q);});return;
+  }
+  if(path==='/api/categories'&&req.method==='GET'){
+   if(holdCategories){heldCategoryStarts++;const timer=setTimeout(()=>{if(!res.destroyed){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'test_hold_timeout'}));}},10000);res.on('close',()=>{clearTimeout(timer);if(!res.writableEnded)cancelledCategories++;});return;}
+   if(categoryFault){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   }
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
@@ -652,6 +657,37 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.equal(await ev(`document.querySelector(${JSON.stringify(previewBody)}).value`),sampleMarkdown,'draft body retained after Activity hide/reveal');
  await ev("delete window.__activityPreview");
  console.log('MARKDOWN_ACTIVITY passed: four viewports, preview DOM retained and hidden, draft guard retained, edit mode and content restored');
+ // Category GETs are independent reads: editor cleanup and settings unmount cancel only their own request.
+ const categorySelector='dialog.edit-dialog[open] select[aria-label="分類"]';
+ const categoryEditor='dialog.edit-dialog[open]';
+ const categoryOptions=()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(categorySelector+' option')})).map(o=>o.value)`);
+ const categoryReady=()=>ev(`document.querySelector(${JSON.stringify(categorySelector)})?.getAttribute('aria-busy')==='false'&&!document.querySelector(${JSON.stringify(categorySelector)})?.disabled`);
+ const showMeta=async()=>{if(!await ev("document.querySelector('dialog.edit-dialog[open] .editor-meta')?.open"))await click(categoryEditor+' .editor-meta summary');await until(()=>visible(categorySelector));};
+ const categoryChange=()=>ev("window.dispatchEvent(new Event('lesson:categories-changed'))");
+ await until(categoryReady);await showMeta();
+ const originalOptions=await categoryOptions();assert.ok(originalOptions.includes('生命週期測試'));
+ holdCategories=true;await categoryChange();await until(()=>heldCategoryStarts===1);
+ await until(()=>ev(`document.querySelector(${JSON.stringify(categorySelector)})?.getAttribute('aria-busy')==='true'&&document.querySelector(${JSON.stringify(categorySelector)})?.disabled`));
+ assert.equal(await visible(categoryEditor+' .resource-control small[role="status"]'),true,'slow category feedback is visible');
+ assert.equal(await ev(`!document.querySelector(${JSON.stringify(previewBody)})?.disabled`),true,'slow category GET does not block body editing');
+ await overflow();
+ await browserRoute('/resources');await until(()=>cancelledCategories===1);await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
+ await browserRoute('/settings');await until(()=>heldCategoryStarts===2);
+ await until(()=>ev("document.querySelector('.category-settings')?.getAttribute('aria-busy')==='true'"));
+ await browserRoute('/resources');await until(()=>cancelledCategories===2);
+ await wait(350);assert.equal(heldCategoryStarts,2,'abandoned category GETs do not retry');
+ holdCategories=false;categoryFault=true;
+ const failedReadStart=categoryReads();
+ await browserRoute('/lessons');await until(()=>visible(categoryEditor));await showMeta();
+ await until(()=>visible(categoryEditor+' .resource-control button'));
+ assert.equal(categoryReads(),failedReadStart+1,'failed category read does not retry automatically');
+ assert.deepEqual(await categoryOptions(),originalOptions,'failed refresh retains old options for display only');
+ assert.equal(await ev(`document.querySelector(${JSON.stringify(categorySelector)})?.disabled`),true,'unconfirmed category options are not selectable');
+ categoryFault=false;categoryNames=['生命週期測試','重新取得分類'];
+ await click(categoryEditor+' .resource-control button');await until(categoryReady);assert.ok((await categoryOptions()).includes('重新取得分類'));
+ for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();assert.equal(await visible(categorySelector),true);assert.equal(await ev(`document.querySelector(${JSON.stringify(previewBody)}).value`),sampleMarkdown,'category cancellation and retry preserve body');}
+ await size(390,844);
+ console.log('CATEGORY_READ_METRICS '+JSON.stringify({abandoned:heldCategoryStarts,cancelled:cancelledCategories,retries:0,manualRetryRecovered:true,viewports:[320,390,768,1440]}));
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  await size(390,844);
  const draftValue=()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value");

@@ -1,7 +1,7 @@
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {explainOperation,invalidateLists} from './apiClient';
+import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
 import {lazy,memo,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Plus,Search,RefreshCw,ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
@@ -14,6 +14,7 @@ import type {Slot,HistoryNote,HistorySummary} from './workspaceApi';
 const Preview=lazy(()=>import('./MarkdownPreview'));
 const NoteEditor=lazy(()=>import('./features/notes/NoteEditor'));
 const eventName='lesson:notes-changed';
+const noteListError=()=> '無法載入筆記，請重新整理清單。';
 const time=(s:string|null)=>s?new Date(s).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'舊筆記 · 原始時間未知';
 const headline=(s:string)=>s.trim().split('\n')[0].replace(/^\s*[#>\-]+\s*/,'').slice(0,64)||'隨手記';
 const empty=(slot:Slot):HistoryNote=>({id:crypto.randomUUID(),slot,body_md:'',revision:0,created_at:null,updated_at:''});
@@ -24,15 +25,14 @@ const NoteRows=memo(function NoteRows({rows,selectedId,busy,loading,onOpen}:{row
 });
 export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
- const [rows,setRows]=useState<HistorySummary[]>([]),[more,setMore]=useState(false),[page,setPage]=useState(1),[input,setInput]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState<Slot|''>(slot==='focus'?'focus':'');
- const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[listError,setListError]=useState(''),[refresh,setRefresh]=useState(0);
- const lock=useRef(false),sequence=useRef(0);
+ const [page,setPage]=useState(1),[input,setInput]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState<Slot|''>(slot==='focus'?'focus':'');
+ const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
+ const lock=useRef(false);
  useEffect(()=>{const f=()=>{setPage(1);setRefresh(n=>n+1);};window.addEventListener(eventName,f);return()=>window.removeEventListener(eventName,f);},[]);
- useEffect(()=>{if(!active)return;const visible=()=>{if(!document.hidden)setRefresh(n=>n+1);};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[active]);
- useEffect(()=>{if(!active||input.trim()===query)return;const t=setTimeout(()=>{setQuery(input.trim());setPage(1);},350);return()=>clearTimeout(t);},[active,input,query]);
- const loadedKey=useRef(''),refreshSeen=useRef(refresh);const [retaining,setRetaining]=useState(false);
- useEffect(()=>{if(!active)return;const ac=new AbortController();if(refreshSeen.current!==refresh){refreshSeen.current=refresh;invalidateLists();}const key=JSON.stringify([filter,query,page]);setRetaining(loadedKey.current===key);const n=++sequence.current;setLoading(true);setListError('');void workspaceApi.listHistory(filter,query,page,ac.signal).then(r=>{if(n===sequence.current){loadedKey.current=key;setRows(r.items);setMore(r.hasMore);}}).catch(()=>{if(n===sequence.current)setListError('無法載入筆記，請重新整理清單。');}).finally(()=>{if(n===sequence.current)setLoading(false);});return()=>{sequence.current++;ac.abort();};},[active,filter,query,page,refresh]);
- useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[dirty]);
+ useDebouncedQuery(active,input,query,setQuery,setPage);
+ const load=useCallback((signal:AbortSignal)=>workspaceApi.listHistory(filter,query,page,signal),[filter,query,page]);
+ const {rows,more,loading,listError,retaining}=useCollectionRead(active,JSON.stringify([filter,query,page]),refresh,setRefresh,load,noteListError,true,true);
+ useDraftGuard(dirty);
  function changed(){window.dispatchEvent(new Event(eventName));}
  const run=useCallback((f:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,()=>'操作未確認，可能是連線、版本衝突或筆記數量上限。原稿保留，請先核對或匯出。',f),[]);
  function create(source:Slot=slot){rememberList();if(lock.current)return;setDraft(empty(source));setDirty(false);setError('');}

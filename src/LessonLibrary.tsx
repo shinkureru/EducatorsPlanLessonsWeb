@@ -1,9 +1,9 @@
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {explainOperation,invalidateLists} from './apiClient';
+import {useCollectionRead,useDraftGuard} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
-import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {BookOpen,Plus,Search,RefreshCw,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {Skeleton,PendingStatus} from './LoadingFeedback';
@@ -20,15 +20,14 @@ function describe(e:unknown){if(e instanceof ApiError){if(e.status===409)return 
 export default function LessonLibrary({active,notify}:{active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [filters,setFilters]=useState(emptyFilters),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[tag,setTag]=useState('');
- const [rows,setRows]=useState<Summary[]>([]),[more,setMore]=useState(false),[draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);
+ const [draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);
  const [editing,setEditing]=useState(false);const original=useRef<Draft|null>(null);
- const [listBusy,setListBusy]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[listError,setListError]=useState(''),[saved,setSaved]=useState('');
- const listSeq=useRef(0),lock=useRef(false),[refresh,setRefresh]=useState(0);
- useEffect(()=>{if(!active)return;const visible=()=>{if(!document.hidden)setRefresh(n=>n+1);};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[active]);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
+ const lock=useRef(false),[refresh,setRefresh]=useState(0);
  useEffect(()=>{if(!active)return;const t=setTimeout(()=>setFilters(f=>applyLessonFilters(f,search,category,tag)),350);return()=>clearTimeout(t);},[active,search,category,tag]);
- const loadedKey=useRef(''),refreshSeen=useRef(refresh);const [retaining,setRetaining]=useState(false);
- useEffect(()=>{if(!active)return;const ac=new AbortController();if(refreshSeen.current!==refresh){refreshSeen.current=refresh;invalidateLists();}const key=JSON.stringify(filters);setRetaining(loadedKey.current===key);const seq=++listSeq.current;setListBusy(true);setListError('');void lessonApi.list(filters,ac.signal).then(r=>{if(seq!==listSeq.current)return;loadedKey.current=key;setRows(r.items);setMore(r.hasMore);}).catch(e=>{if(seq===listSeq.current){setRows([]);setMore(false);setListError(describe(e));}}).finally(()=>{if(seq===listSeq.current)setListBusy(false);});return()=>{listSeq.current++;ac.abort();};},[active,filters,refresh]);
- useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
+ const load=useCallback((signal:AbortSignal)=>lessonApi.list(filters,signal),[filters]);
+ const {rows,more,loading:listBusy,listError,retaining}=useCollectionRead(active,JSON.stringify(filters),refresh,setRefresh,load,describe);
+ useDraftGuard(dirty);
  const canLeave=async()=>!dirty||await ask(discard());
  function change(k:keyof Pick<Draft,'title_md'|'body_md'|'category_md'|'tags_md'>,v:string){if(lock.current)return;setDraft(d=>d?{...d,[k]:v}:d);setDirty(true);setSaved('');}
  async function create(){rememberList();if(lock.current||!await canLeave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft(blank());setDirty(true);setSaved('');setError('');}

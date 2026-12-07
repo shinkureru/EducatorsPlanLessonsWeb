@@ -18,14 +18,17 @@ export async function authenticatedFetch(path:string,init:RequestInit={}):Promis
  if(r.type==='opaqueredirect'||[401,403].includes(r.status)||r.status===409&&r.headers.get('X-Lesson-Account-Changed')==='1'||getConnection().kind==='changed')throw connectionError();
  return r;
 }
-export async function jsonRequest<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>,timeout=15000,consumerSignal?:AbortSignal):Promise<T>{
- // Verify account before serving cached data. All writes still have exactly one attempt.
- consumerSignal?.throwIfAborted();if(!await sessionKey())throw connectionError();consumerSignal?.throwIfAborted();
- const load=async(signal?:AbortSignal)=>{signal?.throwIfAborted();const ac=new AbortController(),abort=()=>ac.abort(),timer=setTimeout(abort,timeout);signal?.addEventListener('abort',abort,{once:true});
+async function requestJson<T>(path:string,method:string,body:BodyInit|undefined,headers:Record<string,string>|undefined,timeout:number,signal?:AbortSignal):Promise<T>{signal?.throwIfAborted();const ac=new AbortController(),abort=()=>ac.abort(),timer=setTimeout(abort,timeout);signal?.addEventListener('abort',abort,{once:true});
  try{const r=await authenticatedFetch(path,{method,body,headers,signal:ac.signal});
  if(!r.headers.get('content-type')?.includes('application/json'))throw new ApiError(r.status,'connection_unconfirmed');
  const data=await r.json();signal?.throwIfAborted();if(getConnection().kind==='changed')throw connectionError();if(!r.ok)throw new ApiError(r.status,data.error||'request_failed');return data as T;
- }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}};
+ }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+// Read a fresh response exactly once, without touching the shared list coordinator.
+export function readUncachedJson(path:string,signal?:AbortSignal){return requestJson<unknown>(path,'GET',undefined,undefined,15000,signal);}
+export async function jsonRequest<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>,timeout=15000,consumerSignal?:AbortSignal):Promise<T>{
+ // Verify account before serving cached data. All writes still have exactly one attempt.
+ consumerSignal?.throwIfAborted();if(!await sessionKey())throw connectionError();consumerSignal?.throwIfAborted();
+ const load=(signal?:AbortSignal)=>requestJson<T>(path,method,body,headers,timeout,signal);
  if(method==='GET'){if(isListPath(path)){const data=await reads.read(path,signal=>retryRead(()=>load(signal),{signal}),consumerSignal);if(getConnection().kind==='changed')throw connectionError();return data;}return load(consumerSignal);}
  invalidateLists();try{return await load();}finally{invalidateLists();}
 }

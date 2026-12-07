@@ -1,9 +1,10 @@
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {explainOperation,invalidateLists} from './apiClient';
+import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
-import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useLinkedLessons} from './lib/useLinkedLessons';
+import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Plus,Search,Star,Download,RefreshCw,ChevronLeft,ChevronRight,FileText} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {Skeleton,PendingStatus} from './LoadingFeedback';
@@ -22,18 +23,15 @@ const msg=(e:unknown)=>e instanceof ApiError&&e.status===409?'發生版本衝突
 const safe=(v:string)=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
 export default function ResourceLibrary({active,kind,notify}:{active:boolean;kind:Kind;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
- const [rows,setRows]=useState<ResourceSummary[]>([]),[draft,setDraft]=useState<Resource|null>(null),[attachments,setAttachments]=useState<Attachment[]>([]),[lessons,setLessons]=useState<Summary[]>([]),[lessonPage,setLessonPage]=useState(1),[lessonMore,setLessonMore]=useState(false);
+ const [draft,setDraft]=useState<Resource|null>(null),[attachments,setAttachments]=useState<Attachment[]>([]),[lessonPage,setLessonPage]=useState(1);
  const [editing,setEditing]=useState(false);const original=useRef<Resource|null>(null);const originalAttachments=useRef<Attachment[]>([]);
- const [search,setSearch]=useState(''),[q,setQ]=useState(''),[fav,setFav]=useState(false),[page,setPage]=useState(1),[more,setMore]=useState(false),[refresh,setRefresh]=useState(0),[listBusy,setListBusy]=useState(false),[listError,setListError]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[keep,setKeep]=useState(false);
- const lock=useRef(false),seq=useRef(0);
- useEffect(()=>{if(!active)return;const visible=()=>{if(!document.hidden)setRefresh(n=>n+1);};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[active]);
- useEffect(()=>{if(!active||search.trim()===q)return;const t=setTimeout(()=>{setQ(search.trim());setPage(1);},350);return()=>clearTimeout(t);},[active,search,q]);
- const loadedKey=useRef(''),refreshSeen=useRef(refresh);const [retaining,setRetaining]=useState(false);
- useEffect(()=>{if(!active)return;const ac=new AbortController();if(refreshSeen.current!==refresh){refreshSeen.current=refresh;invalidateLists();}const key=JSON.stringify([kind,q,fav,page]);setRetaining(loadedKey.current===key);const s=++seq.current;setListBusy(true);setListError('');void resourceApi.list(kind,q,fav,page,ac.signal).then(r=>{if(s===seq.current){loadedKey.current=key;setRows(r.items);setMore(r.hasMore);}}).catch(e=>{if(s===seq.current){setRows([]);setMore(false);setListError(msg(e));}}).finally(()=>{if(s===seq.current)setListBusy(false);});return()=>{seq.current++;ac.abort();};},[active,kind,q,fav,page,refresh]);
- const [optionsBusy,setOptionsBusy]=useState(false);
- const hasDraft=!!draft&&editing;
- useEffect(()=>{if(!active||!hasDraft)return;const ac=new AbortController();let live=true;setOptionsBusy(true);void lessonApi.list({q:'',category:'',tag:'',page:lessonPage},ac.signal).then(r=>{if(live){setLessons(r.items);setLessonMore(r.hasMore);}}).catch(()=>{if(live){setLessons([]);setLessonMore(false);}}).finally(()=>{if(live)setOptionsBusy(false);});return()=>{live=false;ac.abort();};},[active,hasDraft,lessonPage,refresh]);
- useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
+ const [search,setSearch]=useState(''),[q,setQ]=useState(''),[fav,setFav]=useState(false),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[keep,setKeep]=useState(false);
+ const lock=useRef(false);
+ useDebouncedQuery(active,search,q,setQ,setPage);
+ const load=useCallback((signal:AbortSignal)=>resourceApi.list(kind,q,fav,page,signal),[kind,q,fav,page]);
+ const {rows,more,loading:listBusy,listError,retaining}=useCollectionRead(active,JSON.stringify([kind,q,fav,page]),refresh,setRefresh,load,msg);
+ const {lessons,more:lessonMore,optionsBusy}=useLinkedLessons(active&&!!draft&&editing,lessonPage,refresh);
+ useDraftGuard(dirty);
  const leave=async()=>!dirty||await ask(discard());
  function change(p:Partial<Resource>){if(lock.current)return;setDraft(d=>d?{...d,...p}:d);setDirty(true);}
  function edit(){if(!draft||lock.current)return;original.current={...draft};originalAttachments.current=attachments;setEditing(true);setError('');}

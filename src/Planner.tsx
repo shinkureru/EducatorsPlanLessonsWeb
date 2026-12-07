@@ -2,9 +2,10 @@ import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation'
 import './features/planner/calendar-layout.css';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {explainOperation,invalidateLists} from './apiClient';
+import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
-import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useLinkedLessons} from './lib/useLinkedLessons';
+import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Plus,Search,RefreshCw,BookOpen,CheckCircle2} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {Skeleton,PendingStatus} from './LoadingFeedback';
@@ -25,23 +26,20 @@ export default function Planner({kind,active,notify}:{kind:Kind;active:boolean;n
  const meta=plannerPages.find(p=>p.kind===kind)!;
  const calendar=kind==='calendar';
  const [anchor,setAnchor]=useState(todayLocal),[mode,setMode]=useState<'month'|'week'>(()=>window.matchMedia('(max-width: 600px)').matches?'week':'month'),[selected,setSelected]=useState(todayLocal);
- const [rows,setRows]=useState<EntrySummary[]>([]),[draft,setDraft]=useState<Entry|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[listError,setListError]=useState(''),[error,setError]=useState('');
+ const [draft,setDraft]=useState<Entry|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [editing,setEditing]=useState(false);const original=useRef<Entry|null>(null);
- const [search,setSearch]=useState(''),[q,setQ]=useState(''),[page,setPage]=useState(1),[more,setMore]=useState(false),[refresh,setRefresh]=useState(0);
- const [lessons,setLessons]=useState<Summary[]>([]),[lp,setLp]=useState(1),[lm,setLm]=useState(false),[lessonError,setLessonError]=useState('');
- const lock=useRef(false),seq=useRef(0),templateCopy=useRef<{source:string;id:string}|null>(null);
+ const [search,setSearch]=useState(''),[q,setQ]=useState(''),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
+ const [lp,setLp]=useState(1);
+ const lock=useRef(false),templateCopy=useRef<{source:string;id:string}|null>(null);
  // A selected date is not a new list query if its visible period is unchanged.
  const periodAnchor=calendar?calendarPeriodAnchor(anchor,mode):null;
  const range=useMemo(()=>periodAnchor?calendarRange(periodAnchor,mode):null,[periodAnchor,mode]);
  const from=range?(range.from<'2000-01-01'?'2000-01-01':range.from):null,to=range?(range.to>'2099-12-31'?'2099-12-31':range.to):null;
- useEffect(()=>{if(!active)return;const visible=()=>{if(!document.hidden)setRefresh(n=>n+1);};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[active]);
- useEffect(()=>{if(!active||search.trim()===q)return;const t=setTimeout(()=>{setQ(search.trim());setPage(1);},350);return()=>clearTimeout(t);},[active,search,q]);
- const loadedKey=useRef(''),refreshSeen=useRef(refresh);const [retaining,setRetaining]=useState(false);
- useEffect(()=>{if(!active)return;const ac=new AbortController();if(refreshSeen.current!==refresh){refreshSeen.current=refresh;invalidateLists();}const key=JSON.stringify([kind,q,page,from,to]);setRetaining(loadedKey.current===key);const n=++seq.current;setLoading(true);setListError('');void plannerApi.list(kind,q,page,from&&to?{from,to}:undefined,ac.signal).then(v=>{if(n===seq.current){loadedKey.current=key;setRows(v.items);setMore(v.hasMore);}}).catch(e=>{if(n===seq.current){setRows([]);setMore(false);setListError(detail(e));}}).finally(()=>{if(n===seq.current)setLoading(false);});return()=>{seq.current++;ac.abort();};},[active,kind,q,page,from,to,refresh]);
- const [optionsBusy,setOptionsBusy]=useState(false);
- const hasDraft=!!draft&&editing;
- useEffect(()=>{if(!active||!hasDraft)return;const ac=new AbortController();let live=true;setOptionsBusy(true);setLessonError('');void lessonApi.list({q:'',category:'',tag:'',page:lp},ac.signal).then(r=>{if(live){setLessons(r.items);setLm(r.hasMore);}}).catch(()=>{if(live){setLessons([]);setLm(false);setLessonError('無法載入教案選項');}}).finally(()=>{if(live)setOptionsBusy(false);});return()=>{live=false;ac.abort();};},[active,hasDraft,lp,refresh]);
- useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[dirty]);
+ useDebouncedQuery(active,search,q,setQ,setPage);
+ const load=useCallback((signal:AbortSignal)=>plannerApi.list(kind,q,page,from&&to?{from,to}:undefined,signal),[kind,q,page,from,to]);
+ const {rows,more,loading,listError,retaining}=useCollectionRead(active,JSON.stringify([kind,q,page,from,to]),refresh,setRefresh,load,detail);
+ const {lessons,more:lm,optionsBusy,lessonError}=useLinkedLessons(active&&!!draft&&editing,lp,refresh);
+ useDraftGuard(dirty);
  const leave=async()=>!dirty||await ask(discard());
  function change(v:Partial<Entry>){if(lock.current)return;setDraft(d=>d?{...d,...v}:d);setDirty(true);}
  async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft({id:crypto.randomUUID(),kind,title_md:'',body_md:meta.starter,category_md:'',tags_md:'',scheduled_date:calendar?selected:null,start_time:null,end_time:null,status:'planned',lesson_id:null,revision:0});setDirty(true);setError('');}

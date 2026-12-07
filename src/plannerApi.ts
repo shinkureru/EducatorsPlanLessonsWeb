@@ -15,9 +15,9 @@ function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
 
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
 export const plannerApi={
- async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal):Promise<{items:EntrySummary[];hasMore:boolean}>{
-  if(!demo)return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{})}),'GET',undefined,signal);
-  const r=[...mem.values()].filter(e=>e.kind===kind&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
+ async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
+  if(!demo)return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{}),...(exactCategory===null?{}:{exactCategory})}),'GET',undefined,signal);
+  const r=[...mem.values()].filter(e=>e.kind===kind&&(exactCategory===null||e.category_md===exactCategory)&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
   return {items:(range?r:r.slice((page-1)*30,page*30)).map(summary),hasMore:!range&&r.length>page*30};
  },
  async get(id:string):Promise<Entry>{if(!demo)return (await call<{entry:Entry}>('/'+id)).entry;const e=mem.get(id);if(!e)throw new ApiError(404,'not_found');return {...e};},

@@ -33,10 +33,10 @@ export async function handleLessons(req,db,owner){
  const id=item?.[1];
  if(req.method==='GET'){
   if(id){const row=await db.prepare('SELECT '+fields+' FROM lessons WHERE id=? AND owner_id=?').bind(id,owner).first();return row?json({lesson:row}):error(404,'not_found');}
-  const q=url.searchParams.get('q')||'',category=url.searchParams.get('category')||'',tag=url.searchParams.get('tag')||'';
+  const q=url.searchParams.get('q')||'',category=url.searchParams.get('category')||'',tag=url.searchParams.get('tag')||'',exactCategory=url.searchParams.get('exactCategory');
   const raw=url.searchParams.get('page')||'1';const page=Number(raw);
-  if(!/^\d{1,2}$/.test(raw)||!Number.isInteger(page)||page<1||page>17||[q,category,tag].some(v=>bytes.encode(v).length>256||v.includes('\u0000')))return error(400,'invalid_query');
-  const rows=await db.prepare('SELECT '+summaries+' FROM lessons WHERE owner_id=? AND (?=\'\' OR instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0) AND (?=\'\' OR category_md=?) AND (?=\'\' OR instr(lower(tags_md),lower(?))>0) ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?').bind(owner,q,q,category,category,tag,tag,(page-1)*30).all();
+  if(exactCategory!==null&&(bytes.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!/^\d{1,2}$/.test(raw)||!Number.isInteger(page)||page<1||page>17||[q,category,tag].some(v=>bytes.encode(v).length>256||v.includes('\u0000')))return error(400,'invalid_query');
+  const rows=await db.prepare('SELECT '+summaries+' FROM lessons WHERE owner_id=? AND (?=\'\' OR instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0) AND (? IS NULL OR category_md=?) AND (?=\'\' OR category_md=?) AND (?=\'\' OR instr(lower(tags_md),lower(?))>0) ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?').bind(owner,q,q,exactCategory,exactCategory,category,category,tag,tag,(page-1)*30).all();
   return json({items:rows.results.slice(0,30),hasMore:rows.results.length>30});
  }
  if(req.method==='POST'&&!id){

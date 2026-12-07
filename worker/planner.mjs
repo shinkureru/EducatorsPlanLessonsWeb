@@ -30,15 +30,15 @@ export async function handlePlanner(req,db,owner){
  if(u.pathname!=='/api/planner'&&(!id||!ID.test(id)))return err(404,'not_found');
  if(req.method==='GET'){
   if(id){const e=await owned(db,id,owner);return e?json({entry:e}):err(404,'not_found');}
-  const kind=u.searchParams.get('kind'),q=u.searchParams.get('q')||'',page=Number(u.searchParams.get('page')||'1');
-  if(!kinds.includes(kind)||enc.encode(q).length>256||q.includes('\u0000')||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
+  const kind=u.searchParams.get('kind'),q=u.searchParams.get('q')||'',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory');
+  if(exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!kinds.includes(kind)||enc.encode(q).length>256||q.includes('\u0000')||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
   const from=u.searchParams.get('from'),to=u.searchParams.get('to');
   if(from!==null||to!==null){
-   if(kind!=='calendar'||!validDate(from)||!validDate(to)||to<from||to>addDays(from,41))return err(400,'invalid_range');
+   if(exactCategory!==null||kind!=='calendar'||!validDate(from)||!validDate(to)||to<from||to>addDays(from,41))return err(400,'invalid_range');
    const items=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND scheduled_date BETWEEN ? AND ? ORDER BY scheduled_date,start_time,id LIMIT 500',owner,kind,from,to);
    return json({items,hasMore:false});
   }
-  const rows=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,q,(page-1)*30);
+  const rows=await all(db,'SELECT '+summary+' FROM planner_entries WHERE owner_id=? AND kind=? AND (? IS NULL OR category_md=?) AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,exactCategory,exactCategory,q,(page-1)*30);
   return json({items:rows.slice(0,30),hasMore:rows.length>30});
  }
  if((req.method==='POST'&&!id)||(req.method==='PUT'&&id)){

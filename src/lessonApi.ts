@@ -13,9 +13,9 @@ if(publicDemo){records.set(sampleLesson.id,{...sampleLesson,created_at:now(),upd
 function call<T>(path:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/lessons'+path,method,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},12000,signal);}
 
 export const lessonApi={
- async list(f:Filters,signal?:AbortSignal):Promise<{items:Summary[];hasMore:boolean}>{
-  if(!demo)return call('?'+new URLSearchParams({q:f.q,category:f.category,tag:f.tag,page:String(f.page)}),'GET',undefined,signal);
-  const found=[...records.values()].filter(x=>[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(f.q.toLowerCase())&&(!f.category||x.category_md===f.category)&&(!f.tag||x.tags_md.toLowerCase().includes(f.tag.toLowerCase()))).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
+ async list(f:Filters,signal?:AbortSignal,exactCategory:string|null=null):Promise<{items:Summary[];hasMore:boolean}>{
+  if(!demo)return call('?'+new URLSearchParams({q:f.q,category:f.category,tag:f.tag,page:String(f.page),...(exactCategory===null?{}:{exactCategory})}),'GET',undefined,signal);
+  const found=[...records.values()].filter(x=>[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(f.q.toLowerCase())&&(exactCategory===null||x.category_md===exactCategory)&&(!f.category||x.category_md===f.category)&&(!f.tag||x.tags_md.toLowerCase().includes(f.tag.toLowerCase()))).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
   return {items:found.slice((f.page-1)*30,f.page*30).map(({body_md:_,...x})=>x),hasMore:found.length>f.page*30};
  },
  async get(id:string):Promise<Lesson>{if(!demo)return (await call<{lesson:Lesson}>('/'+id)).lesson;const l=records.get(id);if(!l)throw new ApiError(404,'not_found');return {...l};},

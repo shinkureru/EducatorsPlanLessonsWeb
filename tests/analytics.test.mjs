@@ -32,3 +32,25 @@ test('course coverage is owner-scoped, occurrence-based and limited to Taiwan up
  assert.ok(!/l1|l2|foreign|c1/.test(JSON.stringify(d.coverage)));
  const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b',now)).json();assert.deepEqual(other.coverage,{from:'2026-12-08',to:'2026-12-14',total:1,linked:1,missingMaterial:1,missingWorksheet:1});
 });
+
+test('category drilldown is exact before pagination across seven document kinds and owner scoped',async()=>{
+ const {db,sql}=setup(),env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db,FILES:{}};
+ const handler=createHandler(async()=>({owner:'a'}));
+ const lessons=sql.prepare('INSERT INTO lessons(id,owner_id,title_md,category_md) VALUES (?,?,?,?)');
+ const resources=sql.prepare('INSERT INTO resources(id,owner_id,kind,title_md,category_md) VALUES (?,?,?,?,?)');
+ const planner=sql.prepare('INSERT INTO planner_entries(id,owner_id,kind,title_md,category_md) VALUES (?,?,?,?,?)');
+ const cases=[['lesson','/api/lessons',lessons],...['material','film'].map(k=>[k,'/api/resources?kind='+k,resources]),...['worksheet','idea','template','reflection'].map(k=>[k,'/api/planner?kind='+k,planner])];
+ const category="閱讀 / A&B % ' ";
+ const send=(path,extra)=>handler(new Request(origin+path+(path.includes('?')?'&':'?')+new URLSearchParams(extra)),env);
+ for(const [kind,path,stmt] of cases){
+  const insert=(id,owner,c)=>stmt.run(id,owner,...(kind==='lesson'?[]:[kind]),'閱讀 / A&B % ',c);
+  for(let i=0;i<31;i++)insert(kind+i,'a',category);
+  insert(kind+'similar','a',category+'附加');insert(kind+'empty','a','');insert(kind+'other','b',category);
+  const first=await (await send(path,{exactCategory:category})).json();assert.equal(first.items.length,30,kind);assert.equal(first.hasMore,true);assert.ok(first.items.every(x=>x.category_md===category&&!('body_md' in x)));
+  const second=await (await send(path,{exactCategory:category,page:'2'})).json();assert.equal(second.items.length,1);assert.equal(second.hasMore,false);assert.ok(!first.items.some(x=>x.id===second.items[0].id));
+  const empty=await (await send(path,{exactCategory:''})).json();assert.deepEqual(empty.items.map(x=>x.id),[kind+'empty']);
+  const all=await (await send(path,{page:'2'})).json();assert.equal(all.items.length,3);
+  assert.equal((await send(path,{exactCategory:'字'.repeat(171)})).status,400);
+  assert.equal((await send(path,{exactCategory:'x\u0000y'})).status,400);
+ }
+});

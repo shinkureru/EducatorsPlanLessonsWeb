@@ -22,3 +22,5 @@ main[data-route="/"] .page-heading{margin-bottom:10px}
 .analytics-status{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.analytics-status p{margin:0}
 @media(max-width:1200px){.analytics-counts{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:700px){.analytics-counts{grid-template-columns:repeat(3,minmax(0,1fr))}.analytics-panels{grid-template-columns:1fr}.analytics-toolbar .secondary,.analytics-more,.analytics-period button{min-height:44px}.analytics-row:is(a){min-height:44px}}
+.analytics-directions{margin-top:6px}.analytics-directions summary{cursor:pointer;color:var(--accent);padding:4px 0}.analytics-course strong{font-variant-numeric:tabular-nums}.analytics-course p a{overflow-wrap:anywhere}
+@media(max-width:700px){.analytics-directions summary{min-height:44px;display:list-item;align-content:center}}

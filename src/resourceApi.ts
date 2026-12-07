@@ -38,4 +38,4 @@ export async function prepareImage(f:File,keep:boolean):Promise<File>{
  if(keep)return f;
  const image=await createImageBitmap(f);try{if(image.width*image.height>40000000)throw new Error('image_too_large');const scale=Math.min(1,1920/Math.max(image.width,image.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw new Error('canvas');ctx.drawImage(image,0,0,canvas.width,canvas.height);const b=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',.86));return b&&b.type==='image/webp'&&b.size<f.size?new File([b],f.name.replace(/\.[^.]+$/,'')+'.webp',{type:b.type}):f;}finally{image.close();}
 }
-export function demoResourceAnalytics(){if(!demo)throw Error('demo_only');return [...records.values()].map(r=>({kind:r.kind,category:r.category_md,created_at:created.get(r.id)??null}));}
+export function demoResourceAnalytics(){if(!demo)throw Error('demo_only');return [...records.values()].map(r=>({kind:r.kind,lesson_id:r.lesson_id,category:r.category_md,created_at:created.get(r.id)??null}));}

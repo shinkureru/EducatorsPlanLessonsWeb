@@ -29,4 +29,4 @@ export const plannerApi={
  },
  async remove(e:Entry){if(!demo){await call('/'+e.id,'DELETE',{revision:e.revision});return;}if(mem.get(e.id)?.revision!==e.revision)throw new ApiError(409,'revision_conflict');mem.delete(e.id);created.delete(e.id);}
 };
-export function demoPlannerAnalytics(){if(!demo)throw Error('demo_only');return [...mem.values()].map(r=>({kind:r.kind,category:r.category_md,created_at:created.get(r.id)??null}));}
+export function demoPlannerAnalytics(){if(!demo)throw Error('demo_only');return [...mem.values()].map(r=>({kind:r.kind,lesson_id:r.lesson_id,scheduled_date:r.scheduled_date,status:r.status,category:r.category_md,created_at:created.get(r.id)??null}));}

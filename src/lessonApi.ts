@@ -29,4 +29,4 @@ export const lessonApi={
  async remove(d:Draft):Promise<void>{if(!demo){await call('/'+d.id,'DELETE',{revision:d.revision});return;}if(records.get(d.id)?.revision!==d.revision)throw new ApiError(409,'revision_conflict');records.delete(d.id);}
 };
 // Demo-only metadata snapshot, from the same mutable records used by the editor.
-export function demoLessonAnalytics(){if(!demo)throw Error('demo_only');return [...records.values()].map(r=>({kind:'lesson',category:r.category_md,created_at:r.created_at}));}
+export function demoLessonAnalytics(){if(!demo)throw Error('demo_only');return [...records.values()].map(r=>({kind:'lesson',id:r.id,category:r.category_md,created_at:r.created_at}));}

@@ -4,7 +4,9 @@ import {demoPlannerAnalytics} from '../../plannerApi';
 import {demoNoteAnalytics} from '../../workspaceApi';
 import {getCategories} from '../settings/categoryCatalog';
 import {aggregateDemo} from './model.mjs';
+import {courseRange,demoCoverage} from '../../lib/courseCoverage.mjs';
 export async function demoAnalytics(signal:AbortSignal){
  const catalog=await getCategories(signal);signal.throwIfAborted();
- return aggregateDemo([...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics(),...demoNoteAnalytics()],catalog.names,new Date().toISOString().slice(0,10));
+ const rows=[...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics(),...demoNoteAnalytics()],now=new Date();
+ return aggregateDemo(rows,catalog.names,now.toISOString().slice(0,10),demoCoverage(rows,courseRange(now)));
 }

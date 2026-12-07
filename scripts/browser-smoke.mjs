@@ -219,6 +219,23 @@ try{
   await click('[aria-label="前往筆記庫"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/notes'"));await until(()=>visible('main .note-history-head'));
   await until(()=>visible('main .note-rows .lesson-row'));await click('main .note-rows .lesson-row');await until(()=>ev("Array.from(document.querySelectorAll('main .note-reader img.demo-figure')).some(x=>x.complete&&x.naturalWidth===800)"));await route('/');await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await visible('main .note-reader'),false,'note re-entry shows list');
   assert.equal(await ev("(()=>{const h=document.querySelector('.note-history-head').getBoundingClientRect(),s=document.querySelector('.note-collection .section-heading').getBoundingClientRect();return s.top-h.bottom>=12})()"),true,'note heading breathing room');
+  // Count actual formatting work, not just unchanged DOM, on input-only updates.
+  await until(()=>ev("document.querySelector('main .note-rows')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('main .note-rows .lesson-row').length===2"));
+  const noteInput='main .note-search input';
+  const typeNoteSearch=async(value)=>ev(`(()=>{const e=document.querySelector(${JSON.stringify(noteInput)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));return e.value;})()`);
+  await ev("(()=>{const original=Date.prototype.toLocaleString;window.__noteFormatOriginal=original;window.__noteFormatCount=0;window.__noteRowNodes=[...document.querySelectorAll('main .note-rows .lesson-row')];Date.prototype.toLocaleString=function(...args){if(args[0]==='zh-TW'&&args[1]?.year==='numeric')window.__noteFormatCount++;return original.apply(this,args);};})()");
+  try{
+   for(const value of [' ','  ','   ','']){assert.equal(await typeNoteSearch(value),value);await wait(60);}
+   await wait(400);
+   assert.equal(await ev("window.__noteFormatCount"),0,'unchanged normalized search does not reformat note rows');
+   assert.equal(await ev("window.__noteRowNodes.every((n,i)=>n===document.querySelectorAll('main .note-rows .lesson-row')[i])"),true,'input-only updates retain note rows');
+   await click('[aria-label="重新載入筆記"]');
+   await until(()=>ev("window.__noteFormatCount>0&&document.querySelector('main .note-rows')?.getAttribute('aria-busy')==='false'"));
+   assert.equal(await ev("window.__noteFormatCount"),2,'real data refresh formats the two returned notes');
+   console.log('NOTE_ROW_METRICS '+JSON.stringify({inputOnlyFormatCalls:0,refreshFormatCalls:await ev("window.__noteFormatCount"),rows:2}));
+  }finally{await ev("(()=>{Date.prototype.toLocaleString=window.__noteFormatOriginal;delete window.__noteFormatOriginal;delete window.__noteFormatCount;delete window.__noteRowNodes;})()");}
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();assert.equal(await visible('main .note-rows .lesson-row'),true);}
+  await size(390,844);
   const noteEditor='dialog[open] textarea[aria-label="備課隨手記"]';
   const noteEditorRequests=()=>requests.filter(path=>/\/assets\/NoteEditor-[^/]+\.js$/.test(path)).length;
   assert.equal(noteEditorRequests(),0,'note collection and reader must not load editor chunk');

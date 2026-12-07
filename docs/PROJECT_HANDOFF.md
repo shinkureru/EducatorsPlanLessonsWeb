@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.11｜側欄與筆記首訪精修
+更新：2026-12-07｜v0.10.12｜筆記清單渲染與功能依賴量測
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -438,3 +438,14 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47811198136/job 146601720584：單元測試、production build/smoke、NOTE_FIRST_STATE、Demo build 均通過；Demo browser-smoke.mjs:140 仍等待 CloudNote HTTP request 逾時。此輪已通過受控 saveData/2g/slow-2g 與 4g 讀值以及 activeElement 檢查，因此不能再將逾時直接歸因網路品質；尚無側欄分段、編輯幀及後續 audit/migration/Staging 結果。
 - 第三輪測試修正：CDP Page.bringToFront、Emulation.setFocusEmulationEnabled 明確建立 document focus，驗證 document.hasFocus 及真實 focusin 事件計數，而非僅 activeElement。低速/省流量每種 guard 同時用 CDP mouseMoved 真實 pointerenter 驗證，4g 仍要求 focus 單獨觸發一次模組 GET，重複 focus/hover 不重複下載。保留實際模組完成、未掛載、未導覽、零 API 等驗收，finally 恢復 focus emulation、網路 descriptor、390px viewport。新增 Vite preload error、CSP violation、原生事件計數及近期 HTTP 路徑的失敗診斷；未延長 timeout（focus 等待縮至5秒，模組完成仍原預設）。headless document focus 為待驗證假設，不宣稱已證實根因；未更動正式功能程式或門檻。獨立容器無法解析 github.com，無依賴快取，未能重跑完整專案；以 PR CI 為準。
 - 第二輪 production JS303817/98212、CSS56128/12133、lazy JS295931/105997、lazy CSS3192/1375 bytes；shell3298/FCP3260/note833ms、fallback timeout595ms；NOTE_LOAD_PHASE_METRICS before525/firstByte252/transfer3/after55/total834ms。冷載入較首輪827ms略退，未量得意圖預載效益，真機未驗收。未 Merge 或部署。
+
+## v0.10.12 筆記清單渲染與功能依賴量測
+- PR #55 已 Merge main b8fe83fdcf1d7a82007381d014652655d24fe388；main Verify 47812745843 / Demo 47812745885 成功。job 146607096174 production JS303817/98212、CSS56128/12133、lazy JS295931/105997、lazy CSS3192/1375 bytes；staging lazy JS300285/108207。受限 shell3237/FCP3260/note686ms、fallback timeout628ms；NOTE_LOAD_PHASE before408/firstByte252/transfer6/after24/total690ms；NOTE_INTENT_WARM 成功（saveData/2g/slow-2g skip，4g focus一次、零API，原生4g），第三輪焦點修正後驗收通過但不能證明唯一根因。分段 dark33/17/17、collapse50/50/50、expand33/33/50、light17/33/33ms；editor P95 17/max200ms、longTasks0；audit 0 vulnerabilities。相較 v0.10.10 note819→686、側欄收合83→50、editor max267→200ms；單次合成非因果、真機未驗收。
+- 自選小批：CloudNote 原 rows.map 每輪輸入、草稿更新、busy/notify 等重做 headline 與日期 locale 格式。將列子樹隔離為 memo NoteRows，顯示 metadata useMemo 依 rows 更新，run 與 open useCallback，ReadingNavigation 的 rememberList useCallback 依 reading 更新，保留原 lock、selected、busy、loading、點擊、焦點、scroll、API、草稿與背景清理。沒有 custom comparator 或 stale ref workaround；資料更新仍重新格式化。其他清單未同批重構。原編輯器/預覽 lazy 邊界不變。
+- Demo Chromium 在確定兩筆資料已完成後，暫時攔截 Date.prototype.toLocaleString 的既有 zh-TW 日期格式化，輸入四次空白/清空（正規化 query 不變）要求0次格式化、相同 DOM，明確重新載入兩筆資料要求2次格式化，finally 復原原生方法；四尺寸 overflow 與原筆記讀寫、篩選、匯出及編輯器按需測試保留。React render 次數並未直接量測，不能把 DOM identity 當 render count；format calls 是實際工作量驗證。完整 CI 尚待驗收。
+- scripts/measure-build.mjs 讀 Vite manifest，新增 FEATURE_BUILD_METRICS notes/lessons/resources/planner 各自的非初始 JS/CSS 靜態依賴 closure raw/gzip/chunk count；共用依賴會在不同功能各自計入，不應加總為總量；不含動態子模組/字型/網路耗時，不變更入口靜態限制或原 bundle budget。此次未任意拆 chunk、未新增套件、資料格式、CSS、API/schema 或正式部署。後續依報告選擇具體依賴改善，持續響應式、效能及永久交接；使用者自行 Merge。
+
+### PR #56 第一輪 CI 修正
+- Verify 47814274566/job 146612321253：npm test、tsc、Vite 打包成功；measure-build.mjs:23 報 Missing feature manifest entry src/ResourceLibrary.tsx，實際產出 ResourceLibrary-Dpv57-dc.js，並非功能漏打包。原量測依賴 manifest key/src 與原始路徑一致，但此輸出不符合假設；未取得失敗 manifest 實際 alias，不能斷言 alias 具體形式。Chromium、Demo、audit/migration/Staging 未執行。
+- 改由 Vite generateBundle post hook 使用實際 Rollup facadeModuleId、rendered modules（支援 Windows 斜線及 query）、靜態 imports 與 viteMetadata.importedCss 建立每功能實際檔案 closure，去重且忽略 dynamicImports；量測以原 manifest 的初始資產集合扣除已計入入口的資產，保留 raw/gzip/chunk count，所有原容量及 entry boundary 驗收不變。輸出 .vite/feature-files.json 隨原 .vite 診斷目錄清除，不新增部署檔案；缺少功能或靜態依賴、沒有 lazy JS 均明確失敗，不跳過測量或回報假零。新增三項單元測試：合併/改名 chunk、facade、共用去重與動態排除、缺失／tree-shaken、cycle 與缺失依賴。未修改正式功能程式或筆記渲染測試。
+- 第一輪 production 初始 JS303817/98210、CSS56128/12133、lazy JS296232/106142、lazy CSS3192/1375 bytes；相較前版 lazy JS295931/105997 增加301/145 bytes，未超既有預算。沒有本批 Chromium 效能數據。第二輪完整 CI 與真機尚待驗收，不 Merge 或部署。

@@ -17,6 +17,16 @@ if(fontCss.length!==1)throw Error('Expected one independently budgeted Huninn st
 // Font CSS and binaries remain independently budgeted, but cannot compete as eager entry assets.
 if(css.has(fontCss[0])||/<link\b[^>]*\b(?:href="[^"]*(?:fonts-[^"]+\.(?:css|js)|\.woff2?)"|as="font")[^>]*>/i.test(html))throw Error('Startup HTML must not eagerly fetch Huninn assets');
 console.log('LESSON_BUILD_METRICS '+JSON.stringify({...report,...lazyReport,fontPreload:{files:[],bytes:0}}));
+// Rollup reports actual output files even when Vite assigns a different manifest alias.
+const featureFiles=JSON.parse(readFileSync(new URL('.vite/feature-files.json',root),'utf8'));
+const featureReport={};
+for(const name of ['notes','lessons','resources','planner']){
+ const files=featureFiles[name];if(!files?.js?.length)throw Error('Missing feature file report '+name);
+ const extraJS=new Set(files.js.filter(f=>!js.has(f))),extraCSS=new Set(files.css.filter(f=>!css.has(f)));
+ if(!extraJS.size)throw Error('Feature has no lazy JS '+name);
+ featureReport[name]={js:sizes(extraJS),css:sizes(extraCSS),jsChunks:extraJS.size,cssChunks:extraCSS.size};
+}
+console.log('FEATURE_BUILD_METRICS '+JSON.stringify(featureReport));
 if(lazyReport.lazyJS.raw>320000||lazyReport.lazyJS.gzip>110000||lazyReport.lazyCSS.raw>12000||lazyReport.lazyCSS.gzip>4000)throw Error('Lazy bundle budget exceeded');
 if(report.initialJS.raw>400000||report.initialJS.gzip>125000||report.initialCSS.raw>57000||report.initialCSS.gzip>18000||report.fontFiles>250||report.woff2Bytes>4500000||report.fontCSS.raw>135000||report.fontCSS.gzip>55000)throw Error('Initial bundle budget exceeded');
 rmSync(new URL('.vite/',root),{recursive:true,force:true});

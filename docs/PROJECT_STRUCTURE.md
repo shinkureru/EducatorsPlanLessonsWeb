@@ -5,6 +5,8 @@
 - src/App.tsx、main.tsx：入口、路由、共用外框；不得靜態載入各功能資料 API 或完整功能頁。已訪問功能父層保留狀態；LessonLibrary、ResourceLibrary、Planner、CloudNote 只在 active 時掛載 collection-list DOM，編輯器仍保留，避免切頁丟稿。
 - src/features/planner/PlannerEditor.tsx：五種規劃文件共用按需編輯視窗，Planner 保留日期、狀態、草稿與資料操作。
 - src/features/planner/pages.ts：純規劃路由設定，第一個功能分類模組；不匯入 API、Demo 或 React。
+- src/CloudNote.tsx：memo NoteRows、useMemo 顯示資料；輸入及草稿狀態不重算清單文字；ReadingNavigation useCallback 保留原閱讀焦點與捲動。
+- scripts/measure-build.mjs：FEATURE_BUILD_METRICS 依 scripts/feature-build.mjs 實際 Rollup rendered module 歸屬與靜態 imports/CSS 計算相對初始入口的依賴 closure，排除動態子模組；共用 chunk 可在不同功能各自計入，不加總當成網站總量。
 - src/features/notes/NoteEditor.tsx：獨立延遲載入筆記編輯視窗，草稿由 CloudNote 管理；清單不靜態載入編輯器或 Markdown 預覽。
 - src/features/lessons/LessonEditor.tsx：教案編輯視窗獨立延遲載入，LessonLibrary 保留草稿與資料操作。
 - src/features/resources/ResourceEditor.tsx：教材、影片共用按需載入編輯視窗，ResourceLibrary 保留草稿、關聯教案及附件操作；檔案選擇器留在編輯視窗內。

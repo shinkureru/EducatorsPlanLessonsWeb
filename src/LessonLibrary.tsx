@@ -1,3 +1,4 @@
+import './collection-density.css';
 import CategoryScope from './components/CategoryScope';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';

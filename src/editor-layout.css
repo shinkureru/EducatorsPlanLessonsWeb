@@ -22,3 +22,8 @@
 @media(max-width:900px){.edit-dialog{width:calc(100vw - 12px)}.edit-dialog .editor-body textarea{height:clamp(260px,50dvh,520px);min-height:200px}.editor-more>summary{min-height:44px}.editor-more[open] .editor-more-items{top:auto;bottom:calc(100% + 5px);max-height:50dvh}.edit-dialog .compact-editor .plain-field{min-height:44px;font-size:16px}}
 
 .edit-dialog{animation:none;transform-origin:center}
+
+/* Remove redundant editor eyebrow, not the dialog's accessible title or any action. */
+.edit-dialog-head .eyebrow{display:none}
+.edit-dialog-head{padding-block:7px}
+@media(max-width:900px){.edit-dialog-head{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:7px}}

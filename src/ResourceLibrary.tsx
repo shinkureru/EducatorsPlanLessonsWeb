@@ -1,4 +1,6 @@
 import CategoryScope from './components/CategoryScope';
+import {useLinkedCreate,LinkedCreatePending} from './components/LinkedCreate';
+import type {LinkedCreate} from './components/LinkedCreate';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation} from './ReadingNavigation';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
@@ -22,7 +24,7 @@ const ResourceEditor=lazy(()=>import('./features/resources/ResourceEditor'));
 const blank=(kind:Kind):Resource=>({id:crypto.randomUUID(),kind,title_md:'',body_md:kind==='film'?'## 影片主題與長度\n\n## 課堂引導問題\n\n## 作文題目\n\n## 延伸活動':'## 教材用途\n\n## 教學引導',category_md:'',tags_md:'',url:'',favorite:0,lesson_id:null,revision:0});
 const msg=(e:unknown)=>e instanceof ApiError&&e.status===409?'發生版本衝突、容量限制或仍有附件。保留原稿，請重新整理確認。':e instanceof ApiError&&[401,403].includes(e.status)?'登入或授權失效，請先匯出草稿。':'操作未確認，請檢查網路、檔案格式及容量；上傳失敗請先重新讀取附件再重試。';
 const safe=(v:string)=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
-export default function ResourceLibrary({active,kind,notify,scope,clearScope}:{active:boolean;kind:Kind;scope:string|null;clearScope:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
+export default function ResourceLibrary({active,kind,notify,scope,clearScope,linkedCreate,clearLinkedCreate}:{active:boolean;kind:Kind;scope:string|null;clearScope:()=>void;linkedCreate:LinkedCreate|null;clearLinkedCreate:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [draft,setDraft]=useState<Resource|null>(null),[attachments,setAttachments]=useState<Attachment[]>([]),[lessonPage,setLessonPage]=useState(1);
  const [editing,setEditing]=useState(false);const original=useRef<Resource|null>(null);const originalAttachments=useRef<Attachment[]>([]);
@@ -40,7 +42,8 @@ export default function ResourceLibrary({active,kind,notify,scope,clearScope}:{a
  function edit(){if(!draft||lock.current)return;original.current={...draft};originalAttachments.current=attachments;setEditing(true);setError('');}
  async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);setAttachments(original.current?originalAttachments.current:[]);original.current=null;setEditing(false);setDirty(false);setError('');}
  const run=(fn:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,msg,fn);
- async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;if(!editing)originalAttachments.current=attachments;setEditing(true);setDraft({...blank(kind),category_md:scope??''});setAttachments([]);setDirty(true);setError('');}
+ function startDraft(lessonId:string|null=null){original.current=editing?original.current:draft?{...draft}:null;if(!editing)originalAttachments.current=attachments;setEditing(true);setDraft({...blank(kind),category_md:scope??'',lesson_id:lessonId});setAttachments([]);setDirty(true);setError('');}
+ async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;startDraft();}
  async function open(id:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const r=await resourceApi.get(id);setDraft(r.resource);setAttachments(r.files);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
  async function save(){if(!draft||!draft.title_md.trim()){setError('請輸入標題。');return;}if(draft.url&&!safe(draft.url)){setError('只接受不含帳密的 HTTPS 網址。');return;}await run(async()=>{const r=await resourceApi.save(draft);setDraft(r);setDirty(false);original.current=null;setEditing(false);notify('教材已儲存');setRefresh(x=>x+1);});}
  // Reader favorites persist immediately through the existing owner/revision-checked save path.
@@ -53,8 +56,12 @@ export default function ResourceLibrary({active,kind,notify,scope,clearScope}:{a
  useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setDraft(null);original.current=null;setError('');setAttachments([]);originalAttachments.current=[];leftCollection.current=false;},[active,editing,busy,opening]);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
+ const linkedBlocked=editing||dirty||busy||opening;
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;rememberList();startDraft(linkedCreate.lessonId);clearLinkedCreate();}
+ useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  function backToList(){if(lock.current||editing)return;setDraft(null);setAttachments([]);original.current=null;setError('');}
  return <section data-reading={reading} className="lesson-library">{!demo&&<p className="workspace-privacy">私人教材庫；影片僅收藏連結，不會下載或自動載入外部影片。</p>}
+ {active&&linkedCreate&&!editing&&<LinkedCreatePending request={linkedCreate} blocked={linkedBlocked} start={startLinked} clear={clearLinkedCreate}/>}
  {/* Keep parent state and editor mounted; inactive collection DOM does not need to exist. */}
  {active&&<div className="glass-section collection-list" hidden={reading}><div className="section-heading"><h2>{kind==='film'?'短片與作文收藏':'教材資源庫'}</h2><button className="primary" disabled={busy} onClick={create}><Plus size={16}/>新增{kind==='film'?'短片':'教材'}</button></div>
  <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(search.trim());setPage(1);}}><label className="search-field"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} maxLength={80} placeholder="搜尋標題、內文、標籤" aria-label="搜尋教材"/></label><CategoryScope scope={scope} clear={clearScope}/><button className="secondary">搜尋</button><button type="button" className="secondary" aria-pressed={fav} onClick={()=>{setFav(x=>!x);setPage(1);}}><Star size={16} fill={fav?'currentColor':'none'}/>收藏</button><button type="button" className="icon" aria-label="重新載入清單" onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={16}/></button></form>

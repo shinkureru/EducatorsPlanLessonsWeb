@@ -1,4 +1,5 @@
 import type {CourseScope} from './plannerApi';
+import type {LinkedCreate} from './components/LinkedCreate';
 import {memo,lazy,Suspense,useCallback,useEffect,useRef,useState,useLayoutEffect} from 'react';
 import type {CSSProperties,PointerEvent,KeyboardEvent,MouseEvent} from 'react';
 import {flushSync} from 'react-dom';
@@ -70,6 +71,12 @@ export default function App(){
  const [courseScope,setCourseScope]=useState<CourseScope|null>(null);
  const openCourse=useCallback((scope:CourseScope)=>{setCourseScope(scope);navigate('/calendar');},[navigate]);
  const clearCourse=useCallback(()=>setCourseScope(null),[]);
+ const [linkedCreate,setLinkedCreate]=useState<LinkedCreate|null>(null);
+ const canLink=cloud.kind==='ready'||cloud.kind==='demo';
+ const openLinkedCreate=useCallback((path:LinkedCreate['path'],lessonId:string)=>{if(!canLink)return;setLinkedCreate({path,lessonId});navigate(path);},[navigate,canLink]);
+ const clearLinkedCreate=useCallback(()=>setLinkedCreate(null),[]);
+ useEffect(()=>{setLinkedCreate(r=>r&&(!canLink||r.path!==page.path)?null:r);},[page.path,canLink]);
+ const linkedFor=(path:string)=>canLink&&page.path===path&&linkedCreate?.path===path?linkedCreate:null;
  useEffect(()=>{if(page.path!=='/calendar'||cloud.kind==='changed')setCourseScope(null);},[page.path,cloud.kind]);
  useEffect(()=>{setCategoryScope(s=>s&&(s.path!==page.path||cloud.kind==='changed')?null:s);},[page.path,cloud.kind]);
  const scopeFor=(path:string)=>page.path===path&&categoryScope?.path===path?categoryScope.category:null;
@@ -115,9 +122,9 @@ export default function App(){
  {seen('/notes')&&<div hidden={page.path!=='/notes'}><ChunkBoundary><Suspense fallback={waitView}><MemoNote slot="home" label="備課隨手記" active={page.path==='/notes'} notify={notify}/></Suspense></ChunkBoundary></div>}
  {seen('/settings')&&<div hidden={page.path!=='/settings'}><ChunkBoundary><Suspense fallback={waitView}><MemoBackup active={page.path==='/settings'} notify={notify}/></Suspense></ChunkBoundary></div>}
  {seen('/lessons')&&<div hidden={page.path!=='/lessons'}><ChunkBoundary><Suspense fallback={waitView}><MemoLessons active={page.path==='/lessons'} scope={scopeFor('/lessons')} clearScope={clearCategory} notify={notify}/></Suspense></ChunkBoundary></div>}
- {seen('/resources')&&<div hidden={page.path!=='/resources'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources active={page.path==='/resources'} scope={scopeFor('/resources')} clearScope={clearCategory} kind="material" notify={notify}/></Suspense></ChunkBoundary></div>}
- {seen('/films')&&<div hidden={page.path!=='/films'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources active={page.path==='/films'} scope={scopeFor('/films')} clearScope={clearCategory} kind="film" notify={notify}/></Suspense></ChunkBoundary></div>}
- {plannerPages.filter(p=>seen(p.path)).map(p=><div key={p.kind} hidden={page.path!==p.path}><ChunkBoundary><Suspense fallback={waitView}><MemoPlanner kind={p.kind} active={page.path===p.path} courseScope={p.path==='/calendar'&&page.path==='/calendar'?courseScope:null} clearCourse={clearCourse} scope={scopeFor(p.path)} clearScope={clearCategory} notify={notify}/></Suspense></ChunkBoundary></div>)}</div></main>
+ {seen('/resources')&&<div hidden={page.path!=='/resources'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources active={page.path==='/resources'} scope={scopeFor('/resources')} clearScope={clearCategory} kind="material" linkedCreate={linkedFor('/resources')} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}
+ {seen('/films')&&<div hidden={page.path!=='/films'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources active={page.path==='/films'} scope={scopeFor('/films')} clearScope={clearCategory} kind="film" linkedCreate={null} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}
+ {plannerPages.filter(p=>seen(p.path)).map(p=><div key={p.kind} hidden={page.path!==p.path}><ChunkBoundary><Suspense fallback={waitView}><MemoPlanner kind={p.kind} active={page.path===p.path} courseScope={p.path==='/calendar'&&page.path==='/calendar'?courseScope:null} clearCourse={clearCourse} linkedCreate={linkedFor(p.path)} clearLinkedCreate={clearLinkedCreate} onLinkedCreate={openLinkedCreate} scope={scopeFor(p.path)} clearScope={clearCategory} notify={notify}/></Suspense></ChunkBoundary></div>)}</div></main>
 
  <nav className="mobile-tabbar" inert={drawerOpen} aria-label="手機快速導覽">{mobileLinks.map(p=><NavLink key={p.path} to={p.path} end={p.path==='/'} onPointerEnter={()=>warmRoute(p.path)} onFocus={()=>warmRoute(p.path)} onClick={()=>{setMobileOpen(false);}}><p.Icon size={21}/><span>{p.short}</span></NavLink>)}<button type="button" aria-label="更多功能" aria-expanded={drawerOpen} aria-controls="workspace-navigation" className={!mobileLinks.some(p=>p.path===page.path)?'active':''} onClick={openDrawer}><Menu size={21}/><span>更多</span></button></nav>
  {toast&&<div inert={drawerOpen} role={toastKind==='error'?'alert':'status'} className={"toast toast-"+toastKind}>{toastKind==='error'?<AlertCircle size={19}/>:toastKind==='info'?<Info size={19}/>:<CheckCircle2 size={19}/>}{toast}<button className="icon" aria-label="關閉提示" onClick={()=>setToast('')}><X size={16}/></button></div>}</div>;

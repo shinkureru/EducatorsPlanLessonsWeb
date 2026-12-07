@@ -21,6 +21,7 @@
 - [x] v0.10.15 提交近期課程關聯摘要：台灣日期含今天7天、未完成排課、有無有效教案及教材／學習單關聯；單一 aggregate GET、owner 隔離、Demo 同源、舊缺口提示可展開；PR #59 已 Merge，main Verify/Demo/Staging 成功。
 - [x] v0.10.16 提交分類精準 drill-down：七種文件計數與 owner-scoped 等值分頁、零筆/未分類、記憶體 scope 及清除，保留草稿與響應式。PR #60 已 Merge，main Verify/Demo/Staging 成功。
 - [x] v0.10.17 提交逐堂課程 drill-down：首頁四種統計直接進入行事曆七日篩選清單，與聚合共用 owner 關聯判斷、記憶體 scope、按需載入 summary、既有 reader/editor、清除及六尺寸測試；PR #61 已 Merge，main Verify/Demo 成功。
-- [x] v0.10.18 統一台灣日期：7/30 天、本月、每日建立活動及近期課程同一日期基準；保留 UTC 儲存與未知日期、同版 API/前端，新增跨日與 Demo/SQLite 比對測試；本批 CI 待確認。
-- [ ] 下一批素材關聯快捷操作，後續標籤與長期教學主題分析；各功能首屏空間密度逐頁驗收（筆記、教案、教材、影片、規劃、設定、編輯與讀者）；既有 memo/Activity/AbortController 優化繼續，效能退步依分段數據檢查。
+- [x] v0.10.18 統一台灣日期：7/30 天、本月、每日建立活動及近期課程同一日期基準；保留 UTC 儲存與未知日期、同版 API/前端，新增跨日與 Demo/SQLite 比對測試；PR #62 已 Merge，main Verify/Demo 成功。
+- [x] v0.10.19 關聯素材快捷操作：缺口列進入既有編輯器、預帶 lesson_id、手動保存、保留既有草稿，記憶體請求、不新增 API/schema；完整 CI 待確認。
+- [ ] 下一批標籤與長期教學主題分析；各功能首屏空間密度逐頁驗收（筆記、教案、教材、影片、規劃、設定、編輯與讀者）；既有 memo/Activity/AbortController 優化繼續，效能退步依分段數據檢查。
 - 每批先確認 main/PR/CI，再開獨立 PR、更新此進度與 PROJECT_HANDOFF；使用者自行 Merge；不部署 Staging/Production。

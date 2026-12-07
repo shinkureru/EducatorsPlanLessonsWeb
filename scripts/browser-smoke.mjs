@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
-const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false;const writes=[];
+const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
@@ -23,7 +23,7 @@ const server=createServer((req,res)=>{
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
-  const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:[],revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
@@ -575,6 +575,27 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('textarea[aria-label=\"教案標題\"]').value==='草稿保留測試'"));
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
+ // Inspect real registered event listeners via CDP, not synthetic app counters.
+ const listenerCount=async(expression,type)=>{const v=await cdp('Runtime.evaluate',{expression});const objectId=v.result.objectId;assert.ok(objectId,'listener target exists');try{const r=await cdp('DOMDebugger.getEventListeners',{objectId});return r.listeners.filter(l=>l.type===type).length;}finally{await cdp('Runtime.releaseObject',{objectId});}};
+ await until(()=>ev("document.querySelector('dialog.edit-dialog select[aria-label=分類]')?.getAttribute('aria-busy')==='false'"));
+ // React attaches its own non-delegated toggle listener to <details> even without an onToggle prop.
+ // EditorMeta is an equivalent React-rendered <details> with no app toggle subscription.
+ const detailsBaseline=await listenerCount("document.querySelector('dialog.edit-dialog .editor-meta')",'toggle');
+ assert.equal(detailsBaseline,1,'React details control listener baseline');
+ const lifeCounts=async()=>{
+  const framework=await listenerCount("document.querySelector('dialog.edit-dialog .editor-meta')",'toggle');
+  const menuTotal=await listenerCount("document.querySelector('dialog.edit-dialog .editor-more')",'toggle');
+  assert.equal(framework,detailsBaseline,'framework control listener remains stable');
+  assert.ok(menuTotal>=framework,'menu retains framework listener');
+  return {category:await listenerCount('window','lesson:categories-changed'),notice:await listenerCount('window','lesson:notice'),guard:await listenerCount('window','beforeunload'),menu:menuTotal-framework};
+ };
+ await click('dialog.edit-dialog[open] .editor-more summary');
+ await until(()=>ev("!!document.querySelector('dialog.edit-dialog[open] .editor-more[open]')"));
+ await ev("window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg:'生命週期通知',kind:'info'}}))");
+ await until(()=>visible('dialog.edit-dialog[open] .edit-dialog-notice'));
+ const activeListeners=await lifeCounts();assert.deepEqual(activeListeners,{category:1,notice:1,guard:1,menu:1});
+ const categoryReads=()=>requests.filter(x=>x==='/api/categories').length;
+ const categoryBefore=categoryReads();
  const lessonReadsBefore=requests.filter(x=>x==='/api/lessons').length;
  // Keep the DOM reference in Chromium; Runtime.evaluate(returnByValue) must only return a primitive.
  assert.equal(await ev("(()=>{window.__retainedEditor=document.querySelector('dialog.edit-dialog[open]');return !!window.__retainedEditor;})()"),true,'capture active editor reference');
@@ -583,8 +604,20 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.equal(await ev("document.querySelectorAll('main .content > div[hidden] .collection-list').length"),0,'inactive collection nodes are removed even with an unsaved draft');
  assert.equal(await ev("window.__retainedEditor.isConnected&&!window.__retainedEditor.open"),true,'inactive draft editor remains mounted but closed');
  assert.equal(requests.filter(x=>x==='/api/lessons').length,lessonReadsBefore,'inactive lesson page does not start list reads');
+ await until(async()=>{const n=await lifeCounts();return n.category===0&&n.notice===0&&n.menu===0&&n.guard===1;});
+ const backgroundListeners=await lifeCounts();
+ assert.equal(await ev("!window.__retainedEditor.querySelector('.editor-more').open&&!window.__retainedEditor.querySelector('.edit-dialog-notice')"),true,'transient menu and notice cleaned on departure');
+ categoryNames=['生命週期測試'];
+ await ev("window.dispatchEvent(new Event('lesson:categories-changed'));window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg:'背景通知',kind:'info'}}))");
+ await wait(500);assert.equal(categoryReads(),categoryBefore,'inactive category select must not refetch on event');
+ assert.equal(await ev("!window.__retainedEditor.querySelector('.edit-dialog-notice')"),true,'inactive editor ignores notifications');
  await browserRoute('/lessons');await until(()=>visible('dialog[open] '+title));assert.equal(await ev("document.querySelector('dialog[open] textarea[aria-label=\"教案標題\"]').value"),'草稿保留測試');
  assert.equal(await ev("window.__retainedEditor===document.querySelector('dialog.edit-dialog[open]')"),true,'same draft editor instance restored');await ev("delete window.__retainedEditor");console.log('INACTIVE_DRAFT passed: no inactive list DOM or reads, same editor instance and draft restored');
+ await until(()=>ev("Array.from(document.querySelectorAll('dialog.edit-dialog[open] select[aria-label=分類] option')).some(o=>o.value==='生命週期測試')"));
+ assert.equal(categoryReads(),categoryBefore+1,'return refreshes missed category changes once');
+ const resumedListeners=await lifeCounts();assert.deepEqual(resumedListeners,activeListeners,'one subscription each on resume, no duplicates');
+ assert.equal(await ev("!document.querySelector('dialog.edit-dialog[open] .edit-dialog-notice')"),true,'no stale notification on resume');
+ console.log('EDITOR_LIFECYCLE_METRICS '+JSON.stringify({frameworkToggleBaseline:detailsBaseline,active:activeListeners,inactive:backgroundListeners,resumed:resumedListeners,inactiveCategoryReads:0,resumeCategoryReads:categoryReads()-categoryBefore}));
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  await size(390,844);
  const draftValue=()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value");

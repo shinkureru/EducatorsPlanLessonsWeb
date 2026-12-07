@@ -13,7 +13,7 @@
 - src/components/FavoriteToggle.tsx：教材與影片閱讀／編輯共用收藏按鈕，閱讀由 ResourceLibrary 儲存，編輯只修改草稿。
 - src/components/MoreActions.tsx：閱讀與編輯共用原生 details 選單；統一關閉、焦點及開啟期間外部事件，保留兩種視覺 class。
 - src/MarkdownPreview.tsx：共用按需 Markdown 渲染；memoized MarkdownBody 隔離正文與目錄搜尋、分頁狀態，正文變更仍正常更新。
-- src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；跨功能元件不得靜態依賴完整功能頁。
+- src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；CategorySelect active 控制訂閱與讀取，回頁刷新分類。EditDialog 與 EditorMore/MoreActions 以 active 控制通知、暫態計時器、選單監聽及顯示用連線訂閱。跨功能元件不得靜態依賴完整功能頁。
 - src/components（持續逐批）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/backup.ts、BackupPanel.tsx：備份流程與設定介面；src/lib/backupValidation.mjs 負責 ZIP 格式、容量、分類合併的純驗證，分類操作重用 categoryCatalog，不另建資料通道。
 - src/motion.ts：既有動效入口；src/motion/interruptions.mjs：共用暫態動畫中斷監聽生命週期，獨立單元測試，不依賴 React 或功能頁。主題與字型外框責任後續漸進整理。

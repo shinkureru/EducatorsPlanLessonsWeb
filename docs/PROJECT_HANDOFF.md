@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.5｜背景清單渲染隔離
+更新：2026-12-07｜v0.10.6｜編輯器背景生命週期
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -386,3 +386,14 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47755414865/job 146417525250：npm test、production build、CALENDAR_QUERY_METRICS 同月0/跨月1、SEARCH_QUERY_METRICS 快速輸入1/相同提交0/明確刷新1 均通過；新增跨頁草稿驗收在 CDP Runtime.evaluate 報 -32000 Object reference chain is too long。檢查發現測試 window.__retainedEditor=document.querySelector(...) 回傳 DOM 給 returnByValue，造成序列化錯誤。改以 IIFE 將 DOM 參照留在瀏覽器內，只回傳 boolean 並確認成功捕捉；其餘同一 dialog 身分、關閉/重開、草稿、背景 DOM/API 數量及後續原 gates 不變。不更動正式程式；Demo、資安與 Staging 第一輪未執行。
 - 第一輪 production initial JS303760/98206、CSS56012/12118、lazy JS294062/105271、lazy CSS3192/1375 bytes；受限 shell3305/FCP3272/note791ms、fallback timeout692ms、font1/1。相較 v0.10.4 note853ms 改善但 shell3247ms 略退，單次合成不證明因果；第二輪 CI 尚待驗收。
 - 使用者提出背景工作暫停 Hooks：package.json React/react-dom ^19.2.0，lock React 19.3.1。官方 React 19.2 已提供 Activity（元件非 Hook，hidden 清理 Effects、保留狀態、低優先更新，並不停止所有 JS 或移除全部 DOM）、useEffectEvent（Effect 事件取得最新提交狀態）、useEffect cleanup、useDeferredValue、useTransition、useMemo/useCallback。官方參考 https://react.dev/reference/react/Activity 、https://react.dev/reference/react/useEffectEvent 、https://react.dev/reference/react/useDeferredValue 、https://react.dev/reference/react/useTransition 。下一批先盤點背景 effect/subscription/observer/timer/動畫與請求，再小範圍採 active cleanup 或 Activity；保留 dirty beforeunload、帳號/安全全域監聽、寫入/附件/備份交易、dialog top-layer 與所有草稿，禁止用 Activity 包整個有 dirty guard 的功能父層而未移出必要 effect。可讀取請求取消需考量共用 read coordinator 消費者，不能任意 abort 共用請求或寫入。useDeferredValue/transition 不取代防抖、不保證減少請求；須量測實際背景訂閱與工作量、四尺寸、前後切頁、資料與草稿保留。此次紅燈只修測試及記錄規劃，不混入全站生命週期重構，不 Merge 或部署。
+
+## v0.10.6 編輯器背景生命週期（第一階段）
+- PR #49 已 Merge main 62fc131f9a5deb7d16cd51c20f91897195e95586；main Verify 47756349640 / Demo 47756349515 成功。job 146420492587 production JS303760/98206、CSS56012/12118、lazy JS294062/105271、lazy CSS3192/1375 bytes；staging lazy JS298420/107457。受限 shell3235/FCP3248/note735ms、fallback timeout607ms；主題 P95 67/67/50ms、editor P95 17/max250ms、longTasks0；INACTIVE_DRAFT 通過，INACTIVE_COLLECTION_METRICS activeListNodes46/homeListNodes0/inactiveLists0、三尺寸及搜尋/筆記篩選保留；audit 0 vulnerabilities。note 較上一批853ms下降，但未回到 v0.10.3 486ms，合成單次非因果。
+- 使用者同意背景生命週期方向。本批實際盤點發現 CategorySelect 在 inactive editor 仍訂閱 categoryEvent 並可能 GET；EditDialog notice 仍監聽並計時；EditorMore 的 MoreActions 仍有 toggle 與 open 時 document pointerdown。採 React useEffect 的 active 依賴及 cleanup，CategorySelect 離頁停止訂閱及忽略舊回應，回頁重新讀分類；EditDialog 離頁清 notice timer/監聽與暫態訊息，inactive 不掛載顯示用 ConnectionBanner；MoreActions 停止 toggle/outside 監聽並關閉暫態選單。教案、教材、影片及五類規劃共同套用，筆記共用 EditDialog 同享通知修正。既有視窗 active 視口監聽與 modal 清理、各清單防抖/序列、AttachmentPreview observer、BackupPanel busy guard、connection 安全全域監聽與 dirty beforeunload 保留；不取消進行中的 API/寫入或附件/備份交易。不用 Activity 包整頁（會清掉必要 guard），本批不引入 Activity 或其他純為使用而使用的 Hook。
+- Production mock Chromium 以 CDP DOMDebugger.getEventListeners 量測實際 window category/notice/beforeunload 與 editor details toggle；目標 active 1/1/1/1、inactive 0/0/1/0、resume 1/1/1/1；背景分類事件不 GET、回頁取得更新分類且只 GET 一次，確認同一 dialog/draft、暫態通知與選單清理；原四尺寸、Demo 收藏/取消選檔、資安/容量/動畫及其他 gates 保留。CI 以本 PR 為準，未聲稱量得真機 RAM/FPS 或取消所有 JS 工作。
+- 無新套件、CSS/API/schema、資料格式或正式部署；使用者自行 Merge。下一批依實測優先檢查讀取協調與背景 observer/訂閱，評估安全的 Activity 邊界，保留每批響應式、效能驗收、永久交接。
+
+### PR #50 第一輪 CI 修正
+- Verify 47757652489/job 146424572533：npm test、production build、CALENDAR_QUERY_METRICS 同月0/跨月1、SEARCH_QUERY_METRICS 快速輸入1/相同提交0/明確刷新1 全過；browser-smoke.mjs:586 在 activeListeners 深度比較失敗，實際 category1/notice1/guard1/menu2，預期 menu1。推定 React DOM 對 details 內建 non-delegated toggle listener 也被 CDP 計入，不能單靠該數字認定自訂監聽器洩漏；inactive/resume 及後段 Demo/audit/migration/Staging 尚未執行。
+- 同 PR 修正量測：使用同一 dialog 中 React 渲染且未註冊自訂 toggle 的 EditorMeta details 作為對照，斷言 framework baseline 恰為1且三階段不變；MoreActions 實際 toggle 總數減去這個實測基準，嚴格維持自訂 menu active1/inactive0/resume1，等價總數2/1/2；其他 category/notice/guard、背景請求、通知/選單清理、同一草稿實例、所有原響應式、資安、容量及動效測試不放寬。新增 frameworkToggleBaseline 遙測。未更改正式程式；第二輪 CI 仍須確認對照及後續斷言。
+- 第一輪 production JS303760/98207、CSS56012/12118、lazy JS294228/105303、lazy CSS3192/1375 bytes；受限 shell3267/FCP3268/note472ms、fallback timeout521ms、font1/1。較前批 main shell3235/note735ms 首屏小幅退步而筆記改善，單次合成結果不證明因果；本批編輯幀時間/長任務尚未跑到。未 Merge 或部署，真機未驗收。

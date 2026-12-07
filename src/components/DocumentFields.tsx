@@ -3,9 +3,9 @@ import {getCategories,categoryEvent} from '../features/settings/categoryCatalog'
 export function PlainField({value,onChange,label,maxBytes,notify,rows=1}:{value:string;onChange:(v:string)=>void;label:string;maxBytes:number;notify:(s:string,kind?:'success'|'error'|'info')=>void;rows?:number}){
  return <textarea className="plain-field" rows={rows} aria-label={label} value={value} onChange={e=>{const next=e.target.value;if(new TextEncoder().encode(next).length>maxBytes){notify('內容超過 '+maxBytes+' bytes 上限','error');return;}onChange(next);}} placeholder={label}/>;
 }
-export function CategorySelect({value,onChange}:{value:string;onChange:(v:string)=>void}){
+export function CategorySelect({value,onChange,active}:{value:string;onChange:(v:string)=>void;active:boolean}){
  const [names,setNames]=useState<string[]>([]),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[refresh,setRefresh]=useState(0);
- useEffect(()=>{const change=()=>setRefresh(n=>n+1);window.addEventListener(categoryEvent,change);return()=>window.removeEventListener(categoryEvent,change);},[]);
- useEffect(()=>{let live=true;setLoading(true);setFailed(false);void getCategories().then(v=>{if(live)setNames(v.names);}).catch(()=>{if(live){setNames([]);setFailed(true);}}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[refresh]);
+ useEffect(()=>{if(!active)return;const change=()=>setRefresh(n=>n+1);window.addEventListener(categoryEvent,change);return()=>window.removeEventListener(categoryEvent,change);},[active]);
+ useEffect(()=>{if(!active)return;let live=true;setLoading(true);setFailed(false);void getCategories().then(v=>{if(live)setNames(v.names);}).catch(()=>{if(live){setNames([]);setFailed(true);}}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[active,refresh]);
  return <div className="resource-control"><select aria-label="分類" aria-busy={loading} disabled={loading||failed} value={value} onChange={e=>onChange(e.target.value)}><option value="">未分類</option>{value&&!names.includes(value)&&<option value={value}>{value}（既有分類）</option>}{names.map(n=><option key={n} value={n}>{n}</option>)}</select>{loading?<small>載入分類…</small>:failed?<div><small role="status">無法載入分類，保留原分類。</small><button type="button" className="secondary" onClick={()=>setRefresh(n=>n+1)}>重試</button></div>:<small>於工作台設定管理分類</small>}</div>;
 }

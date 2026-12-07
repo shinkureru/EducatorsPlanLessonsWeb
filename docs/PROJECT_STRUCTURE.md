@@ -21,7 +21,7 @@
 - src/components/FavoriteToggle.tsx：教材與影片閱讀／編輯共用收藏按鈕，閱讀由 ResourceLibrary 儲存，編輯只修改草稿。
 - src/components/MoreActions.tsx：閱讀與編輯共用原生 details 選單；統一關閉、焦點及開啟期間外部事件，保留兩種視覺 class。
 - src/MarkdownEditor.tsx：共用編輯器；Activity 僅包已開啟的唯讀預覽，active 控制 hidden/visible，草稿與匯入交易及編輯欄位在外；正文 bytes 依 value memo。DocumentActions 在匯出或列印時才組合全文。
-- src/MarkdownPreview.tsx：共用按需 Markdown 渲染；memoized MarkdownBody 隔離正文與目錄搜尋、分頁狀態，正文變更仍正常更新。
+- src/MarkdownPreview.tsx、lib/remarkGfmRead.mjs：共用按需 Markdown 渲染，僅註冊原 GFM 解析擴充，不載入不使用的序列化註冊；保留 remark-gfm 作為測試比對基準；memoized MarkdownBody 隔離正文與目錄搜尋、分頁狀態，正文變更仍正常更新。
 - src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；CategorySelect active 控制訂閱與讀取，回頁刷新分類。EditDialog 與 EditorMore/MoreActions 以 active 控制通知、暫態計時器、選單監聽及顯示用連線訂閱。跨功能元件不得靜態依賴完整功能頁。
 - src/components（持續逐批）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/backup.ts、BackupPanel.tsx：備份流程與設定介面；src/lib/backupValidation.mjs 負責 ZIP 格式、容量、分類合併的純驗證，分類操作重用 categoryCatalog，不另建資料通道。

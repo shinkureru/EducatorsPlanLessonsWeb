@@ -1,7 +1,7 @@
 import {memo,useLayoutEffect,useRef,useState} from 'react';
 import type {RefObject} from 'react';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import remarkGfmRead from './lib/remarkGfmRead.mjs';
 import {publicDemo} from './demoMode';
 import {demoFigure} from './demoFigures';
 import {safeLink} from './lib/policy.mjs';
@@ -9,7 +9,7 @@ import {outlinePage,OUTLINE_PAGE_SIZE} from './lib/readerOutline.mjs';
 type Heading={element:HTMLElement;title:string;depth:number;index:number};
 // Outline query/pagination updates must not parse Markdown again or remount custom table/image renderers.
 const MarkdownBody=memo(function MarkdownBody({value,content}:{value:string;content:RefObject<HTMLDivElement|null>}){
- return <div ref={content} className="markdown"><ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} urlTransform={(url,key)=>key==='src'&&publicDemo&&demoFigure(url)?url:safeLink(url)} components={{
+ return <div ref={content} className="markdown"><ReactMarkdown skipHtml remarkPlugins={[remarkGfmRead]} urlTransform={(url,key)=>key==='src'&&publicDemo&&demoFigure(url)?url:safeLink(url)} components={{
  a:({href,children})=>href?<a href={href} target="_blank" rel="noopener noreferrer nofollow">{children}</a>:<span>{children}</span>,
  img:({alt,src})=>{const local=publicDemo&&typeof src==='string'?demoFigure(src):'';return local?<img className="demo-figure" src={local} alt={alt||'教學示意'} width={800} height={450} loading="lazy" decoding="async"/>:<span className="markdown-image-placeholder">圖片：{alt||'附件'}（外部圖片不自動載入）</span>;},
  table:({children})=><div className="markdown-table-scroll" tabIndex={0} role="region" aria-label="表格內容"><table>{children}</table></div>,

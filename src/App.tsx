@@ -6,8 +6,9 @@ import ChunkBoundary from './ChunkBoundary';
 import {Skeleton} from './LoadingFeedback';
 import {publicDemo,staging} from './demoMode';
 const StagingMetrics=lazy(()=>import('./StagingMetrics'));
+const AnalyticsHome=lazy(()=>import('./features/analytics/AnalyticsHome'));
 import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
-import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,Plus,ArrowUpRight,CheckCircle2,AlertCircle,Info,Menu,X,Layers3,StickyNote} from 'lucide-react';
+import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,Layers3,StickyNote} from 'lucide-react';
 const loadNote=()=>import('./CloudNote');const CloudNote=lazy(loadNote);
 const BackupPanel=lazy(()=>import('./BackupPanel'));
 const CategorySettings=lazy(()=>import('./features/settings/CategorySettings'));
@@ -21,7 +22,7 @@ import {useCloudStatus} from './useCloudStatus';
 import {clamp} from './lib/policy.mjs';
 
 const pages=[
- {path:'/',label:'工作總覽',en:'Overview',Icon:LayoutGrid,desc:'今日備課與課程靈感'},
+ {path:'/',label:'備課分析',en:'Insights',Icon:LayoutGrid,desc:'掌握累積內容、準備方向與值得補充的素材'},
  {path:'/lessons',label:'教案規劃',en:'Lessons',Icon:BookOpen,desc:'整理教學目標與課堂流程'},
  {path:'/calendar',label:'課程行事曆',en:'Schedule',Icon:CalendarDays,desc:'規劃每週與單元進度'},
  {path:'/resources',label:'教材資源庫',en:'Resources',Icon:FolderOpen,desc:'收藏教材、參考資料與附件'},
@@ -35,6 +36,12 @@ const pages=[
 ];
 const MemoNote=memo(CloudNote),MemoLessons=memo(LessonLibrary),MemoResources=memo(ResourceLibrary),MemoPlanner=memo(Planner),MemoBackup=memo(BackupPanel);
 const waitView=<Skeleton variant="workspace" label="載入工作區…"/>;
+// Start the analytical module after the shell font decision, keeping startup bandwidth for the shell.
+function AnalyticsEntry({kind}:{kind:ReturnType<typeof useCloudStatus>['kind']}){
+ const [ready,setReady]=useState(()=>['ready','fallback'].includes(document.documentElement.dataset.fontStatus||''));
+ useEffect(()=>{if(ready)return;const check=()=>{if(['ready','fallback'].includes(document.documentElement.dataset.fontStatus||''))setReady(true);};const observer=new MutationObserver(check);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-font-status']});check();return()=>observer.disconnect();},[ready]);
+ return ready?<ChunkBoundary><Suspense fallback={<Skeleton variant="compact" label="載入備課分析…"/>}><AnalyticsHome kind={kind}/></Suspense></ChunkBoundary>:<Skeleton variant="compact" label="載入備課分析…"/>;
+}
 function readPref(key:string,fallback:string){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function writePref(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* appearance remains in memory */}}
 export default function App(){
@@ -79,7 +86,7 @@ export default function App(){
  const notify=useCallback((msg:string,kind:'success'|'error'|'info'='success')=>{window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg,kind}}));setToastKind(kind);setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3200);},[]);
  function resize(e:PointerEvent<HTMLDivElement>){if(e.button!==0||collapsed)return;const el=e.currentTarget,workspace=el.closest<HTMLElement>('.workspace');el.setPointerCapture(e.pointerId);workspace?.setAttribute('data-resizing','true');const start=e.clientX,base=left;let frame=0,next=left;const move=(ev:globalThis.PointerEvent)=>{next=clamp(base+ev.clientX-start,184,310);if(!frame)frame=requestAnimationFrame(()=>{frame=0;setLeft(next);});};const end=()=>{if(frame)cancelAnimationFrame(frame);setLeft(next);workspace?.removeAttribute('data-resizing');el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);el.removeEventListener('lostpointercapture',end);};el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);}
  function keyboard(e:KeyboardEvent<HTMLDivElement>){if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const d=e.key==='ArrowRight'?12:-12;setLeft(v=>clamp(v+d,184,310));}
- const mobileLinks=[{...pages[0],short:'總覽'},{...pages[1],short:'教案'},{...pages[2],short:'課程'},{...pages[3],short:'教材'}];
+ const mobileLinks=[{...pages[0],short:'分析'},{...pages[1],short:'教案'},{...pages[2],short:'課程'},{...pages[3],short:'教材'}];
  const toggleTheme=()=>{themeIntent.current=themeIntent.current==='dark'?'light':'dark';revealTheme(themeTransition,()=>flushSync(()=>setTheme(themeIntent.current)));};
  return <div className={'workspace '+(collapsed?'collapsed ':'')} style={{'--left':(collapsed?72:left)+'px'} as CSSProperties}>
  <aside id="workspace-navigation" ref={drawerRef} className={'sidebar '+(drawerOpen?'mobile-open':'')} role={drawerOpen?'dialog':undefined} aria-modal={drawerOpen?true:undefined} aria-label={drawerOpen?'工作台導覽':undefined} inert={mobileLayout&&!drawerOpen} aria-hidden={mobileLayout&&!drawerOpen?true:undefined} onKeyDown={drawerKeys} onPointerMove={spotlight.move} onPointerLeave={spotlight.leave} onPointerCancel={spotlight.leave}>
@@ -89,8 +96,8 @@ export default function App(){
  {drawerOpen&&<button className="scrim" tabIndex={-1} aria-hidden="true" onClick={()=>closeDrawer()}/>}
  <div className="resizer left-resizer" aria-hidden={collapsed?true:undefined} tabIndex={collapsed?-1:0} role="separator" aria-label="調整左欄寬度" aria-orientation="vertical" aria-valuemin={184} aria-valuemax={310} aria-valuenow={left} onPointerDown={e=>resize(e)} onKeyDown={e=>keyboard(e)}/>
  <main className="main" inert={drawerOpen} data-route={page.path}><header className="topbar"><div className="breadcrumb"><button className="icon mobile-menu" onClick={openDrawer} aria-label="開啟導覽" aria-controls="workspace-navigation" aria-expanded={drawerOpen}><Menu size={20}/></button><span>Workspace</span><span>/</span><span>{page.en}</span></div><div className="top-actions"><span className="mode-pill"><span className="dot"/> {cloud.label}</span><button className="icon" data-theme-toggle="true" onClick={toggleTheme} aria-label="切換明暗主題">{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button><button className="icon notes-shortcut" onPointerEnter={()=>warmRoute('/notes')} onFocus={()=>warmRoute('/notes')} onClick={()=>navigate('/notes')} aria-label="前往筆記庫" title="筆記庫"><StickyNote size={19}/></button></div></header>
- <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div>{page.path==='/'&&<button className="primary" onClick={()=>navigate('/lessons')}><Plus size={18}/>開始備課</button>}</div>
- <Routes><Route path="/" element={<><div className="hero"><div className="hero-text"><span className="eyebrow">YOUR TEACHING SPACE</span><h2>把靈感，變成一堂好課。</h2><p>整理教材、安排課程，將零散的想法慢慢累積成自己的教學資源。</p><button className="secondary" onClick={()=>navigate('/films')}>探索影片與作文 <ArrowUpRight size={15}/></button></div><div className="hero-art" aria-hidden="true"><span/><span/><span/></div></div><div className="section-heading"><h2>快速開始</h2><span>常用備課功能</span></div><div className="quick-grid">{[pages[1],pages[2],pages[3],pages[4],pages[5],pages[6],pages[9]].map(p=><button className="quick-card" key={p.path} onPointerEnter={()=>warmRoute(p.path)} onFocus={()=>warmRoute(p.path)} onClick={()=>navigate(p.path)}><span className="quick-icon"><p.Icon size={22}/></span><span>{p.label}<small>{p.desc}</small></span><ArrowUpRight size={16} className="quick-arrow"/></button>)}</div></>}/>
+ <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div></div>
+ <Routes><Route path="/" element={<AnalyticsEntry kind={cloud.kind}/>}/>
  <Route path="/notes" element={null}/><Route path="/lessons" element={null}/><Route path="/resources" element={null}/><Route path="/films" element={null}/>
  {plannerPages.map(p=><Route key={p.path} path={p.path} element={null}/>)}
  <Route path="/settings" element={<div className="settings"><h2>外觀</h2><button className="secondary" data-theme-toggle="true" onClick={toggleTheme}>切換{theme==='dark'?'明亮':'深色'}模式</button><h2>版面</h2><button className="secondary" onClick={()=>{setLeft(232);setCollapsed(false);notify('已恢復預設版面');}}>恢復預設欄寬</button><ChunkBoundary><Suspense fallback={waitView}><CategorySettings notify={notify}/></Suspense></ChunkBoundary><h2>資料與登入</h2>{publicDemo&&<p>高三專題閱讀與研究示範資料僅存在記憶體，重新整理會恢復原始資料。</p>}<p>{cloud.detail}。教案、教材、附件與筆記可於登入後跨裝置使用。請勿輸入學生個資。</p>{staging&&<ChunkBoundary><Suspense fallback={waitView}><StagingMetrics/></Suspense></ChunkBoundary>}</div>}/>

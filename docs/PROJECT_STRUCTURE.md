@@ -2,8 +2,11 @@
 本文件是逐批遷移的方向，不是已完成的大規模搬移。避免同一批同時改路徑、功能和資料格式。
 
 ## 現況與目標
+- src/lib/useCollectionRead.ts、useLinkedLessons.ts：共用清單／關聯教案讀取、debounce 與草稿守護，保留各頁的 key、refresh、取消及筆記特例。apiClient 的 readUncachedJson 供 Staging 固定量測，無快取／重試。
+- components/EditorActions.tsx、DocumentActions.tsx 的 DocumentMenu、DocumentFields 的 CategoryTags/LinkedLesson、CollectionPagination、lib/lockedOperation.ts：共用呈現與鎖定操作流程，功能各自保留草稿與資料狀態；編輯工具列只在 lazy editor 載入。
+- src/features/analytics：AnalyticsHome、analyticsApi、model.mjs 與按需 CSS；shell 字型決策後載入，正式環境不載入 Demo 資料模組。demoAnalytics 只用既有可變記憶體資料的 metadata 快照，統計不讀全文或附件。
 - docs/UX_ANALYTICS_ROADMAP.md：使用者已確認的長期備課分析與內容優先改版規格，逐批更新進度。
-- worker/analytics.mjs：owner-scoped GET /api/analytics，只回傳分類/類型數量與 UTC 日桶；不包含正文或文件 ID；首頁尚未接入。
+- worker/analytics.mjs：owner-scoped GET /api/analytics，只回傳分類/類型數量與 UTC 日桶；不包含正文或文件 ID；首頁已接入；統計 asOf、UTC 近7/30日與本月，資料不持久快取。
 - src/features/planner/calendar-layout.css：隨規劃功能按需載入，日期選擇與當日 agenda 響應式佈局；保留單一文件捲動。
 - src/App.tsx、main.tsx：入口、路由、共用外框；不得靜態載入各功能資料 API 或完整功能頁。已訪問功能父層保留狀態；LessonLibrary、ResourceLibrary、Planner、CloudNote 只在 active 時掛載 collection-list DOM，編輯器仍保留，避免切頁丟稿。
 - src/features/planner/PlannerEditor.tsx：五種規劃文件共用按需編輯視窗，Planner 保留日期、狀態、草稿與資料操作。
@@ -18,7 +21,7 @@
 - src/components/FavoriteToggle.tsx：教材與影片閱讀／編輯共用收藏按鈕，閱讀由 ResourceLibrary 儲存，編輯只修改草稿。
 - src/components/MoreActions.tsx：閱讀與編輯共用原生 details 選單；統一關閉、焦點及開啟期間外部事件，保留兩種視覺 class。
 - src/MarkdownEditor.tsx：共用編輯器；Activity 僅包已開啟的唯讀預覽，active 控制 hidden/visible，草稿與匯入交易及編輯欄位在外；正文 bytes 依 value memo。DocumentActions 在匯出或列印時才組合全文。
-- src/MarkdownPreview.tsx：共用按需 Markdown 渲染；memoized MarkdownBody 隔離正文與目錄搜尋、分頁狀態，正文變更仍正常更新。
+- src/MarkdownPreview.tsx、lib/remarkGfmRead.mjs：共用按需 Markdown 渲染，僅註冊原 GFM 解析擴充，不載入不使用的序列化註冊；保留 remark-gfm 作為測試比對基準；memoized MarkdownBody 隔離正文與目錄搜尋、分頁狀態，正文變更仍正常更新。
 - src/components/DocumentFields.tsx：共用簡單文字欄位、分類選單；CategorySelect active 控制訂閱與讀取，回頁刷新分類。EditDialog 與 EditorMore/MoreActions 以 active 控制通知、暫態計時器、選單監聽及顯示用連線訂閱。跨功能元件不得靜態依賴完整功能頁。
 - src/components（持續逐批）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/backup.ts、BackupPanel.tsx：備份流程與設定介面；src/lib/backupValidation.mjs 負責 ZIP 格式、容量、分類合併的純驗證，分類操作重用 categoryCatalog，不另建資料通道。

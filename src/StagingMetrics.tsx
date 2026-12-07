@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {authenticatedFetch} from './apiClient';
+import {readUncachedJson} from './apiClient';
 import {measurePairs} from './lib/stagingMetrics.mjs';
 import {downloadBlob} from './lib/download';
 import {staging} from './demoMode';
@@ -9,7 +9,7 @@ type Report={version:string;recordedAt:string;navigationMs:number|null;rows:Awai
 export default function StagingMetrics(){const controller=useRef<AbortController|null>(null),[progress,setProgress]=useState(''),[report,setReport]=useState<Report|null>(null),[error,setError]=useState('');
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function run(){if(!staging||controller.current)return;const ac=new AbortController();controller.current=ac;setError('');setReport(null);setProgress('準備量測…');try{
- const rows=await measurePairs(async(path,signal)=>{const request=new AbortController(),abort=()=>request.abort();if(signal?.aborted)abort();signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,15000);try{const r=await authenticatedFetch(path,{signal:request.signal});if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('read_failed');await r.json();}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}},{signal:ac.signal,onProgress:(n,total)=>setProgress(n+' / '+total+' 次讀取')});
+ const rows=await measurePairs(readUncachedJson,{signal:ac.signal,onProgress:(n,total)=>setProgress(n+' / '+total+' 次讀取')});
  const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;setReport({version:packageInfo.version,recordedAt:new Date().toISOString(),navigationMs:nav&&nav.loadEventEnd>0?Math.round(nav.loadEventEnd):null,rows});
  }catch{setError(ac.signal.aborted?'已取消量測。':'量測中止：請確認登入、網路及測試環境，不會自動重試。');}finally{controller.current=null;setProgress('');}}
  if(!staging)return null;

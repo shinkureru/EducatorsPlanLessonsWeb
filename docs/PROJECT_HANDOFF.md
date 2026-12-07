@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.13｜內容優先改版與分析基礎
+更新：2026-12-07｜v0.10.14｜備課分析首頁
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -462,3 +462,26 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47820183122/job 146632383942：npm test（含 analytics SQLite、owner/auth/account pin/no-store）、tsc、Vite build、入口及功能容量檢查通過。Production browser-smoke.mjs:658 的 throttled startup and note-list regression budget 失敗：shell5466ms > 5000ms；note701ms <=2500ms、FCP4068ms <=5000ms。NOTE_FIRST_STATE 通過，NOTE_LOAD_PHASE before424/firstByte252/transfer5/after22/total703ms。font fallback deadline/wait1ms、初始及總字型請求0；DOMContentLoaded 3835ms。與上一版 production shell3221/note2396/FCP3256 比較，首屏變慢、筆記變快，並非所有指標都退步。行事曆、收合側欄幾何、Demo、audit/migration/Staging 尚未執行。
 - 初始 JS303850/98222、CSS56210/12146、lazy JS296646/106271、lazy CSS4207/1770 bytes；相對上一版初始 JS+33/+12、CSS+82/+13 bytes；規劃功能額外 CSS1015/395 bytes，依舊按需載入。新 API 未接首頁，沒有證據證明本批 UI 或 API 是首屏超標原因，也不能直接確認為 runner 波動。字型截止保護已實際生效，不應以取消字型或放寬門檻掩蓋問題。
 - 第二輪只新增失敗診斷 STARTUP_BUDGET_DIAGNOSTICS（量測結束後讀取瀏覽器導航事件與入口／字型／session Resource Timing、傳輸量，不含私人資料或 query）；保留原 shell<=5000、note<=2500、FCP<=5000 及所有其餘 gates，不在同次測試自動重試或挑選較快樣本。正式程式不改，重新完整 CI 驗證；若再次失敗依新數據追查。新版行事曆與側欄仍待驗收，不 Merge 或部署。
+
+## v0.10.14 備課分析首頁
+- PR #57 已 Merge main 1e52b6305036a10d4d6504ae8c824e69f68663be；Verify 47823138427/job 146642506010、Demo 47823138690 成功。原首屏超標未重現；日誌有 shell3261/note818ms/FCP3272ms、font fallback timeout474ms（以該次合成測試為準）；CALENDAR_LAYOUT_METRICS 320/390/768/1440px agenda heading 可見、桌面並排，COLLAPSED_ALIGNMENT 明暗通過；editor P95 17/max283ms、longTasks0；側欄三輪 collapse83/83/67、expand83/67/50ms，audit 0 vulnerabilities。合成非因果，未實測真機。
+- 依 UX_ANALYTICS_ROADMAP 已移除舊 hero/quick-grid/開始備課及工作總覽命名，根路由改備課分析、手機分析。九種紀錄入口、七類核心文件比重（排課/筆記排除）、分類含零筆/舊分類/未分類與目錄缺失提示、7/30天日桶與本月新增、未知日期、基本相對少量/零筆提示；不以數量評分、不任意要求補幾份。使用 CSS bars 無圖表套件、緊湊桌面雙欄/手機單欄、自然文件捲動、分類前五筆可展開。實際 drill-down 只進入既有功能，不帶分類篩選；關聯課程素材缺口及標籤分析留後續。
+- Worker 聚合使用單一 UTC asOf 參數供兩查詢，新增 month 欄位獨立於近30日避免31日月份漏首日；維持 owner/account/no-store，無 migration。正式首頁字型決策後 lazy 載入 AnalyticsHome，單一 GET，不提早讀全文/功能清單，離頁 AbortSignal，回首頁重取，失敗顯示錯誤不假零，帳號狀態非 ready 不展示舊統計；保留原安全和草稿機制。Demo-only dynamic module 從現有 records/mem/history 及分類目錄讀 metadata；教材與規劃新增本機記憶體建立日期 map，新增/刪除同步，更新不改建立日期，不改正式文件 schema、備份格式或附件。Demo 不呼叫 API，重新整理重置。
+- 純 model 測試涵蓋 UTC 偏移、31日、未知日期、文件分母、零筆/舊分類、錯誤 payload；Worker 原 SQLite 測試更新；Chromium 新增首頁只一聚合、真空資料、錯誤不顯示數字及重試、Demo 筆記新增/刪除後回頁計數、分類零筆及趨勢切換。原 desktop 1280/1440/1920 無 surplus scroll、短視窗可自然捲動、320/390/768 overflow、原冷啟動 5000ms/筆記2500ms/FCP5000ms、安全、容量、草稿等 gates 保留。未在本地執行完整專案 CI 或真機，未新增套件、正式部署；使用者自行 Merge。下一批依實測與 roadmap 優先做關聯課程素材缺口、首頁密度與時區評估。
+- 提交前靜態複查：AnalyticsHome 顯式縮窄 nullable payload；新增 Rollup analytics 靜態依賴邊界與單元回歸，禁止將功能 API、Demo records 或 demoAnalytics 靜態併入首頁分析。未執行完整 CI。
+
+### PR #58 第一輪 CI 與第二輪容量精修
+- Verify 47825411582/job 146650335042：單元測試、tsc、production build、Chromium responsive/synthetic smoke 成功；ANALYTICS_HOME_METRICS 單一 aggregate GET、shell 後567ms，shell3250/note654/FCP3236ms，font fallback timeout560ms；日曆四尺寸通過。Demo Vite 成功，measure-build.mjs:30 lazy JS gzip110519 > 110000（超519B），raw302144 < 320000；production lazy JS305526/109931（僅69B餘裕）、lazy CSS7575/2756；Demo initial JS302036/97688、production303229/98079，CSS56210/12146。Demo smoke、audit/migration/Staging 未執行；舊 staging lazy gzip108493，本批尚未測，需關注餘裕。
+- 第二輪不調高任何 budget、不將功能搬入初始入口、不關閉圖表或 GFM：抽取三個文件編輯器的共用 EditorActions、DocumentMenu（讀者亦共用）、CategoryTags、LinkedLesson；四種清單共用 CollectionPagination、lockedOperation，保留既有各自 lock ref、錯誤說明、草稿、操作回呼與 lazy 邊界；分析兩種分布共用 Bar。保留既有按鈕標籤、disabled、分類與關聯選項、客製確認、附件、預覽；未增加套件或 API/schema。完整 CI 待確認，實際 gzip 節省量及真機未量測。未 Merge 或部署。
+- 提交後靜態複查修正三個 EditorActions JSX 外層多餘括號；以最新 commit 的完整 CI 為準。
+
+### PR #58 第二輪 CI 結果與第三輪修正
+- Verify 47827109051/job 146656165303：107/107 單元測試通過，npm run build 在 tsc --noEmit 報唯一錯誤 TS2304: Cannot find name 'Trash2'（src/features/resources/ResourceEditor.tsx:22:470）；共用編輯工具列重構移除舊工具列圖示匯入時，漏保留附件刪除按鈕使用的 Trash2。第三輪補回既有 lucide-react named import，不改附件操作、共用元件、版面、API、資料格式或容量上限。第二輪未進入 Vite/bundle metrics、Chromium、Demo、audit/migration/Staging，沒有新的效能數據；前次 Demo gzip 超標519B，正式版僅69B餘裕，是否因共用元件精簡改善仍須完整 CI 驗證。未於本地執行完整專案建置，不 Merge 或部署。下一批仍依 UX_ANALYTICS_ROADMAP 接續課程關聯缺口。
+
+### PR #58 第三輪 CI 與第四輪容量精修
+- Verify 47827611635/job 146657876281：107 單元、tsc、Production build/Chromium、Demo build/完整讀寫、npm audit、migration、兩種部署設定及無憑證封裝均通過，最後 Staging build 容量 gate 失敗。Production lazy JS301934/109267、Demo298581/109861、Staging306288/111429 bytes（raw/gzip；Staging 超1429B）；上限維持320000/110000。初始 JS Production303165/98054、Demo301972/97658、Staging303381/98123，CSS56210/12146、lazy CSS7575/2756。相較第一輪 Production gzip減664B、Demo減658B。Production shell3302/FCP3232/note635ms，首頁 aggregate GET 1、shell 後2063ms（比前輪567ms慢，單次合成不能證明因果）。未達 Staging dry run 後續步驟。
+- 第四輪共用 useCollectionRead、useDebouncedQuery、useDraftGuard、useLinkedLessons：四種清單保留各自狀態/查詢 key/refresh、可取消讀取、相同 key 保留畫面、可見性刷新與草稿保護；以每次 Effect 的 AbortSignal 避免已取消結果更新，與舊 sequence guard 等價；筆記初始 loading 與讀取失敗保留 rows 的特例不變；關聯教案選項保持離頁取消、Planner 錯誤提示、Resource 不顯示該錯誤。Staging 量測改重用 apiClient requestJson 的同一安全解析與 timeout，readUncachedJson 不經 list coordinator、無重試、30 次固定目標及報告、取消、版本不改。原容量、入口邊界、響應式、操作、草稿及安全 gates 不放寬，沒有新增依賴或部署。第四輪實際 gzip 與 CI 尚待驗證，本地無依賴快取且 registry DNS 無法解析，不能完整建置；使用者自行 Merge。
+
+### PR #58 第四輪 CI 與第五輪 Markdown 依賴精修
+- Verify 47829968330/job 146665982752：單元、tsc、Production build/Chromium、Demo build/讀寫、audit、migration、部署設定與無憑證封裝均通過；Staging build 的 lazy JS gzip110989 > 110000，超989B。Production lazy JS299729/108898、Demo296362/109480、Staging303792/110989 bytes（raw/gzip），較第三輪分別減369/381/440 gzip bytes；初始 JS303209/98075、302016/97685、303425/98154，CSS56210/12146、lazy CSS7575/2756。Production shell3299/FCP3244/note657ms，首頁單一 aggregate GET、shell後553ms（前輪2063ms）；Demo editor P95 17/max317ms、longTasks0，側欄 collapse P95 83/67/50、expand67/67/50ms。單次合成不可推論因果，Staging dry run 尚未到達。
+- 第五輪縮小修改範圍，針對最大 lazy chunk MarkdownPreview（第四輪174350 raw/約53910 gzip bytes）移除唯讀渲染不需要的 GFM Markdown 序列化註冊。使用原 remark-gfm 已鎖定的 micromark-extension-gfm 3.0.0 與 mdast-util-gfm 3.1.0 公開解析 API，在 remarkGfmRead 註冊相同預設 micromark/MDAST 擴充、不註冊 gfmToMarkdown，讓 Rollup 可 tree-shake 序列化路徑。兩套件已存在 lock graph，僅改直接依賴宣告，不新增下載套件或升版；保留 remark-gfm 作為輸出比對基準。MarkdownEditor 的文字匯入/匯出、GFM 表格/待辦/刪除線/自動連結/註腳、skipHtml、URL 安全策略、圖片限制、列印與目錄 memo 皆不更動。新增 ReactMarkdown SSR 比對完整 remark-gfm 的多種語法、連結安全及 extension 陣列測試；保留原 Chromium 及所有容量門檻，不把 lazy bytes 移到入口。未能在本地安裝完整依賴（DNS/快取不可用），新測試與打包節省量待 CI，不宣稱已通過，不 Merge 或部署。

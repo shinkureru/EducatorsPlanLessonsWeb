@@ -618,6 +618,27 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  const resumedListeners=await lifeCounts();assert.deepEqual(resumedListeners,activeListeners,'one subscription each on resume, no duplicates');
  assert.equal(await ev("!document.querySelector('dialog.edit-dialog[open] .edit-dialog-notice')"),true,'no stale notification on resume');
  console.log('EDITOR_LIFECYCLE_METRICS '+JSON.stringify({frameworkToggleBaseline:detailsBaseline,active:activeListeners,inactive:backgroundListeners,resumed:resumedListeners,inactiveCategoryReads:0,resumeCategoryReads:categoryReads()-categoryBefore}));
+ // The Activity boundary encloses only the read-only preview, not the editor or draft guard.
+ const previewBody='dialog.edit-dialog[open] textarea[aria-label="教案內容"]';
+ const previewSelector='dialog.edit-dialog .editor-body .markdown';
+ const sampleMarkdown='## Activity 草稿保留測試';
+ await ev(`(()=>{const e=document.querySelector(${JSON.stringify(previewBody)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(sampleMarkdown)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ await until(()=>ev(`document.querySelector(${JSON.stringify(previewBody)})?.value===${JSON.stringify(sampleMarkdown)}`));
+ await click('dialog.edit-dialog[open] [aria-label="切換預覽"]');
+ await until(()=>visible(previewSelector));
+ assert.equal(await ev("(()=>{const p=document.querySelector('dialog.edit-dialog .editor-body .markdown');window.__activityPreview=p;return !!p?.textContent.includes('Activity 草稿保留測試');})()"),true,'capture rendered preview');
+ for(const [w,h] of [[320,640],[768,1024],[1440,900],[390,844]]){
+  await size(w,h);await overflow();
+  await browserRoute('/resources');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')&&window.__activityPreview.isConnected&&getComputedStyle(window.__activityPreview).display==='none'"));
+  assert.equal(await listenerCount('window','beforeunload'),1,'draft guard stays outside Activity');
+  await overflow();await browserRoute('/lessons');await until(()=>visible(previewSelector));
+  assert.equal(await ev("window.__activityPreview===document.querySelector('dialog.edit-dialog .editor-body .markdown')&&window.__activityPreview.textContent.includes('Activity 草稿保留測試')"),true,'same preview DOM restored');
+  await overflow();
+ }
+ await click('dialog.edit-dialog[open] [aria-label="切換編輯"]');await until(()=>visible(previewBody));
+ assert.equal(await ev(`document.querySelector(${JSON.stringify(previewBody)}).value`),sampleMarkdown,'draft body retained after Activity hide/reveal');
+ await ev("delete window.__activityPreview");
+ console.log('MARKDOWN_ACTIVITY passed: four viewports, preview DOM retained and hidden, draft guard retained, edit mode and content restored');
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  await size(390,844);
  const draftValue=()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value");

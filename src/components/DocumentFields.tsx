@@ -14,7 +14,7 @@ export function CategorySelect({value,onChange,active}:{value:string;onChange:(v
 }
 
 export function CategoryTags({active,category,tags,onCategory,onTags,notify,heading='標籤',label='標籤'}:{active:boolean;category:string;tags:string;onCategory:(v:string)=>void;onTags:(v:string)=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void;heading?:string;label?:string}){
- return <div className="lesson-meta"><div className="compact-editor"><h3>分類</h3><CategorySelect active={active} value={category} onChange={onCategory}/></div><div className="compact-editor"><h3>{heading}</h3><PlainField value={tags} onChange={onTags} label={label} maxBytes={2048} notify={notify} rows={2}/></div></div>;
+ return <div className="lesson-meta"><div className="compact-editor"><h3>分類</h3><CategorySelect active={active} value={category} onChange={onCategory}/></div><div className="compact-editor"><h3>{heading}</h3><PlainField value={tags} onChange={onTags} label={label} maxBytes={2048} notify={notify} rows={2}/><small>以換行、逗號或頓號分隔標籤</small></div></div>;
 }
 
 export function LinkedLesson({value,onChange,busy,lessons,page,more,previous,next,error}:{value:string|null;onChange:(v:string|null)=>void;busy:boolean;lessons:Summary[];page:number;more:boolean;previous:()=>void;next:()=>void;error?:string}){

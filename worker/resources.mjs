@@ -1,3 +1,5 @@
+import {validExactTag} from '../src/lib/tags.mjs';
+import {exactTagSQL} from './tags.mjs';
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILE=10*1024*1024, QUOTA=250*1024*1024, enc=new TextEncoder();
 const limits={title_md:512,body_md:262144,category_md:512,tags_md:2048};
@@ -25,9 +27,9 @@ export async function handleResources(req,db,owner){
  if(u.pathname!=='/api/resources'&&(!id||!ID.test(id)))return err(404,'not_found');
  if(req.method==='GET'){
   if(id){const r=await owned(db,id,owner);if(!r)return err(404,'not_found');return json({resource:r,files:await all(db,'SELECT '+fileCols+' FROM attachments WHERE resource_id=? AND owner_id=? ORDER BY created_at DESC',id,owner)});}
-  const kind=u.searchParams.get('kind')||'material',q=u.searchParams.get('q')||'',fav=u.searchParams.get('favorite')||'0',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory');
-  if(exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!['material','film'].includes(kind)||!['0','1'].includes(fav)||enc.encode(q).length>256||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
-  const rows=await all(db,'SELECT id,kind,title_md,category_md,tags_md,favorite,revision,updated_at FROM resources WHERE owner_id=? AND kind=? AND (?=0 OR favorite=1) AND (? IS NULL OR category_md=?) AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,Number(fav),exactCategory,exactCategory,q,(page-1)*30);
+  const kind=u.searchParams.get('kind')||'material',q=u.searchParams.get('q')||'',fav=u.searchParams.get('favorite')||'0',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory'),exactTag=u.searchParams.get('exactTag');
+  if(exactTag!==null&&!validExactTag(exactTag)||exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!['material','film'].includes(kind)||!['0','1'].includes(fav)||enc.encode(q).length>256||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
+  const rows=await all(db,'SELECT id,kind,title_md,category_md,tags_md,favorite,revision,updated_at FROM resources WHERE owner_id=? AND kind=? AND (?=0 OR favorite=1) AND (? IS NULL OR category_md=?) AND '+exactTagSQL+' AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,Number(fav),exactCategory,exactCategory,exactTag,exactTag,q,(page-1)*30);
   return json({items:rows.slice(0,30),hasMore:rows.length>30});
  }
  if(req.method==='POST'&&!id||req.method==='PUT'&&id){

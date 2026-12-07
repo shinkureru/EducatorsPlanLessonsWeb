@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.19｜關聯素材快捷建立
+更新：2026-12-07｜v0.10.20｜標籤與長期教學主題分析
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -515,3 +515,11 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - PR #62 已 Merge main 804f486de671c3fbb2353cb176bc851b50a60d9c；PR Verify 47851089593、main Verify 47852056201、Demo 47852055990 均成功。細部效能與容量數據未重新擷取。
 - 首頁無關聯教材／學習單數字進入原七日課程篩選；僅在對應缺口且有已儲存 lesson_id 的列顯示新增教材／學習單按鈕，與課程 reader 分離、非巢狀按鈕，窄版自然換行。直接導航既有目的頁並開啟新 UUID 未儲存草稿、預帶 lesson_id，標題及正文維持原本 starter，不寫入資料庫、不將 ID 放 URL/history/storage。目的頁若已有編輯或忙碌操作，保留原稿且捷徑只可在完成後明確點擊，不自動覆蓋/重播；可取消捷徑，離頁或連線非 ready/demo 清除未處理請求。已開草稿仍遵循原草稿守護與客製確認。使用點擊時已保存課程關聯快照；若教案被刪除，原正式 API owner/lesson_id 原子驗證會拒絕保存；不額外預讀正文或自動重關聯。
 - 正式資源與規劃 API、owner/session pin、安全檢查、附件、schema 不變；首頁仍單一 GET。Demo 新增操作驗收：第二教案新排課、預帶教案選項、取消不寫入、兩種保存後缺口歸零、四尺寸及無 API；保留既有容量/效能/響應式 gates。完整 CI、真機與目的頁舊草稿衝突實機驗收待確認，無新增套件或 migration，未自行 Merge 或部署。下一批標籤與長期教學主題分析，之後逐頁密度及持續效能精修。
+
+## v0.10.20 標籤與長期教學主題分析
+- PR #63 已 Merge main 1425ccdf84e697dc6b9b90a87ede480dbd2287d5，PR Verify 47853381155、main Verify 47855404214、Demo 47855404137 成功；未重新擷取細部效能數據。
+- 依七類核心文件已儲存 tags_md 分隔換行/CR、半形全形逗號、頓號，trim 半形/全形空格與 tab，不改原字串、不解析 Markdown/正文、不合併大小寫或近義詞。每份文件同標籤去重，排課/筆記不計；累積總數及近30天建立（目前帶此標籤，非標籤加入時間），未知日期不算近期。SQL owner-scoped 同一 D1 batch 額外聚合，只回傳前30標籤按文件種類的計數，不回 ID/正文/完整標籤欄位；Demo 同規則。按總數降序及 Unicode binary 同分排序，非全站所有標籤清冊；不推斷教學品質。首頁既有分類面板切換主題，5個一頁，可展開跨類型分布，不新增獨立卡片。
+- 三種 list API 新增 exactTag 可選精準標籤（UTF8<=2048B、非空、單一正規標籤、拒NUL），同 token SQL 判斷、owner/kind/分頁前過濾；Demo 同分隔。保留 category 與舊模糊 q/tag 行為，calendar 拒 exactTag。App 重用記憶體分析篩選 scope，標籤/分類互斥，離頁/帳號 changed 清除；可取消、新建預帶標籤，不覆蓋既有草稿。標籤僅出現在同源 API 查詢，不寫導覽 URL/history/storage。
+- 新增 SQLite 七類、重複/特殊字元、相似標籤、31筆分頁、owner、日期邊界與 Demo parity；純模型前30與排除非文件；Chromium Demo 主題切換/精準連動/清除，保留原完整效能、容量、安全、響應式門檻。尚待完整 CI、真機與實際 D1 大量標籤耗時驗證；無新增套件、migration 或部署。下一批全站逐頁空間密度精修，並追蹤渲染/操作效能。
+
+- PR #64 第一輪 Verify 47857642854/job146762847016：117/117 單元（含主題 SQLite 七類、owner、31筆分頁及 Demo parity）通過，Production build/Chromium 通過，Demo build 通過。Demo smoke 在 scripts/browser-smoke.mjs:179 因共用 .analytics-period 樣式類別誤點分類按鈕，圖表實際仍30天（預期7）；並非 SQL 統計失敗。Production lazy JS 284575/105010、Demo 283908/106794 raw/gzip bytes，初始 JS 304767/98510、303621/98186。資安/Migration/Staging 尚未執行（前步失敗被跳過）。本次原 PR 修正獨立可存取名稱與測試選擇器，新增 7/30 天和分類/主題模式互不干擾的雙向驗收，不刪減原斷言、不放寬門檻；重跑完整 CI 待確認。維持 v0.10.20，未 Merge/部署。

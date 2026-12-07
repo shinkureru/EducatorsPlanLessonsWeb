@@ -1,1 +1,1 @@
-export default function CategoryScope({scope,clear}:{scope:string|null;clear:()=>void}){return scope===null?null:<button type="button" className="secondary category-scope" onClick={clear} aria-label="清除分析分類篩選">分類：{scope||'未分類'} · 清除</button>;}
+export default function CategoryScope({scope,tag=false,clear}:{scope:string|null;tag?:boolean;clear:()=>void}){return scope===null?null:<button type="button" className="secondary category-scope" onClick={clear} aria-label={tag?'清除分析標籤篩選':'清除分析分類篩選'}>{tag?'標籤':'分類'}：{scope||'未分類'} · 清除</button>;}

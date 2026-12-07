@@ -37,7 +37,7 @@ const server=createServer((req,res)=>{
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   if(path==='/api/analytics'&&analyticsFault){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   const range=courseRange();
-  const data=path==='/api/analytics'?{dayBasis:'Asia/Taipei',asOf:range.from,groups:[],days:[],registeredCategories:['未準備分類'],coverage:{...range,total:0,linked:0,missingMaterial:0,missingWorksheet:0}}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/analytics'?{dayBasis:'Asia/Taipei',asOf:range.from,groups:[],days:[],topics:[],registeredCategories:['未準備分類'],coverage:{...range,total:0,linked:0,missingMaterial:0,missingWorksheet:0}}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
@@ -176,7 +176,15 @@ try{
   await click('.analytics-directions summary');assert.equal(await ev("document.querySelector('.analytics-directions').open"),true);await click('.analytics-directions summary');
   console.log('COURSE_COVERAGE_DEMO passed: seeded relations, Taiwan range, compact directions disclosure');
   assert.equal(await ev("document.querySelectorAll('.analytics-day').length"),30);
-  await click('.analytics-period button:first-child');assert.equal(await ev("document.querySelectorAll('.analytics-day').length"),7);await click('.analytics-period button:last-child');
+  // Scope the controls by purpose, not their visual styling class or position on the page.
+  const trendButton=n=>'[aria-label="新增趨勢期間"] [aria-label="'+n+'天新增趨勢"]';
+  const trendDays=()=>ev("document.querySelectorAll('.analytics-day').length");
+  await click(trendButton(7));await until(async()=>await trendDays()===7);assert.equal(await trendDays(),7);
+  assert.equal(await ev("document.querySelector('[aria-label=分析分布模式] button:first-child').getAttribute('aria-pressed')"),'true');
+  await click('[aria-label="分析分布模式"] button:last-child');await until(()=>visible('.topic-stat'));assert.equal(await trendDays(),7,'topic switch does not change trend period');
+  await click(trendButton(30));await until(async()=>await trendDays()===30);assert.equal(await visible('.topic-stat'),true,'trend switch preserves topic mode');
+  await click('[aria-label="分析分布模式"] button:first-child');await until(()=>visible('.category-stat'));assert.equal(await trendDays(),30);
+  console.log('ANALYTICS_CONTROL_GROUPS passed: independent topic/category and 7/30-day controls');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);
   assert.equal(await visible('.mobile-tabbar'),true,'phone bottom navigation visible');
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
@@ -257,6 +265,7 @@ try{
   await click('main .category-scope');await until(()=>ev("document.querySelector('main .lesson-rows')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('main .lesson-row').length===2"));assert.equal(await visible('main .category-scope'),false);
   await size(390,844);await route('/');await until(()=>visible('main .analytics-counts'));
   console.log('CATEGORY_DRILLDOWN passed: seven kinds, zero category, clear, privacy and six widths');
+  await route('/');await until(()=>visible('.analytics-panels'));await textButton('主題','[aria-label="分析分布模式"]');await until(()=>visible('.topic-stat[data-topic="專題閱讀"]'));await click('.topic-stat[data-topic="專題閱讀"] .category-expand');await click('.topic-stat[data-topic="專題閱讀"] [data-target="material"]');await until(()=>visible('main [aria-label="清除分析標籤篩選"]'));await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).filter(x=>x.getClientRects().length).length===1"));assert.equal(await ev("!location.hash.includes('專題閱讀')"),true);await click('main [aria-label="清除分析標籤篩選"]');await until(()=>ev("!document.querySelector('main [aria-label=清除分析標籤篩選]')"));await route('/');await until(()=>visible('.analytics-counts'));console.log('TOPIC_DRILLDOWN_DEMO passed: actual saved labels, exact filter and clear');
   const reader=()=>visible('main .reader-panel:not(.reader-behind) .reader-body .markdown');
   const openSample=async()=>{await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(x=>x.getClientRects().length)"));const ok=await ev("(()=>{const x=Array.from(document.querySelectorAll('main .lesson-row')).find(x=>x.getClientRects().length);if(!x)return false;x.click();return true;})()");assert.equal(ok,true);await until(reader);};
   await click('[aria-label="前往筆記庫"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/notes'"));await until(()=>visible('main .note-history-head'));

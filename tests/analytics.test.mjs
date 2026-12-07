@@ -12,7 +12,7 @@ test('analytics uses owner-scoped complete counts, dates, registered empty categ
  assert.equal(data.groups.reduce((n,x)=>n+x.total,0),5);assert.equal(data.days.reduce((n,x)=>n+x.total,0),3);
  assert.ok(!/私人|秘密|他人|其他帳號/.test(JSON.stringify(data)));
  const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b',now)).json();assert.equal(other.groups.length,1);assert.equal(other.groups[0].category,'他人');assert.equal(other.registeredCategories,null);
- const empty=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'empty',now)).json();assert.deepEqual(empty,{dayBasis:'Asia/Taipei',asOf:data.asOf,groups:[],days:[],registeredCategories:null,coverage:{...courseRange(now),total:0,linked:0,missingMaterial:0,missingWorksheet:0}});
+ const empty=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'empty',now)).json();assert.deepEqual(empty,{dayBasis:'Asia/Taipei',asOf:data.asOf,groups:[],days:[],registeredCategories:null,topics:[],coverage:{...courseRange(now),total:0,linked:0,missingMaterial:0,missingWorksheet:0}});
 });
 test('analytics is read-only, authenticated, account pinned and no-store',async()=>{
  const {db}=setup(),env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db};
@@ -78,4 +78,28 @@ test('SQLite Taiwan date buckets match Demo across midnight, month and window bo
  assert.equal(validAnalytics(data),true);assert.deepEqual(data.groups,expected.groups);assert.deepEqual(data.days,expected.days);
  const s=summarize(data);assert.deepEqual([s.last7,s.last30,s.month,s.unknown],[4,6,2,1]);
  const before=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',new Date('2026-11-30T15:59:59Z'))).json();assert.equal(before.asOf,'2026-11-30');assert.equal(before.groups[0].month,4);
+});
+
+test('topic aggregation and exact tag drilldown share owner-scoped document semantics before pagination',async()=>{
+ const {db,sql}=setup(),now=new Date('2026-12-01T00:00:00Z');
+ const env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db,FILES:{}};
+ const handler=createHandler(async()=>({owner:'a'}));
+ const cases=[['lesson','/api/lessons','lessons'],...['material','film'].map(k=>[k,'/api/resources?kind='+k,'resources']),...['worksheet','idea','template','reflection'].map(k=>[k,'/api/planner?kind='+k,'planner_entries'])];
+ const tag="閱讀 A&B % '",recent='2026-11-30T16:00:00Z',past='2026-10-01T00:00:00Z';
+ const rows=[];
+ for(const [kind,path,table] of cases){
+  const insert=sql.prepare('INSERT INTO '+table+'(id,owner_id,title_md,tags_md,created_at'+(kind==='lesson'?'':',kind')+') VALUES (?,?,?,?,?'+(kind==='lesson'?'':',?')+')');
+  const add=(id,owner,tags,date)=>{insert.run(id,owner,tag,tags,date,...(kind==='lesson'?[]:[kind]));if(owner==='a')rows.push({kind,category:'',tags,created_at:date});};
+  for(let i=0;i<31;i++)add(kind+i,'a','　'+tag+' ,'+tag+'、其他\r\n'+tag,i===0?past:recent);
+  add(kind+'similar','a',tag+'附加',recent);add(kind+'empty','a','',recent);add(kind+'other','b',tag+',私人標籤',recent);
+  const send=extra=>handler(new Request(origin+path+(path.includes('?')?'&':'?')+new URLSearchParams(extra)),env);
+  const first=await (await send({exactTag:tag})).json();assert.equal(first.items.length,30,kind);assert.equal(first.hasMore,true);
+  const second=await (await send({exactTag:tag,page:'2'})).json();assert.equal(second.items.length,1);assert.equal(second.hasMore,false);
+  for(const invalid of ['',tag+' ',tag+',其他','x\u0000y','字'.repeat(683)])assert.equal((await send({exactTag:invalid})).status,400);
+ }
+ const data=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',now)).json();
+ const {aggregateDemo,summarizeTopics}=await import('../src/features/analytics/model.mjs');const expected=aggregateDemo(rows,[],data.asOf,data.coverage);
+ const sorted=x=>[...x].sort((a,b)=>(a.tag+a.kind).localeCompare(b.tag+b.kind));assert.deepEqual(sorted(data.topics),sorted(expected.topics));
+ const t=summarizeTopics(data.topics).find(t=>t.tag===tag);assert.equal(t.total,217);assert.equal(t.last30,210);assert.equal(t.byKind.length,7);assert.ok(!JSON.stringify(data.topics).includes('私人'));
+ assert.equal((await handler(new Request(origin+'/api/planner?kind=calendar&exactTag=x'),env)).status,400);
 });

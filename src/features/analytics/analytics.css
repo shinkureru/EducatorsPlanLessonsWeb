@@ -26,3 +26,6 @@ main[data-route="/"] .page-heading{margin-bottom:10px}
 @media(max-width:700px){.analytics-directions summary{min-height:44px;display:list-item;align-content:center}}
 .category-expand{width:100%;font:inherit;text-align:left;background:none;border:0;padding:0;cursor:pointer}.category-expand:hover{color:var(--accent)}.category-targets{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}.category-targets button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;cursor:pointer}.category-targets button:hover{border-color:var(--accent)}@media(max-width:700px){.category-expand,.category-targets button{min-height:44px}}
 .course-link{font:inherit;color:var(--accent);background:none;border:0;padding:3px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.course-link:hover{color:var(--text)}@media(max-width:700px){.course-link{min-height:44px}}
+
+.topic-stat .analytics-row{grid-template-columns:minmax(0,1.1fr) minmax(20px,.6fr) auto}.topic-pages{align-items:center;justify-content:flex-end;margin-top:5px}.topic-pages button:disabled{opacity:.45;cursor:default}
+@media(max-width:700px){.topic-stat .analytics-row>span:last-child{white-space:normal;text-align:right}}

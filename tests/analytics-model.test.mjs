@@ -34,3 +34,12 @@ test('Taiwan midnight, month and seven/thirty-day boundaries are independent of 
  assert.equal(courseRange(new Date('2026-12-31T16:00:00Z')).from,'2027-01-01');
  assert.equal(courseRange(new Date('2028-02-28T16:00:00Z')).from,'2028-02-29');
 });
+
+test('topics deduplicate labels per document, exclude schedule and notes, preserve case, and cap ranked results',async()=>{
+ const {splitTags,validExactTag}=await import('../src/lib/tags.mjs');const {summarizeTopics}=await import('../src/features/analytics/model.mjs');
+ assert.deepEqual(splitTags(' 閱讀 ,閱讀、\t研究　\r\n閱讀，AI,ai'),['閱讀','研究','AI','ai']);assert.equal(validExactTag('閱讀、研究'),false);
+ const rows=[{kind:'lesson',category:'',tags:'閱讀,閱讀',created_at:'2026-11-01T15:59:59Z'},{kind:'material',category:'',tags:'閱讀、研究',created_at:'2026-11-30T16:00:00Z'},{kind:'calendar',category:'',tags:'排課',created_at:null},{kind:'note',category:null,tags:'筆記',created_at:null}];
+ const data=aggregateDemo(rows,[],'2026-12-01'),topics=summarizeTopics(data.topics);assert.equal(validAnalytics(data),true);assert.deepEqual(topics.map(t=>[t.tag,t.total,t.last30]),[['閱讀',2,1],['研究',1,1]]);
+ const many=aggregateDemo([{kind:'lesson',category:'',tags:Array.from({length:40},(_,i)=>'標籤'+i).join(','),created_at:null}],[],'2026-12-01');assert.equal(many.topics.length,30);
+ assert.equal(validAnalytics({...data,topics:[{tag:'x',kind:'calendar',total:1,last30:0}]}),false);
+});

@@ -1,3 +1,4 @@
+import {topicsSQL} from './tags.mjs';
 import {coverageCTE} from './courseCoverage.mjs';
 import {courseRange} from '../src/lib/courseCoverage.mjs';
 // Owner-scoped aggregate only: no titles, document bodies, attachment names, or IDs.
@@ -22,7 +23,7 @@ export async function handleAnalytics(req,db,owner,now=new Date()){
  const coverage=coverageCTE+` SELECT count(*) AS total,count(linked) AS linked,
  count(CASE WHEN missingMaterial=1 THEN 1 END) AS missingMaterial,
  count(CASE WHEN missingWorksheet=1 THEN 1 END) AS missingWorksheet FROM course_links`;
- const [groups,days,categories,courses]=await db.batch([db.prepare(counts).bind(asOf,owner,owner,owner,owner),db.prepare(daily).bind(asOf,owner,owner,owner,owner),db.prepare(catalog).bind(owner),db.prepare(coverage).bind(owner,range.from,range.to,owner,owner)]);
+ const [groups,days,categories,courses,topics]=await db.batch([db.prepare(counts).bind(asOf,owner,owner,owner,owner),db.prepare(daily).bind(asOf,owner,owner,owner,owner),db.prepare(catalog).bind(owner),db.prepare(coverage).bind(owner,range.from,range.to,owner,owner),db.prepare(topicsSQL).bind(asOf,owner,owner,owner)]);
  const registered=categories.results[0]?JSON.parse(categories.results[0].names_json):null;
- return Response.json({dayBasis:'Asia/Taipei',asOf,groups:groups.results,days:days.results,registeredCategories:registered,coverage:{...range,...courses.results[0]}});
+ return Response.json({dayBasis:'Asia/Taipei',asOf,groups:groups.results,days:days.results,registeredCategories:registered,topics:topics.results,coverage:{...range,...courses.results[0]}});
 }

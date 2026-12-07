@@ -373,6 +373,15 @@ try{
    phaseSamples.push(Object.fromEntries(labels.map((label,i)=>[label,{durationMs:Math.round(boundaries[i+1]-boundaries[i]),...summarizeFrames(frames.filter(t=>t>=boundaries[i]&&t<boundaries[i+1]))}])));
   }
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
+  // After the width transition settles, every collapsed icon and its highlight share a center.
+  await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
+  const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");
+  const centers=await collapsedCenters();assert.ok(centers.length>=10&&centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  assert.ok((await collapsedCenters()).every(c=>c.x<=1&&c.y<=1&&c.rail<=2),'dark collapsed alignment');
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);
+  console.log('COLLAPSED_ALIGNMENT passed: all icon centers, square highlight and rail in both themes');
   const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
   const firstSpot=await ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')");
@@ -646,7 +655,13 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.ok(Number.isFinite(timing.fontWaitMs)&&timing.fontWaitMs>=0&&['ready','deadline','timeout','error'].includes(timing.fontReason),'font wait telemetry');
  if(timing.fontReason==='deadline')assert.equal(requests.slice(initialRequestIndex).filter(isFontRequest).length,0,'expired font deadline leaves bandwidth for the note route');
  const fcp=timing.paint.find(p=>p.name==='first-contentful-paint')?.ms;
- assert.ok(shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000,'throttled startup and note-list regression budget');
+ const startupWithinBudget=shellMs>0&&shellMs<=5000&&noteMs>0&&noteMs<=2500&&typeof fcp==='number'&&fcp>0&&fcp<=5000;
+ if(!startupWithinBudget){
+  // Capture additional diagnostics after the measured window; never change the budget or retry a failing sample.
+  const details=await ev("(()=>{const n=performance.getEntriesByType('navigation')[0];const fields=['fetchStart','requestStart','responseStart','responseEnd','domInteractive','domContentLoadedEventStart','domContentLoadedEventEnd','domComplete','loadEventEnd'];return {navigation:Object.fromEntries(fields.map(k=>[k,Math.round(n[k])])),timeOrigin:performance.timeOrigin,resources:performance.getEntriesByType('resource').filter(e=>{const p=new URL(e.name).pathname;return p.startsWith('/assets/')||p==='/theme-init.js'||p==='/api/session';}).map(e=>({path:new URL(e.name).pathname,initiator:e.initiatorType,start:Math.round(e.startTime),request:Math.round(e.requestStart),firstByte:Math.round(e.responseStart),end:Math.round(e.responseEnd),transferBytes:e.transferSize})),fontStatus:document.documentElement.dataset.fontStatus,fontReason:document.documentElement.dataset.fontReason};})()");
+  console.log('STARTUP_BUDGET_DIAGNOSTICS '+JSON.stringify({shellMs,noteMs,fcp,details}));
+ }
+ assert.ok(startupWithinBudget,'throttled startup and note-list regression budget');
  assert.equal(historyScopes.includes('focus'),false,'notes initially query both sources once');assert.equal(requests.includes('/api/inventory'),false,'backup must not fetch on homepage');await overflow();
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});await cdp('Emulation.setCPUThrottlingRate',{rate:1});
  await ev("Array.from(document.querySelectorAll('main .note-filters button')).find(b=>b.textContent.trim()==='快速筆記').click()");await until(()=>visible('main .note-history .skeleton-list'));assert.equal(await visible('.jelly-overlay'),false,'loading must not block screen');await until(()=>visible('main .note-history .empty-lessons'));assert.equal(historyScopes.includes('focus'),true);await overflow();
@@ -656,10 +671,20 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await ev("Array.from(document.querySelectorAll('.calendar-controls button')).find(b=>b.textContent.trim()==='月').click()");await until(()=>ev("document.querySelector('.calendar-grid')?.dataset.mode==='month'&&document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));
  const jumpCalendar=async(date)=>{await ev(`(()=>{const e=document.querySelector('input[aria-label="前往日期"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(date)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>ev(`document.querySelector('.calendar-day[aria-pressed="true"]')?.getAttribute('aria-label')?.startsWith(${JSON.stringify(date+'，')})&&document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'`));};
  const beforeCalendar=calendarReads();await jumpCalendar('2040-06-15');await until(()=>calendarReads()===beforeCalendar+1);await wait(10200);
- const sameMonthReads=calendarReads();for(const [w,h,date] of [[320,640,'2040-06-16'],[768,1024,'2040-06-17'],[1440,900,'2040-06-18']]){await size(w,h);await jumpCalendar(date);await overflow();}
+ const sameMonthReads=calendarReads();
+ const calendarGeometry=()=>ev("(()=>{const p=document.querySelector('.calendar-picker').getBoundingClientRect(),a=document.querySelector('.calendar-agenda').getBoundingClientRect(),h=document.querySelector('.calendar-agenda h3').getBoundingClientRect();return {pickerLeft:p.left,pickerRight:p.right,pickerTop:p.top,agendaLeft:a.left,agendaTop:a.top,headingTop:h.top,headingBottom:h.bottom,viewport:innerHeight};})()");
+ const calendarLayouts=[];
+ for(const [w,h,date] of [[320,640,'2040-06-16'],[390,844,'2040-06-17'],[768,1024,'2040-06-18'],[1440,900,'2040-06-19']]){
+  await size(w,h);await jumpCalendar(date);await ev("window.scrollTo(0,0)");
+  if(w===1440){const g=await calendarGeometry();assert.ok(g.agendaLeft>=g.pickerRight&&Math.abs(g.agendaTop-g.pickerTop)<=2&&g.headingBottom<g.viewport,'desktop agenda beside calendar and above fold '+JSON.stringify(g));}
+  await ev("document.querySelector('.calendar-day[aria-pressed=true]').click()");
+  await until(async()=>{const g=await calendarGeometry();return g.headingTop>=0&&g.headingBottom<g.viewport;});
+  await overflow();calendarLayouts.push({width:w,...await calendarGeometry()});
+ }
+ console.log('CALENDAR_LAYOUT_METRICS '+JSON.stringify(calendarLayouts));
  await wait(400);assert.equal(calendarReads(),sameMonthReads,'same month jumps do not re-read after cache expiry');
  await size(390,844);await jumpCalendar('2040-07-15');await until(()=>calendarReads()===sameMonthReads+1);const monthChangeReads=calendarReads()-sameMonthReads;
- console.log('CALENDAR_QUERY_METRICS '+JSON.stringify({sameMonthRequests:calendarReads()-sameMonthReads-monthChangeReads,changedMonthRequests:monthChangeReads,viewports:[320,768,1440]}));
+ console.log('CALENDAR_QUERY_METRICS '+JSON.stringify({sameMonthRequests:calendarReads()-sameMonthReads-monthChangeReads,changedMonthRequests:monthChangeReads,viewports:[320,390,768,1440]}));
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('.lesson-list .primary'));await until(()=>visible('main .lesson-list .collection-state[data-state="empty"]'));
  const searchReads=()=>requests.filter(x=>x==='/api/lessons').length;
  const setLessonSearch=async(value)=>ev(`(()=>{const e=document.querySelector('main .lesson-list input[aria-label="搜尋教案"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);

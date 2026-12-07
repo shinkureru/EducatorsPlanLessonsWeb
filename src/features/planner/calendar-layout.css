@@ -1,0 +1,17 @@
+/* Calendar is a date selector alongside the actual agenda, not a full-page ornament.
+   The natural document scroll remains the only scroll container. */
+main[data-route="/calendar"] .page-heading{margin-bottom:12px}
+.calendar-workspace>.section-heading{margin-bottom:10px}
+.calendar-board{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}
+.calendar-picker{flex:1 1 330px;min-width:0}
+.calendar-agenda{flex:1 1 300px;min-width:0;scroll-margin-top:76px}
+.calendar-picker .calendar-controls{margin-bottom:6px}
+.calendar-picker .calendar-jump{margin-bottom:6px}
+.calendar-picker .calendar-day{min-height:44px;border-radius:9px}
+.calendar-agenda>.section-heading{margin:0 0 8px}
+.calendar-agenda>.section-heading h3{font-size:16px;min-width:0}
+.calendar-agenda .collection-state{min-height:0;margin:0;padding:12px;gap:8px;align-items:flex-start;text-align:left}
+.calendar-agenda .collection-icon{display:none}
+.calendar-agenda .collection-copy{max-width:none;gap:3px}
+.calendar-agenda .collection-state .secondary{min-height:40px}
+@media(max-width:600px){.calendar-board{gap:10px}.calendar-picker,.calendar-agenda{flex-basis:100%}.calendar-agenda .collection-state .secondary{min-height:44px}}

@@ -1,8 +1,9 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.12｜筆記清單渲染與功能依賴量測
+更新：2026-12-07｜v0.10.13｜內容優先改版與分析基礎
 
 ## 工作規則
+- v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
 - 禁止將學生名冊、姓名、聯絡資料、成績、個人照片等納入資料模型；Google 登入最小必要身分資訊例外，勿寫入公開 repo。
 - 繁中介面、Huninn（粉圓官方推薦網頁分支，自託管 Unicode 子集），通常 400 字重，必要標題 500；Aurora Glass 淡藍、薰衣草紫、薄荷綠、暖粉淡彩毛玻璃漸層、圓角、輕彈回饋、尊重 reduced motion。
@@ -449,3 +450,15 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47814274566/job 146612321253：npm test、tsc、Vite 打包成功；measure-build.mjs:23 報 Missing feature manifest entry src/ResourceLibrary.tsx，實際產出 ResourceLibrary-Dpv57-dc.js，並非功能漏打包。原量測依賴 manifest key/src 與原始路徑一致，但此輸出不符合假設；未取得失敗 manifest 實際 alias，不能斷言 alias 具體形式。Chromium、Demo、audit/migration/Staging 未執行。
 - 改由 Vite generateBundle post hook 使用實際 Rollup facadeModuleId、rendered modules（支援 Windows 斜線及 query）、靜態 imports 與 viteMetadata.importedCss 建立每功能實際檔案 closure，去重且忽略 dynamicImports；量測以原 manifest 的初始資產集合扣除已計入入口的資產，保留 raw/gzip/chunk count，所有原容量及 entry boundary 驗收不變。輸出 .vite/feature-files.json 隨原 .vite 診斷目錄清除，不新增部署檔案；缺少功能或靜態依賴、沒有 lazy JS 均明確失敗，不跳過測量或回報假零。新增三項單元測試：合併/改名 chunk、facade、共用去重與動態排除、缺失／tree-shaken、cycle 與缺失依賴。未修改正式功能程式或筆記渲染測試。
 - 第一輪 production 初始 JS303817/98210、CSS56128/12133、lazy JS296232/106142、lazy CSS3192/1375 bytes；相較前版 lazy JS295931/105997 增加301/145 bytes，未超既有預算。沒有本批 Chromium 效能數據。第二輪完整 CI 與真機尚待驗收，不 Merge 或部署。
+
+## v0.10.13 內容優先改版與分析基礎
+- PR #56 已 Merge main 51b6f1ceb36bdc683e20dd6701ce6b8aba2a909b；Verify 47815584746/job 146616827700、Demo 47815584352 成功。NOTE_ROW_METRICS inputOnly0/refresh2，FEATURE_BUILD_METRICS production notes JS20514/9100、lessons24211/10745、resources35855/15412、planner29355/12847 bytes，均無額外 CSS。Demo editor P95 17/max283ms、longTasks0；側欄收合 P95 67/50/67、展開50/67/67ms，audit 0 vulnerabilities。相較前批側欄50/50/50、33/33/50及 editor max200ms 有退步，合成非因果；Production mock note2396ms、shell3221ms（依 job 原始日誌修正先前誤標 Staging）；單次合成不可推論因果。
+- 使用者明確要求永久記錄新版首頁分析（核心總數、偏向/偏少、趨勢、可行動缺口）、行事曆第一眼可用、全站不濫用空間、收合 icon 圓框同心及響應式。完整已確認設計、資料定義、限制、參考、分批進度寫入 docs/UX_ANALYTICS_ROADMAP.md；後續換對話先讀此檔，不重頭規劃。原計畫首頁優先，本批先完成資料安全基礎，同時優先交付兩個明確 UI 問題，首頁 UI 下批接入（尚未移除舊首頁，不宣稱已完成）。 
+- worker/analytics.mjs 新增 owner-scoped read-only GET /api/analytics，已由 worker 原 auth、account pin、no-store 路由包覆；D1 batch 按類型/分類聚合全量 count、7/30 天與未知日期、UTC 每日桶、註冊分類清單（未建立目錄 null），不回傳文章正文、標題或 ID，不需 migration。不從備份或遍歷頁面取統計。新增 SQLite 測試 owner/未知/空資料、auth/pin/方法與快取。尚未接首頁或 Demo 聚合；現有首頁冷載入不新增請求。後續 UI 明確區分資料缺少與不足、UTC 與民用日期、行事曆事件與內容，避免假統計。
+- Planner 行事曆日期工具/格與當日課程拆成同一 board 的兩個 flex 子區塊，可用寬度足夠即並排、狹窄自然堆疊；選日若 agenda 在 viewport 下方即定位，保留週優先/月可選/跳日/新增/同區間零 GET、單一文件捲動；空狀態減少裝飾與高度。收合側欄 44×44、padding-inline 0、justify center、margin auto，明暗一致，桌面限定，保留 Spotlight/動效及手機 drawer。新增 Chromium 四尺寸 agenda geometry 與桌面雙主題 icon/按鈕/rail 中心測試；原動畫、清單、草稿、取消請求、容量與安全 gates 不變。未量新版實際真機首屏、GPU/FPS，不新增依賴或 schema，不 Merge 或部署。下一批依 CI 完成首頁 UI 與 Demo 同源聚合，逐頁檢查空間密度。
+- 提交前補充檢查：行事曆 results JSX 僅 active 時建立，避免重新引入 inactive rows.map；獨立 Node 22 SQLite 精簡 schema fixture 實跑相同 counts/daily SQL 通過（5 筆總數、3 筆近期、未知日期1、他帳與空帳分離）。未執行完整專案 migration/auth/Chromium；以本 PR CI 為準。
+
+### PR #57 第一輪 CI 結果與第二輪重新驗證
+- Verify 47820183122/job 146632383942：npm test（含 analytics SQLite、owner/auth/account pin/no-store）、tsc、Vite build、入口及功能容量檢查通過。Production browser-smoke.mjs:658 的 throttled startup and note-list regression budget 失敗：shell5466ms > 5000ms；note701ms <=2500ms、FCP4068ms <=5000ms。NOTE_FIRST_STATE 通過，NOTE_LOAD_PHASE before424/firstByte252/transfer5/after22/total703ms。font fallback deadline/wait1ms、初始及總字型請求0；DOMContentLoaded 3835ms。與上一版 production shell3221/note2396/FCP3256 比較，首屏變慢、筆記變快，並非所有指標都退步。行事曆、收合側欄幾何、Demo、audit/migration/Staging 尚未執行。
+- 初始 JS303850/98222、CSS56210/12146、lazy JS296646/106271、lazy CSS4207/1770 bytes；相對上一版初始 JS+33/+12、CSS+82/+13 bytes；規劃功能額外 CSS1015/395 bytes，依舊按需載入。新 API 未接首頁，沒有證據證明本批 UI 或 API 是首屏超標原因，也不能直接確認為 runner 波動。字型截止保護已實際生效，不應以取消字型或放寬門檻掩蓋問題。
+- 第二輪只新增失敗診斷 STARTUP_BUDGET_DIAGNOSTICS（量測結束後讀取瀏覽器導航事件與入口／字型／session Resource Timing、傳輸量，不含私人資料或 query）；保留原 shell<=5000、note<=2500、FCP<=5000 及所有其餘 gates，不在同次測試自動重試或挑選較快樣本。正式程式不改，重新完整 CI 驗證；若再次失敗依新數據追查。新版行事曆與側欄仍待驗收，不 Merge 或部署。

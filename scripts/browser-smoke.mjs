@@ -122,15 +122,33 @@ try{
   const warmBefore=noteModuleRequests();
   const featureBefore=await ev("performance.getEntriesByType('resource').filter(e=>/\\/assets\\/CloudNote-[^/]+\\.js$/.test(new URL(e.name).pathname)).length");
   assert.equal(featureBefore,0,'cold overview has not loaded note code');
-  // Exercise focus intent on the real header shortcut; warming must not mount notes.
-  await ev("document.querySelector('[aria-label=前往筆記庫]').focus()");
-  await until(()=>noteModuleRequests()===warmBefore+1);
-  await until(()=>ev("performance.getEntriesByType('resource').some(e=>/\\/assets\\/CloudNote-[^/]+\\.js$/.test(new URL(e.name).pathname))"));
-  assert.equal(await visible('main .note-history-head'),false,'intent loads code, not note UI');
-  assert.equal(await ev("document.querySelector('main').dataset.route"),'/');
-  assert.equal(requests.some(p=>p.includes('/api/')),false,'demo intent never requests private data');
-  await ev("document.querySelector('[aria-label=前往筆記庫]').blur()");
-  console.log('NOTE_INTENT_WARM passed: header focus loads note module once without navigation, note mount or API');
+  // Network quality estimates may change after the intentionally stalled font/app reloads above.
+  // Exercise both guard branches explicitly, without changing actual network transport.
+  await size(1440,900);await until(()=>visible('[aria-label="前往筆記庫"]'));
+  const focusNote=()=>ev("(()=>{const b=document.querySelector('[aria-label=前往筆記庫]');b.blur();b.focus();return document.activeElement===b;})()");
+  const setIntentNetwork=(saveData,effectiveType)=>ev(`(()=>{Object.defineProperty(navigator,'connection',{configurable:true,value:{saveData:${JSON.stringify(saveData)},effectiveType:${JSON.stringify(effectiveType)}}});return [navigator.connection.saveData,navigator.connection.effectiveType];})()`);
+  const nativeNetwork=await ev("(()=>{window.__intentNetworkDescriptor=Object.getOwnPropertyDescriptor(navigator,'connection');return {saveData:navigator.connection?.saveData??null,effectiveType:navigator.connection?.effectiveType??null};})()");
+  try{
+   for(const [saveData,type] of [[true,'4g'],[false,'2g'],[false,'slow-2g']]){
+    assert.deepEqual(await setIntentNetwork(saveData,type),[saveData,type]);
+    assert.equal(await focusNote(),true,'header shortcut accepts focus');
+    await wait(300);
+    assert.equal(noteModuleRequests(),warmBefore,'guard prevents module warming');
+   }
+   assert.deepEqual(await setIntentNetwork(false,'4g'),[false,'4g']);
+   assert.equal(await focusNote(),true,'header shortcut focus reaches the button on fast network');
+   await until(()=>noteModuleRequests()>warmBefore);
+   await until(()=>ev("performance.getEntriesByType('resource').some(e=>/\\/assets\\/CloudNote-[^/]+\\.js$/.test(new URL(e.name).pathname))"));
+   assert.equal(noteModuleRequests(),warmBefore+1,'exactly one note module request');
+   assert.equal(await focusNote(),true);await wait(300);assert.equal(noteModuleRequests(),warmBefore+1,'repeated intent does not request the module again');
+   assert.equal(await visible('main .note-history-head'),false,'intent loads code, not note UI');
+   assert.equal(await ev("document.querySelector('main').dataset.route"),'/');
+   assert.equal(requests.some(p=>p.includes('/api/')),false,'demo intent never requests private data');
+  }finally{
+   await ev("(()=>{const d=window.__intentNetworkDescriptor;if(d)Object.defineProperty(navigator,'connection',d);else delete navigator.connection;delete window.__intentNetworkDescriptor;document.querySelector('[aria-label=前往筆記庫]').blur();})()");
+   await size(390,844);
+  }
+  console.log('NOTE_INTENT_WARM passed: saveData/2g/slow-2g skip, 4g focus once, no navigation, note mount or API; native network '+JSON.stringify(nativeNetwork));
   assert.equal(await ev("!document.querySelector('main img.demo-figure')&&!document.querySelector('main').textContent.includes('本週備課紀錄')"),true,'overview keeps only hero and quick actions');
   assert.ok(await ev("document.querySelector('.content .section-heading').getBoundingClientRect().top-document.querySelector('.hero').getBoundingClientRect().bottom>=16"),'dashboard breathing room');
   assert.equal(await visible('main .note-history-head'),false,'notes are not appended to homepage');assert.equal(await ev("document.querySelector('.right-panel')===null"),true);

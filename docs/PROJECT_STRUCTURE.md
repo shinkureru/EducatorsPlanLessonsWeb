@@ -17,6 +17,7 @@
 - src/components（持續逐批）：跨功能的確認視窗、讀者、編輯器、附件預覽與載入提示；禁止反向依賴功能頁。
 - src/backup.ts、BackupPanel.tsx：備份流程與設定介面；src/lib/backupValidation.mjs 負責 ZIP 格式、容量、分類合併的純驗證，分類操作重用 categoryCatalog，不另建資料通道。
 - src/motion.ts：既有動效入口；src/motion/interruptions.mjs：共用暫態動畫中斷監聽生命週期，獨立單元測試，不依賴 React 或功能頁。主題與字型外框責任後續漸進整理。
+- src/lib/listFilters.mjs：教案正規化搜尋條件與分頁 identity；src/lib/calendar.mjs：民用日期與穩定週／月區間，Planner 以實際區間作為清單依賴。
 - src/lib：共用純工具與政策。
 - worker、migrations：後端、資料庫版本，不與前端混放。
 - scripts、tests、docs、public：建置驗收、自動化測試、文件、公開靜態資源。

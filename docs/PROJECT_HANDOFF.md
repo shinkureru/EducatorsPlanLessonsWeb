@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-06｜v0.10.3｜收藏操作與檔案取消修正
+更新：2026-12-07｜v0.10.4｜穩定搜尋與行事曆查詢
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -370,3 +370,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - Verify 47714791725/job 146288416324：npm test、production build、一般 Chromium、Demo build、既有主題/閱讀/動效及教材 FAVORITE_PICKER 通過；影片 FAVORITE_METRICS [2,4]ms、共用 editor chunk 驗收通過，四尺寸及檔案 cancel 測試已執行到後續 Escape 確認，在 browser-smoke.mjs:460「cancel discard retains editor」失敗。日誌顯示確認取消後編輯視窗不可見，但未記錄原生 cancelable 或焦點，不能斷定是哪個瀏覽器 close watcher 行為造成。後段附件、audit/migration/Staging 尚未執行。
 - 第三輪同 PR：共用 EditDialog 先在自身 DOM 範圍內處理鍵盤 Escape，preventDefault/stopPropagation，尊重已處理事件、busy 和 repeat；內部 MoreActions 可先消耗 Escape。保留 native dialog cancel 與 file input target 區分；若 native close 不可取消，先記錄不可取消的 native request，於 onClose 恢復仍掛載且 active 的 editor showModal 後才詢問放棄，確保確認位於 top layer 最上方；真正完成取消/儲存卸載或切換 inactive 時不恢復。回歸對教材/影片各以實際 Escape、可取消 native cancel 模擬、不可取消 native cancel+close 模擬，確認取消放棄後同一 dialog DOM、正文及收藏值保留，原確認放棄、儲存、響應式、附件與效能 gates 不刪減。原生 OS 選檔器/手機實體返回鍵仍須人工驗收。此為正式共用視窗修正，不僅測試定位。
 - 第二輪 production initial JS303760/98205、CSS56012/12118、lazy JS293454/104947 bytes，受限 shell3251/FCP3264/note458ms、fallback timeout544ms、font1/1；主題 P95 50/50/33ms、max100/83/67ms；editor P95 17/max217ms、longTasks0。教材收藏 [3,3,3,6]ms，影片 [2,4]ms（Demo 合成）。較第一輪部分改善，正式程式此前相同，單次合成不能證明因果。第三輪 CI 及實際裝置未驗收，不 Merge 或部署。
+
+## v0.10.4 穩定搜尋與行事曆查詢
+- PR #47 已 Merge main b6af2b92c88d9edc86f0f7160a9fa66816a299e9，main Verify 47717605571 / Demo 47717605465 成功。job 146297474199 production JS303760/98209、CSS56012/12118、lazy JS293833/105132、lazy CSS3192/1375 bytes；staging lazy JS298191/107333。受限 shell3256/FCP3280/note486ms、fallback timeout567ms；主題三輪 P95 67/67/50ms、max100/100/83ms，editor P95 17/max283ms、longTasks0；教材及影片 FAVORITE_PICKER 含四尺寸、Escape、native cancel/close recovery 均成功；audit 0 vulnerabilities。合成非真機驗收。
+- 自選小批讀取效能：教案搜尋以 applyLessonFilters 共用 trim、條件比較及回傳 identity；重複提交相同條件且已第一頁不再重跑清單，明確搜尋從其他頁仍回第一頁，防抖350ms保留。行事曆 periodAnchor 正規化民用週/月，range useMemo，實際裁切 from/to 作為查詢依賴，跳至同區間日期不重啟清單，即使10秒 cache 過期；跨區間、可見性、重新進入、資料異動及原明確 refresh 規則保留。其他規劃頁不再建立無用月曆 range；日課程篩選排序與統計按依賴記憶化，日期標記每輪只算一次 today。其他清單搜尋原 primitive state、序列防過期回應、TTL/讀取合併與草稿隔離保持，不聲稱全部頁面重新設計。
+- 新增純函式測試（identity/分頁/各欄位、週月邊界、日期上下界），正式 mock Chromium 驗證快速輸入加 submit 只有1次 GET、等待10秒 cache 過期後相同提交0次、手動刷新1次；320/768/1440px 同月跳日0次、跨月1次及原響應式 overflow，新增 SEARCH_QUERY_METRICS / CALENDAR_QUERY_METRICS。保留原全部資安、動畫、容量、資料及響應式測試，未降低門檻。未新增套件、API/schema、CSS、動畫、持久快取或正式部署；CI 以本 PR 為準，真機與實際雲端仍未驗收。
+- 固定每批流程：確認 main/前批 CI 與實際程式，響應式同步、檢查並改善順暢度、更新永久交接檔與效能基準、資安/測試、獨立 PR、使用者自行 Merge；不得擅自部署 Staging/Production。

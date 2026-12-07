@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.8｜清單讀取消費者生命週期
+更新：2026-12-07｜v0.10.9｜分類讀取與低速網路回饋
 
 ## 工作規則
 - 每批先檢查 main、未合併 PR、交接檔及實際程式碼；開獨立分支，更新本檔，檢查資安與測試，建立 PR。使用者自行 Merge，收到確認才做下一批。
@@ -409,3 +409,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 自選小批：原清單 Effect 序列可忽略舊回應但 transport 仍執行。readCoordinator 每個共用 pending job 使用 AbortController 與消費者計數；各清單（教案、教材、影片、五類規劃、筆記）及教材/規劃的關聯教案選項傳入 Effect 專用 AbortSignal，cleanup 先讓舊回應失效再取消消費者。最後一位消費者離開才移除 pending、abort transport；仍有消費者（包括未傳 signal 的既有呼叫）不取消，cache hit clone、10秒/32項上限、generation invalidation 與原 clear 不取消仍需結果的舊消費者語意保留。取消不得重試、預先取消不開始讀取，取消 retry delay 即清計時器，已放棄工作即使底層忽略 abort 也不回填快取。apiClient 僅對清單 GET 啟用，保留 session pin、帳號驗證、原 timeout、正常暫態錯誤重試一次及原寫入單次嘗試。未取消明細、分類、備份、附件、資料寫入或安全監聽。
 - 單元測試新增共享保護、最後取消、已取消訊號、generation 隔離與重試取消；production mock Chromium 以實際 HTTP server close 驗證快速搜尋換條件及離頁均取消持有的 GET、沒有重試，回頁重新讀取且搜尋保留（LIST_CANCEL_METRICS）。維持原手機/平板/桌機、Activity、草稿、收藏、選檔、容量、動畫與資安門檻。未新增套件、API/schema、CSS、資料格式或正式部署；CI 以本 PR 為準，未量測真機 RAM、CPU 或雲端節省幅度。使用者自行 Merge。
 - 後續依 CI 結果檢查非共用分類 GET 取消、讀取快取及低速網路體驗，持續響應式、效能檢查、永久交接。
+
+## v0.10.9 分類讀取與低速網路回饋
+- PR #52 已 Merge main 17204b76b0d9484c82eeff2a823fa425f335186b；main Verify 47765215716 / Demo 47765215866 成功。job 146448702356 production JS303760/98209、CSS56012/12118、lazy JS295710/105868、lazy CSS3192/1375 bytes；staging lazy JS300063/108019。受限 shell3255/FCP3272/note794ms、fallback timeout555ms；LIST_CANCEL_METRICS abandoned2/cancelled2/retries0/restoredSearch true，EDITOR_LIFECYCLE_METRICS 延續通過。主題三輪 P95 83/83/83ms、max133/150/133ms，editor P95 17/max283ms、longTasks0；audit 0 vulnerabilities。相較前批 note476ms、主題P95 33/50/50ms、editor max183ms，合成單次有退步且不能推論因果；須追蹤，未量真機。
+- 自選小批：apiClient 非共用 GET 也傳 consumerSignal 給 load，讀取解析後再確認取消；分類 getCategories 可選傳 signal，CategorySelect active/refresh cleanup、CategorySettings refresh/unmount cleanup 各自取消獨立 GET；不取消分類 PUT、備份、附件、明細或其他寫入。保留原 session pin、timeout、快取範圍、重試規則（分類 GET 無自動重試）與 revision CAS。CategorySelect 讀取中只停用分類、不阻塞正文，顯示明確 status；失敗不清空上次成功選項但仍 disabled，保留既有分類 fallback，重試成功才允許選取；不新增分類 TTL 或持久快取。設定區塊 aria-busy 反映讀寫狀態。無新增套件、CSS、API/schema、資料格式或正式部署。
+- Production mock Chromium 新增 CATEGORY_READ_METRICS：server 故意保持編輯器及設定頁各一個分類 GET，確認離頁/卸載實際 close、零重試、讀取中正文可編輯、失敗選項保留不可選、手動重試取得新分類；320/390/768/1440px 檢查溢出與草稿內容。保留原 Activity、背景監聽、清單共享取消、收藏、選檔、資安、容量、動畫及響應式驗收。CI 以本 PR 為準，未實測新版真機效能；使用者自行 Merge。
+- 下一批依 CI 追蹤筆記首訪與主題動畫退步，優先量測分階段耗時，再做有依據的改善；每批更新響應式、順暢度、永久交接。

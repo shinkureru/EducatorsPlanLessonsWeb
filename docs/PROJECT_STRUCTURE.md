@@ -9,7 +9,7 @@
 - src/features/lessons/LessonEditor.tsx：教案編輯視窗獨立延遲載入，LessonLibrary 保留草稿與資料操作。
 - src/features/resources/ResourceEditor.tsx：教材、影片共用按需載入編輯視窗，ResourceLibrary 保留草稿、關聯教案及附件操作；檔案選擇器留在編輯視窗內。
 - src/features/lessons、resources、planner、notes（持續逐批）：畫面、專屬元件、資料操作、功能內型別。
-- src/features/settings/CategorySettings.tsx、categoryCatalog.ts：私有共用分類管理及 API；設定頁按需載入。
+- src/features/settings/CategorySettings.tsx、categoryCatalog.ts：私有共用分類管理及 API；設定頁按需載入，GET 接受 consumer AbortSignal，設定頁卸載/重新載入及 CategorySelect cleanup 取消各自的獨立讀取，分類寫入與備份不傳取消訊號。
 - src/components/FavoriteToggle.tsx：教材與影片閱讀／編輯共用收藏按鈕，閱讀由 ResourceLibrary 儲存，編輯只修改草稿。
 - src/components/MoreActions.tsx：閱讀與編輯共用原生 details 選單；統一關閉、焦點及開啟期間外部事件，保留兩種視覺 class。
 - src/MarkdownEditor.tsx：共用編輯器；Activity 僅包已開啟的唯讀預覽，active 控制 hidden/visible，草稿與匯入交易及編輯欄位在外；正文 bytes 依 value memo。DocumentActions 在匯出或列印時才組合全文。

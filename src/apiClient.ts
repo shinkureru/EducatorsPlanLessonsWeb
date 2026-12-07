@@ -24,9 +24,9 @@ export async function jsonRequest<T>(path:string,method='GET',body?:BodyInit,hea
  const load=async(signal?:AbortSignal)=>{signal?.throwIfAborted();const ac=new AbortController(),abort=()=>ac.abort(),timer=setTimeout(abort,timeout);signal?.addEventListener('abort',abort,{once:true});
  try{const r=await authenticatedFetch(path,{method,body,headers,signal:ac.signal});
  if(!r.headers.get('content-type')?.includes('application/json'))throw new ApiError(r.status,'connection_unconfirmed');
- const data=await r.json();if(getConnection().kind==='changed')throw connectionError();if(!r.ok)throw new ApiError(r.status,data.error||'request_failed');return data as T;
+ const data=await r.json();signal?.throwIfAborted();if(getConnection().kind==='changed')throw connectionError();if(!r.ok)throw new ApiError(r.status,data.error||'request_failed');return data as T;
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}};
- if(method==='GET'){if(isListPath(path)){const data=await reads.read(path,signal=>retryRead(()=>load(signal),{signal}),consumerSignal);if(getConnection().kind==='changed')throw connectionError();return data;}return load();}
+ if(method==='GET'){if(isListPath(path)){const data=await reads.read(path,signal=>retryRead(()=>load(signal),{signal}),consumerSignal);if(getConnection().kind==='changed')throw connectionError();return data;}return load(consumerSignal);}
  invalidateLists();try{return await load();}finally{invalidateLists();}
 }
 export function explainOperation(e:unknown,fallback:string){if(e instanceof ApiError){if(e.code==='account_changed')return '登入帳號已變更，本頁停止雲端讀寫。請先匯出草稿，再重新開啟工作台。';if(e.status===401||e.status===403)return '登入或授權需要確認。請先保留或匯出草稿。';if(e.code==='offline')return '網路已中斷，原稿保留。恢復連線後請核對儲存結果。';if(e.status===0||[502,503,504].includes(e.status))return '連線或儲存服務暫時無法確認，原稿保留。請先核對資料，再重試。';}return fallback;}

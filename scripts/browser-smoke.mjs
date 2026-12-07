@@ -577,8 +577,18 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
  // Inspect real registered event listeners via CDP, not synthetic app counters.
  const listenerCount=async(expression,type)=>{const v=await cdp('Runtime.evaluate',{expression});const objectId=v.result.objectId;assert.ok(objectId,'listener target exists');try{const r=await cdp('DOMDebugger.getEventListeners',{objectId});return r.listeners.filter(l=>l.type===type).length;}finally{await cdp('Runtime.releaseObject',{objectId});}};
- const lifeCounts=async()=>({category:await listenerCount('window','lesson:categories-changed'),notice:await listenerCount('window','lesson:notice'),guard:await listenerCount('window','beforeunload'),menu:await listenerCount("document.querySelector('dialog.edit-dialog .editor-more')",'toggle')});
  await until(()=>ev("document.querySelector('dialog.edit-dialog select[aria-label=分類]')?.getAttribute('aria-busy')==='false'"));
+ // React attaches its own non-delegated toggle listener to <details> even without an onToggle prop.
+ // EditorMeta is an equivalent React-rendered <details> with no app toggle subscription.
+ const detailsBaseline=await listenerCount("document.querySelector('dialog.edit-dialog .editor-meta')",'toggle');
+ assert.equal(detailsBaseline,1,'React details control listener baseline');
+ const lifeCounts=async()=>{
+  const framework=await listenerCount("document.querySelector('dialog.edit-dialog .editor-meta')",'toggle');
+  const menuTotal=await listenerCount("document.querySelector('dialog.edit-dialog .editor-more')",'toggle');
+  assert.equal(framework,detailsBaseline,'framework control listener remains stable');
+  assert.ok(menuTotal>=framework,'menu retains framework listener');
+  return {category:await listenerCount('window','lesson:categories-changed'),notice:await listenerCount('window','lesson:notice'),guard:await listenerCount('window','beforeunload'),menu:menuTotal-framework};
+ };
  await click('dialog.edit-dialog[open] .editor-more summary');
  await until(()=>ev("!!document.querySelector('dialog.edit-dialog[open] .editor-more[open]')"));
  await ev("window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg:'生命週期通知',kind:'info'}}))");
@@ -607,7 +617,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.equal(categoryReads(),categoryBefore+1,'return refreshes missed category changes once');
  const resumedListeners=await lifeCounts();assert.deepEqual(resumedListeners,activeListeners,'one subscription each on resume, no duplicates');
  assert.equal(await ev("!document.querySelector('dialog.edit-dialog[open] .edit-dialog-notice')"),true,'no stale notification on resume');
- console.log('EDITOR_LIFECYCLE_METRICS '+JSON.stringify({active:activeListeners,inactive:backgroundListeners,resumed:resumedListeners,inactiveCategoryReads:0,resumeCategoryReads:categoryReads()-categoryBefore}));
+ console.log('EDITOR_LIFECYCLE_METRICS '+JSON.stringify({frameworkToggleBaseline:detailsBaseline,active:activeListeners,inactive:backgroundListeners,resumed:resumedListeners,inactiveCategoryReads:0,resumeCategoryReads:categoryReads()-categoryBefore}));
  for(const [w,h] of [[320,640],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  await size(390,844);
  const draftValue=()=>ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=\"教案標題\"]').value");

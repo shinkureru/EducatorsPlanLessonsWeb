@@ -4,6 +4,8 @@ export function validDate(s){
  const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
 }
 export function addDays(s,n){const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+// Modern Taiwan civil dates (2000–2099) use UTC+8, independent of host time zone.
+export function taiwanDay(d=new Date()){return new Date(d.getTime()+8*3600000).toISOString().slice(0,10);}
 export function todayLocal(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 export function weekStart(s){const day=new Date(s+'T00:00:00Z').getUTCDay();return addDays(s,-((day+6)%7));}
 export function calendarPeriodAnchor(s,mode){return mode==='week'?weekStart(s):s.slice(0,7)+'-01';}

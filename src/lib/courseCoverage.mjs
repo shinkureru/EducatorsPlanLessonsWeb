@@ -1,6 +1,6 @@
-import {addDays,validDate} from './calendar.mjs';
+import {addDays,validDate,taiwanDay} from './calendar.mjs';
 export function courseRange(now=new Date()){
- const from=new Date(now.getTime()+8*3600000).toISOString().slice(0,10);
+ const from=taiwanDay(now);
  return {from,to:addDays(from,6)};
 }
 export function validCoverage(c){

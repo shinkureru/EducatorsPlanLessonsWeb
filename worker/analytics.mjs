@@ -9,14 +9,14 @@ const content=`WITH clock(day) AS (SELECT ?), content(kind,category,created_at) 
 )`;
 export async function handleAnalytics(req,db,owner,now=new Date()){
  if(req.method!=='GET')return Response.json({error:'method_not_allowed'},{status:405});
- // UTC calendar days are explicitly labeled in the response. Unknown legacy creation dates remain unknown.
- const asOf=now.toISOString().slice(0,10),range=courseRange(now);
+ // Creation instants stay UTC in storage; all date buckets use modern Taiwan civil days.
+ const range=courseRange(now),asOf=range.from;
  const counts=content+` SELECT kind,category,count(*) AS total,
- SUM(CASE WHEN date(created_at) BETWEEN date((SELECT day FROM clock),'-6 days') AND (SELECT day FROM clock) THEN 1 ELSE 0 END) AS last7,
- SUM(CASE WHEN date(created_at) BETWEEN date((SELECT day FROM clock),'-29 days') AND (SELECT day FROM clock) THEN 1 ELSE 0 END) AS last30,
- SUM(CASE WHEN date(created_at) BETWEEN date((SELECT day FROM clock),'start of month') AND (SELECT day FROM clock) THEN 1 ELSE 0 END) AS month,
- SUM(CASE WHEN date(created_at) IS NULL THEN 1 ELSE 0 END) AS unknown FROM content GROUP BY kind,category ORDER BY kind,category`;
- const daily=content+` SELECT kind,date(created_at) AS day,count(*) AS total FROM content WHERE date(created_at) BETWEEN date((SELECT day FROM clock),'-29 days') AND (SELECT day FROM clock) GROUP BY kind,day ORDER BY day,kind`;
+ SUM(CASE WHEN date(created_at,'+8 hours') BETWEEN date((SELECT day FROM clock),'-6 days') AND (SELECT day FROM clock) THEN 1 ELSE 0 END) AS last7,
+ SUM(CASE WHEN date(created_at,'+8 hours') BETWEEN date((SELECT day FROM clock),'-29 days') AND (SELECT day FROM clock) THEN 1 ELSE 0 END) AS last30,
+ SUM(CASE WHEN date(created_at,'+8 hours') BETWEEN date((SELECT day FROM clock),'start of month') AND (SELECT day FROM clock) THEN 1 ELSE 0 END) AS month,
+ SUM(CASE WHEN date(created_at,'+8 hours') IS NULL THEN 1 ELSE 0 END) AS unknown FROM content GROUP BY kind,category ORDER BY kind,category`;
+ const daily=content+` SELECT kind,date(created_at,'+8 hours') AS day,count(*) AS total FROM content WHERE date(created_at,'+8 hours') BETWEEN date((SELECT day FROM clock),'-29 days') AND (SELECT day FROM clock) GROUP BY kind,day ORDER BY day,kind`;
  const catalog='SELECT names_json FROM workspace_categories WHERE owner_id=?';
  // Count occurrences, not asset rows; every relation remains owner-scoped.
  const coverage=coverageCTE+` SELECT count(*) AS total,count(linked) AS linked,
@@ -24,5 +24,5 @@ export async function handleAnalytics(req,db,owner,now=new Date()){
  count(CASE WHEN missingWorksheet=1 THEN 1 END) AS missingWorksheet FROM course_links`;
  const [groups,days,categories,courses]=await db.batch([db.prepare(counts).bind(asOf,owner,owner,owner,owner),db.prepare(daily).bind(asOf,owner,owner,owner,owner),db.prepare(catalog).bind(owner),db.prepare(coverage).bind(owner,range.from,range.to,owner,owner)]);
  const registered=categories.results[0]?JSON.parse(categories.results[0].names_json):null;
- return Response.json({dayBasis:'UTC',asOf,groups:groups.results,days:days.results,registeredCategories:registered,coverage:{...range,...courses.results[0]}});
+ return Response.json({dayBasis:'Asia/Taipei',asOf,groups:groups.results,days:days.results,registeredCategories:registered,coverage:{...range,...courses.results[0]}});
 }

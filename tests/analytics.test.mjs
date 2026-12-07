@@ -3,16 +3,16 @@ import {handleAnalytics} from '../worker/analytics.mjs';import {handlePlanner} f
 const origin='https://lesson.example';
 function setup(){const sql=new DatabaseSync(':memory:');const dir=new URL('../migrations/',import.meta.url);for(const p of readdirSync(dir).filter(p=>p.endsWith('.sql')).sort())sql.exec(readFileSync(new URL(p,dir),'utf8'));const db={prepare(q){return{bind(...a){return{async all(){return{results:sql.prepare(q).all(...a)}}}}}},async batch(stmts){return Promise.all(stmts.map(s=>s.all()))}};return {db,sql};}
 test('analytics uses owner-scoped complete counts, dates, registered empty categories and no content',async()=>{
- const {db,sql}=setup();
- sql.exec("INSERT INTO lessons(id,owner_id,title_md,body_md,category_md,created_at) VALUES ('a','a','私人標題','秘密正文','閱讀',datetime('now')),('b','b','其他帳號','秘密正文','他人',datetime('now')),('c','a','舊教案','','閱讀',datetime('now','-40 days')); INSERT INTO resources(id,owner_id,kind,title_md,category_md) VALUES ('r','a','film','私人影片','作文'); INSERT INTO planner_entries(id,owner_id,kind,title_md,category_md) VALUES ('p','a','worksheet','私人學習單',''); INSERT INTO note_history(owner_id,id,slot,body_md,created_at) VALUES ('a','n','home','私人筆記',NULL); INSERT INTO workspace_categories(owner_id,names_json,revision) VALUES ('a','[\"閱讀\",\"未準備分類\"]',1);");
- const response=await handleAnalytics(new Request(origin+'/api/analytics'),db,'a');const data=await response.json();
- assert.equal(data.dayBasis,'UTC');assert.match(data.asOf,/^\d{4}-\d{2}-\d{2}$/);assert.deepEqual(data.registeredCategories,['閱讀','未準備分類']);
+ const {db,sql}=setup(),now=new Date('2026-12-07T16:30:00Z');
+ sql.exec("INSERT INTO lessons(id,owner_id,title_md,body_md,category_md,created_at) VALUES ('a','a','私人標題','秘密正文','閱讀','2026-12-07 16:30:00'),('b','b','其他帳號','秘密正文','他人','2026-12-07 16:30:00'),('c','a','舊教案','','閱讀','2026-10-28 16:30:00'); INSERT INTO resources(id,owner_id,kind,title_md,category_md,created_at) VALUES ('r','a','film','私人影片','作文','2026-12-07 16:30:00'); INSERT INTO planner_entries(id,owner_id,kind,title_md,category_md,created_at) VALUES ('p','a','worksheet','私人學習單','','2026-12-07 16:30:00'); INSERT INTO note_history(owner_id,id,slot,body_md,created_at) VALUES ('a','n','home','私人筆記',NULL); INSERT INTO workspace_categories(owner_id,names_json,revision) VALUES ('a','[\"閱讀\",\"未準備分類\"]',1);");
+ const response=await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',now);const data=await response.json();
+ assert.equal(data.dayBasis,'Asia/Taipei');assert.match(data.asOf,/^\d{4}-\d{2}-\d{2}$/);assert.deepEqual(data.registeredCategories,['閱讀','未準備分類']);
  assert.deepEqual(data.groups.find(x=>x.kind==='lesson'),{kind:'lesson',category:'閱讀',total:2,last7:1,last30:1,month:1,unknown:0});
  assert.deepEqual(data.groups.find(x=>x.kind==='note'),{kind:'note',category:null,total:1,last7:0,last30:0,month:0,unknown:1});
  assert.equal(data.groups.reduce((n,x)=>n+x.total,0),5);assert.equal(data.days.reduce((n,x)=>n+x.total,0),3);
  assert.ok(!/私人|秘密|他人|其他帳號/.test(JSON.stringify(data)));
- const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b')).json();assert.equal(other.groups.length,1);assert.equal(other.groups[0].category,'他人');assert.equal(other.registeredCategories,null);
- const empty=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'empty')).json();assert.deepEqual(empty,{dayBasis:'UTC',asOf:data.asOf,groups:[],days:[],registeredCategories:null,coverage:{...courseRange(),total:0,linked:0,missingMaterial:0,missingWorksheet:0}});
+ const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b',now)).json();assert.equal(other.groups.length,1);assert.equal(other.groups[0].category,'他人');assert.equal(other.registeredCategories,null);
+ const empty=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'empty',now)).json();assert.deepEqual(empty,{dayBasis:'Asia/Taipei',asOf:data.asOf,groups:[],days:[],registeredCategories:null,coverage:{...courseRange(now),total:0,linked:0,missingMaterial:0,missingWorksheet:0}});
 });
 test('analytics is read-only, authenticated, account pinned and no-store',async()=>{
  const {db}=setup(),env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db};
@@ -28,7 +28,7 @@ test('course coverage is owner-scoped, occurrence-based and limited to Taiwan up
  const insert=sql.prepare("INSERT INTO planner_entries(id,owner_id,kind,title_md,scheduled_date,status,lesson_id) VALUES (?,?,'calendar','x',?,?,?)");
  for(const row of [['c1','a','2026-12-08','planned','l1'],['c2','a','2026-12-14','planned','l1'],['c3','a','2026-12-10','planned','l2'],['c4','a','2026-12-10','planned',null],['c5','a','2026-12-10','planned','foreign'],['c6','a','2026-12-07','planned','l1'],['c7','a','2026-12-15','planned','l1'],['c8','a','2026-12-10','done','l2'],['c9','b','2026-12-10','planned','foreign']])insert.run(...row);
  const d=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',now)).json();
- assert.equal(d.asOf,'2026-12-07');assert.deepEqual(d.coverage,{from:'2026-12-08',to:'2026-12-14',total:5,linked:3,missingMaterial:1,missingWorksheet:2});
+ assert.equal(d.asOf,'2026-12-08');assert.deepEqual(d.coverage,{from:'2026-12-08',to:'2026-12-14',total:5,linked:3,missingMaterial:1,missingWorksheet:2});
  assert.ok(!/l1|l2|foreign|c1/.test(JSON.stringify(d.coverage)));
  const other=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'b',now)).json();assert.deepEqual(other.coverage,{from:'2026-12-08',to:'2026-12-14',total:1,linked:1,missingMaterial:1,missingWorksheet:1});
  const list=(filter,owner='a',extra={})=>handlePlanner(new Request(origin+'/api/planner?'+new URLSearchParams({kind:'calendar',from:d.coverage.from,to:d.coverage.to,coverage:filter,...extra})),db,owner);
@@ -65,4 +65,17 @@ test('category drilldown is exact before pagination across seven document kinds 
   assert.equal((await send(path,{exactCategory:'字'.repeat(171)})).status,400);
   assert.equal((await send(path,{exactCategory:'x\u0000y'})).status,400);
  }
+});
+
+test('SQLite Taiwan date buckets match Demo across midnight, month and window boundaries',async()=>{
+ const {db,sql}=setup(),now=new Date('2026-11-30T16:30:00Z');
+ const dates=['2026-11-01T16:00:00Z','2026-11-24T15:59:59.999Z','2026-11-24T16:00:00Z','2026-11-30T15:59:59.999Z','2026-11-30T16:00:00Z','2026-12-01T00:30:00+08:00','2026-12-01T16:00:00Z',null];
+ const insert=sql.prepare("INSERT INTO note_history(owner_id,id,slot,body_md,created_at) VALUES ('a',?,'home','',?)");dates.forEach((d,i)=>insert.run('n'+i,d));
+ const response=await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',now),data=await response.json();
+ assert.equal(data.asOf,'2026-12-01');assert.equal(data.coverage.from,data.asOf);
+ const {aggregateDemo,validAnalytics,summarize}=await import('../src/features/analytics/model.mjs');
+ const expected=aggregateDemo(dates.map(created_at=>({kind:'note',category:null,created_at})),[],data.asOf,data.coverage);
+ assert.equal(validAnalytics(data),true);assert.deepEqual(data.groups,expected.groups);assert.deepEqual(data.days,expected.days);
+ const s=summarize(data);assert.deepEqual([s.last7,s.last30,s.month,s.unknown],[4,6,2,1]);
+ const before=await (await handleAnalytics(new Request(origin+'/api/analytics'),db,'a',new Date('2026-11-30T15:59:59Z'))).json();assert.equal(before.asOf,'2026-11-30');assert.equal(before.groups[0].month,4);
 });

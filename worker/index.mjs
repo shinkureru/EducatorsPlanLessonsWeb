@@ -1,5 +1,6 @@
 import packageInfo from '../package.json' with {type:'json'};
 import {handleWorkspace} from './workspace.mjs';
+import {handleAnalytics} from './analytics.mjs';
 import {handleCategories} from './categories.mjs';
 import {handlePlanner} from './planner.mjs';
 import {handleResources,handleFiles} from './resources.mjs';
@@ -37,6 +38,10 @@ export function createHandler(auth=authenticate){
    const expected=request.headers.get('X-Lesson-Account');
    if(expected!==null&&(!/^[a-f0-9]{64}$/.test(expected)||expected!==await accountKey(identity,cfg))){
     return secure(Response.json({error:'account_changed'},{status:409,headers:{'X-Lesson-Account-Changed':'1'}}));
+   }
+   if(path==='/api/analytics'){
+    if(!env.DB)return fail(503,'storage_not_configured');
+    try{return secure(await handleAnalytics(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
    }
    if(path==='/api/categories'){
     if(!env.DB)return fail(503,'storage_not_configured');

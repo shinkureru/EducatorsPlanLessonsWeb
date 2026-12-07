@@ -2,6 +2,9 @@
 本文件是逐批遷移的方向，不是已完成的大規模搬移。避免同一批同時改路徑、功能和資料格式。
 
 ## 現況與目標
+- docs/UX_ANALYTICS_ROADMAP.md：使用者已確認的長期備課分析與內容優先改版規格，逐批更新進度。
+- worker/analytics.mjs：owner-scoped GET /api/analytics，只回傳分類/類型數量與 UTC 日桶；不包含正文或文件 ID；首頁尚未接入。
+- src/features/planner/calendar-layout.css：隨規劃功能按需載入，日期選擇與當日 agenda 響應式佈局；保留單一文件捲動。
 - src/App.tsx、main.tsx：入口、路由、共用外框；不得靜態載入各功能資料 API 或完整功能頁。已訪問功能父層保留狀態；LessonLibrary、ResourceLibrary、Planner、CloudNote 只在 active 時掛載 collection-list DOM，編輯器仍保留，避免切頁丟稿。
 - src/features/planner/PlannerEditor.tsx：五種規劃文件共用按需編輯視窗，Planner 保留日期、狀態、草稿與資料操作。
 - src/features/planner/pages.ts：純規劃路由設定，第一個功能分類模組；不匯入 API、Demo 或 React。

@@ -373,6 +373,15 @@ try{
    phaseSamples.push(Object.fromEntries(labels.map((label,i)=>[label,{durationMs:Math.round(boundaries[i+1]-boundaries[i]),...summarizeFrames(frames.filter(t=>t>=boundaries[i]&&t<boundaries[i+1]))}])));
   }
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
+  // After the width transition settles, every collapsed icon and its highlight share a center.
+  await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
+  const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");
+  const centers=await collapsedCenters();assert.ok(centers.length>=10&&centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  assert.ok((await collapsedCenters()).every(c=>c.x<=1&&c.y<=1&&c.rail<=2),'dark collapsed alignment');
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);
+  console.log('COLLAPSED_ALIGNMENT passed: all icon centers, square highlight and rail in both themes');
   const navPoint=await ev("(()=>{const r=document.querySelector('.sidebar a').getBoundingClientRect();return {x:r.left+25,y:r.top+r.height/2}})()");
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...navPoint});await until(()=>ev("!!document.querySelector('.sidebar a[data-spotlight=true]')"));
   const firstSpot=await ev("document.querySelector('.sidebar a[data-spotlight=true]').style.getPropertyValue('--spot-x')");
@@ -656,10 +665,20 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await ev("Array.from(document.querySelectorAll('.calendar-controls button')).find(b=>b.textContent.trim()==='月').click()");await until(()=>ev("document.querySelector('.calendar-grid')?.dataset.mode==='month'&&document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));
  const jumpCalendar=async(date)=>{await ev(`(()=>{const e=document.querySelector('input[aria-label="前往日期"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(date)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>ev(`document.querySelector('.calendar-day[aria-pressed="true"]')?.getAttribute('aria-label')?.startsWith(${JSON.stringify(date+'，')})&&document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'`));};
  const beforeCalendar=calendarReads();await jumpCalendar('2040-06-15');await until(()=>calendarReads()===beforeCalendar+1);await wait(10200);
- const sameMonthReads=calendarReads();for(const [w,h,date] of [[320,640,'2040-06-16'],[768,1024,'2040-06-17'],[1440,900,'2040-06-18']]){await size(w,h);await jumpCalendar(date);await overflow();}
+ const sameMonthReads=calendarReads();
+ const calendarGeometry=()=>ev("(()=>{const p=document.querySelector('.calendar-picker').getBoundingClientRect(),a=document.querySelector('.calendar-agenda').getBoundingClientRect(),h=document.querySelector('.calendar-agenda h3').getBoundingClientRect();return {pickerLeft:p.left,pickerRight:p.right,pickerTop:p.top,agendaLeft:a.left,agendaTop:a.top,headingTop:h.top,headingBottom:h.bottom,viewport:innerHeight};})()");
+ const calendarLayouts=[];
+ for(const [w,h,date] of [[320,640,'2040-06-16'],[390,844,'2040-06-17'],[768,1024,'2040-06-18'],[1440,900,'2040-06-19']]){
+  await size(w,h);await jumpCalendar(date);await ev("window.scrollTo(0,0)");
+  if(w===1440){const g=await calendarGeometry();assert.ok(g.agendaLeft>=g.pickerRight&&Math.abs(g.agendaTop-g.pickerTop)<=2&&g.headingBottom<g.viewport,'desktop agenda beside calendar and above fold '+JSON.stringify(g));}
+  await ev("document.querySelector('.calendar-day[aria-pressed=true]').click()");
+  await until(async()=>{const g=await calendarGeometry();return g.headingTop>=0&&g.headingBottom<g.viewport;});
+  await overflow();calendarLayouts.push({width:w,...await calendarGeometry()});
+ }
+ console.log('CALENDAR_LAYOUT_METRICS '+JSON.stringify(calendarLayouts));
  await wait(400);assert.equal(calendarReads(),sameMonthReads,'same month jumps do not re-read after cache expiry');
  await size(390,844);await jumpCalendar('2040-07-15');await until(()=>calendarReads()===sameMonthReads+1);const monthChangeReads=calendarReads()-sameMonthReads;
- console.log('CALENDAR_QUERY_METRICS '+JSON.stringify({sameMonthRequests:calendarReads()-sameMonthReads-monthChangeReads,changedMonthRequests:monthChangeReads,viewports:[320,768,1440]}));
+ console.log('CALENDAR_QUERY_METRICS '+JSON.stringify({sameMonthRequests:calendarReads()-sameMonthReads-monthChangeReads,changedMonthRequests:monthChangeReads,viewports:[320,390,768,1440]}));
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('.lesson-list .primary'));await until(()=>visible('main .lesson-list .collection-state[data-state="empty"]'));
  const searchReads=()=>requests.filter(x=>x==='/api/lessons').length;
  const setLessonSearch=async(value)=>ev(`(()=>{const e=document.querySelector('main .lesson-list input[aria-label="搜尋教案"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);

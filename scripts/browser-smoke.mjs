@@ -11,7 +11,7 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
-let analyticsFault=false;
+let analyticsFault=false;const categoryQueries=[];
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
@@ -19,7 +19,7 @@ function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0
 const isFontRequest=path=>/\/assets\/(?:fonts-[^/]+\.(?:css|js)|[^/]+\.woff2?)$/i.test(path);
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
- const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
+ const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(parsed.searchParams.has('exactCategory'))categoryQueries.push({path:fullPath,category:parsed.searchParams.get('exactCategory'),page:parsed.searchParams.get('page')});if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
  const path=demo?fullPath.slice(prefix.length):fullPath;
  if(path.startsWith('/api/')){
@@ -231,6 +231,24 @@ try{
   await click('.category-settings [aria-label="刪除分類 暫存分類"]');await confirmChoice(false);assert.equal(await hasCategory('暫存分類'),true);
   await click('.category-settings [aria-label="刪除分類 暫存分類"]');await confirmChoice();await until(async()=>!await hasCategory('暫存分類'));
   await route('/');await until(()=>visible('.category-stat[data-category="跨領域研習"]'));assert.equal(await ev("document.querySelector('.category-stat[data-category=跨領域研習]').textContent.includes('0 份')"),true,'registered zero-count category appears on home');console.log('CATEGORY_SETTINGS passed: add, rename, custom delete confirmation');
+  // From a real analytics row to each existing collection; do not pass category through URL or storage.
+  const drill=async(category,kind,path)=>{
+   const selector='.category-stat[data-category="'+category+'"]';await until(()=>visible(selector+' .category-expand'));
+   await click(selector+' .category-expand');await click(selector+' [data-target="'+kind+'"]');
+   await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));await until(()=>visible('main .category-scope'));
+   assert.equal(await ev(`document.querySelector('main .category-scope').textContent.includes(${JSON.stringify(category)})`),true);
+   assert.equal(await ev(`!decodeURIComponent(location.href).includes(${JSON.stringify(category)})&&!JSON.stringify(history.state).includes(${JSON.stringify(category)})`),true,'category never stored in URL or history state');
+  };
+  for(const [kind,path,count] of [['lesson','/lessons',2],['material','/resources',1],['film','/films',1],['worksheet','/worksheets',1],['idea','/ideas',1],['template','/templates',1],['reflection','/reflection',1]]){
+   await drill('高三國語文',kind,path);
+   await until(()=>ev(`document.querySelector('main .collection-list:not([hidden]) .lesson-rows')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('main .collection-list:not([hidden]) .lesson-row').length===${count}`));
+   await overflow();await route('/');await until(()=>visible('main .analytics-counts'));
+  }
+  await drill('跨領域研習','lesson','/lessons');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1280,900],[1440,900],[1920,1080]]){await size(w,h);await overflow();assert.equal(await visible('main .category-scope'),true);}
+  await click('main .category-scope');await until(()=>ev("document.querySelector('main .lesson-rows')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('main .lesson-row').length===2"));assert.equal(await visible('main .category-scope'),false);
+  await size(390,844);await route('/');await until(()=>visible('main .analytics-counts'));
+  console.log('CATEGORY_DRILLDOWN passed: seven kinds, zero category, clear, privacy and six widths');
   const reader=()=>visible('main .reader-panel:not(.reader-behind) .reader-body .markdown');
   const openSample=async()=>{await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(x=>x.getClientRects().length)"));const ok=await ev("(()=>{const x=Array.from(document.querySelectorAll('main .lesson-row')).find(x=>x.getClientRects().length);if(!x)return false;x.click();return true;})()");assert.equal(ok,true);await until(reader);};
   await click('[aria-label="前往筆記庫"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/notes'"));await until(()=>visible('main .note-history-head'));
@@ -693,6 +711,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  // Check a failed aggregate is never presented as zero, and manual retry recovers.
  analyticsFault=true;await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/"]');await until(()=>visible('main .analytics-status [role="alert"]'));assert.equal(await visible('.analytics-counts'),false);
  analyticsFault=false;await click('.analytics-status button');await until(()=>visible('.analytics-counts'));assert.equal(await ev("document.querySelector('.analytics-count[data-kind=lesson] strong').textContent"),'0');
+ await click('.category-stat[data-category="未準備分類"] .category-expand');await click('.category-stat[data-category="未準備分類"] [data-target="material"]');await until(()=>visible('main .category-scope'));await until(()=>categoryQueries.some(x=>x.path==='/api/resources'&&x.category==='未準備分類'&&x.page==='1'));await until(()=>visible('main .collection-state[data-state="search"]'));await click('main .category-scope');await until(()=>visible('main .collection-state[data-state="empty"]'));assert.equal(await visible('main .category-scope'),false);console.log('CATEGORY_DRILLDOWN_CLOUD passed: exact query, zero and clear');
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/notes"]');await until(()=>visible('main .note-history-head'));
  // A stable calendar range should not re-read even after the 10-second metadata cache expires.
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await until(()=>ev("document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));

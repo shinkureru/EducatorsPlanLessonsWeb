@@ -197,3 +197,4 @@ html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:li
 
 /* Fit the desktop dashboard naturally; keep document overflow available for smaller windows. */
 @media(min-width:901px){[data-route="/"] .content{padding-block:20px}[data-route="/"] .page-heading{margin-bottom:16px}[data-route="/"] .hero{padding:18px 26px;min-height:170px;margin-bottom:12px}[data-route="/"] .section-heading{margin:16px 0 10px}[data-route="/"] .quick-card{min-height:64px;padding-block:10px}}
+.category-scope.secondary{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}

@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-07｜v0.10.15｜近期課程關聯分析
+更新：2026-12-07｜v0.10.16｜分析分類精準連動
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -491,3 +491,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 依 UX_ANALYTICS_ROADMAP 新增同一 /api/analytics 回傳 coverage：台灣民用日期 UTC+8、含今天共7天、只計 planned calendar，依每次排課計數；LEFT JOIN 教案必須同 owner，教材限 material、學習單限 worksheet，以同 owner 素材 DISTINCT lesson_id 集合 LEFT JOIN 檢查，不計影片為教材，不重複計資源。無有效教案的課程不判定教材/學習單缺口；done/過去/範圍外排課排除。回傳只有起迄日與四個計數，仍一個 GET、同 D1 batch、無正文或ID、無 migration。原建立趨勢仍UTC，未做時區改版。
 - Demo 原有記憶體 metadata 加入必要關聯鍵供同源計算，不回傳ID、不額外載入私人正文；首頁沿用右下既有面板，近期關聯優先顯示，舊零筆/偏少提示移至可展開 details（避免增加一整張卡）；既有連結僅進入對應功能、不提供逐堂精準篩選。未關聯不等於未備課。新增 SQLite 跨帳號/重複排課/完成/時區邊界及純模型移除教案或教材測試、Demo seed/展開與手機平板驗收、production真零驗收；原六尺寸、容量、安全、響應式 gates 保留。未新增套件或正式部署，完整 CI 與真機尚待確認。下一批分類 drill-down 或時區一致性、逐頁密度，依永久規格及效能數據接續。
 - 提交後精修：教材與學習單先按 owner/kind 形成去重關聯集合再 JOIN，避免逐堂掃描；SQLite fixture 加入相同教案多份教材與學習單，不得放大課程數。查詢計畫與實際 D1 耗時尚待驗證。
+
+## v0.10.16 分析分類精準連動
+- PR #59 已 Merge main 8cfdd69a83e82ef4ab0e1aef48b5d091913fd895；Verify 47840992440/job146704285680、Demo47840992596 成功，111/111 單元；Production lazy JS276714/102064、Demo274236/102992、Staging280836/104175 raw/gzip bytes；Staging 距110000餘5825B；首屏3255/FCP3232/note641ms、aggregate GET 1、shell後603ms；editor P95 17/max183ms/longTasks0。相較前批 shell3300/note661/analytics908/editor max283 改善，單次合成非因果，未實測真機。
+- 依 UX_ANALYTICS_ROADMAP 首頁分類列可展開各七種文件實際 count，選擇進入既有教案／教材／影片／學習單／靈感／範本／反思，不增加首頁 GET 或預載完整清單。原分類總量與零筆／未分類／舊分類不變，展開內容自然文件捲動。App 只在記憶體保留 scope，未放網址、history.state、local/sessionStorage；離開目的頁或帳號 changed 清除。目的頁顯示可清除的精準篩選，切換 scope 重置搜尋/分頁/收藏，原其他路由無 scope 時不重置；原 modal draft、讀者、附件、背景 cleanup 及安全規則保留，新建文件預帶所選分類。
+- 三種 list API 新增可選 exactCategory：null 無額外篩選，空字串僅未分類，其餘完整值（上限512 UTF8 bytes、拒NUL），不 trim、不用模糊搜尋，在 owner/kind 條件下參數化等值 SQL 再 LIMIT/OFFSET，既有 q/舊教案 category/tag/收藏可並用；Demo 同樣等值再分頁。行事曆 range 不接受此篩選，保持既有日期操作。分類查詢會出現在同源 API request query（不在瀏覽器導覽 URL），維持 no-store/session pin，無新增資料庫欄位或套件。
+- 新增真實 SQLite 七種文件跨 owner、31 筆分頁、空分類、相似分類、特殊字元/超長/NUL；Chromium Demo 七路由/零筆/清除/不寫 history/六尺寸與正式 mock 確認 exactCategory GET 及清除。原首屏5000/筆記2500/FCP5000、初始/lazy 容量與所有功能 gates 保留。尚未執行完整專案 CI/真機，使用者自行 Merge。逐堂課程缺口精準連動、統計活動日期台灣化與標籤分析尚未實作；下一批優先逐堂課程篩選並持續逐頁密度與渲染優化。

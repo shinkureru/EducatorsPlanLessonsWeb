@@ -66,7 +66,7 @@ export default function App(){
  const [categoryScope,setCategoryScope]=useState<{path:string;category:string}|null>(null);
  const openCategory=useCallback((path:string,category:string)=>{setCategoryScope({path,category});navigate(path);},[navigate]);
  const clearCategory=useCallback(()=>setCategoryScope(null),[]);
- useEffect(()=>{setCategoryScope(s=>s&&s.path!==page.path?null:s);},[page.path]);
+ useEffect(()=>{setCategoryScope(s=>s&&(s.path!==page.path||cloud.kind==='changed')?null:s);},[page.path,cloud.kind]);
  const scopeFor=(path:string)=>page.path===path&&categoryScope?.path===path?categoryScope.category:null;
  const [visited,setVisited]=useState(()=>new Set([page.path]));
  const seen=(path:string)=>path===page.path||visited.has(path);

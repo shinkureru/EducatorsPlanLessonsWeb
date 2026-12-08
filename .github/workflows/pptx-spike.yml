@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'docs/spikes/**'
+      - 'src/lib/pptxEnvelope.mjs'
+      - 'worker/pptx-preflight.mjs'
+      - 'tests/pptx*.test.mjs'
       - '.github/workflows/pptx-spike.yml'
   workflow_dispatch:
 permissions:
@@ -46,12 +49,17 @@ jobs:
           printf '%s\n' 'export { PptxViewer } from "@meshesha/pptxjs";' > entry.mjs
           ./node_modules/.bin/esbuild entry.mjs --bundle --format=esm --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js"
           cp node_modules/@meshesha/pptxjs/dist/pptxjs.css "$GITHUB_WORKSPACE/docs/spikes/vendor/"
+          mkdir -p vendor
+          cp "$GITHUB_WORKSPACE/src/lib/pptxEnvelope.mjs" vendor/pptx-envelope.mjs
+          cp vendor/pptx-envelope.mjs "$GITHUB_WORKSPACE/docs/spikes/vendor/pptx-envelope.mjs"
           cp "$GITHUB_WORKSPACE/docs/spikes/isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-opc.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-envelope.mjs" .
           ./node_modules/.bin/esbuild isolated-child.mjs --bundle --format=iife --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/isolated-child.js"
           node "$GITHUB_WORKSPACE/docs/spikes/build-isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/vendor"
           gzip -c "$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js" | wc -c
       - name: Envelope negative and positive regression
-        run: node --test tests/pptx-envelope.test.mjs
+        run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs
+      - name: Original file archive preflight on generated decks
+        run: node docs/spikes/check-storage-preflight.mjs
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
       - name: Verify actual slide text pixels

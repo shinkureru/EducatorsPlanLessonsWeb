@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {deflateRawSync} from 'node:zlib';
 import {crc32} from '../src/lib/zip.mjs';
-import {inspectPptxEnvelope,verifyPptxEnvelope,PPTX_LIMITS} from '../docs/spikes/pptx-envelope.mjs';
+import {inspectPptxEnvelope,verifyPptxEnvelope,PPTX_LIMITS} from '../src/lib/pptxEnvelope.mjs';
 const base=['[Content_Types].xml','_rels/.rels','ppt/presentation.xml','ppt/_rels/presentation.xml.rels','ppt/slides/slide1.xml'];
 function zip(names=base,{method=8,payload='<test/>',flags=0,declared=null}={}){
  const local=[],central=[];let offset=0,cs=0;

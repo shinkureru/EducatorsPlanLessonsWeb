@@ -45,3 +45,6 @@ B5.3b 專用 CI 48052857036 成功。下載 artifact 16162988449，人工檢視 
 
 ## B5.4b 隔離操作及新鮮幾何回歸
 B5.4a 專用 CI 48053746415 成功；npm ci/audit 日誌 0 vulnerabilities，四個文字像素樣本分別 1601/1601/67/273（不是 OCR 或逐字保真）。B5.4b 新增 child pointer focus、鍵盤頁碼同步、desktop CDP 真實滑鼠聚焦 iframe 後按左右鍵；mobile CDP touchStart/touchEnd 操作 parent 控制列，非真機；child 回報 viewport/slide 數字，parent 只接有限數值，CI 將 child viewport 對照外層 iframe 實測矩形及原始比例，等待新尺寸而非僅舊 fits=true。桌面正常/全螢幕/恢復與手機幾何均驗證。仍非對不可信 child 的獨立安全證明。完整嵌套 workbook、正式專用 origin、真機及保真審查仍未完成。新 CI 待確認。下一階段可先設計 C1 私人原檔附件的 server-side 驗證與儲存（不啟用渲染），C2 才接閱讀器；不能直接放行不可信檔案。
+
+## C1a 共用封裝與伺服器原檔預檢
+B5.4b 專用 CI 48054325622 成功，workspace 48054325603 初查仍執行；B5.4a workspace 48053746449 成功。封裝驗證移至 src/lib/pptxEnvelope.mjs 單一來源，CI 複製到隔離 vendor，Node 測試直接引用共用模組。新增 worker/pptx-preflight.mjs，先用 10 MiB 原檔、256 parts、16 MiB 展開、2 MiB XML/嵌套工作簿及 64 KiB 印表機保守限制，進行 CRC/解壓與 XML 宣告篩檢、主動 part 名稱拒絕；標記未解析的 opaque parts。回報固定 eligibleForStorage:false，沒有接入 POST、D1、R2、備份或正式 UI。原始附件上傳仍不接受 PPTX。Node 單元與合成檔驗收已加入；真正 Workers runtime/CPU/記憶體、完整 XML parser/OPC、嵌套內容政策、備份及 schema 尚未驗證。原型本地手動建置需將 src/lib/pptxEnvelope.mjs 複製至 docs/spikes/vendor/pptx-envelope.mjs。新 CI 待確認。

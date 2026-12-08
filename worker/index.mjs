@@ -5,6 +5,8 @@ import {handleCategories} from './categories.mjs';
 import {handlePlanner} from './planner.mjs';
 import {handleResources,handleFiles} from './resources.mjs';
 import {handleLessons} from './lessons.mjs';
+import {pptxCapabilities,validateOriginalPptx} from './pptx-admission.mjs';
+import {PPTX_MEDIA_TYPE,ATTACHMENT_LIMITS} from '../src/lib/attachmentPolicy.mjs';
 import {authenticate,config,sameOriginMutation} from './auth.mjs';
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';";
 function secure(response,cacheStatic=false){
@@ -39,6 +41,23 @@ export function createHandler(auth=authenticate){
    if(expected!==null&&(!/^[a-f0-9]{64}$/.test(expected)||expected!==await accountKey(identity,cfg))){
     return secure(Response.json({error:'account_changed'},{status:409,headers:{'X-Lesson-Account-Changed':'1'}}));
    }
+   const pptx=pptxCapabilities(env);
+   if(path==='/api/attachment-capabilities'){
+    if(request.method!=='GET')return fail(405,'method_not_allowed');
+    return json(pptx);
+   }
+   if(path==='/api/pptx/preflight'){
+    if(request.method!=='POST')return fail(405,'method_not_allowed');
+    if(!pptx.pptxDownload)return fail(415,'unsupported_file');
+    if(request.headers.get('content-type')!==PPTX_MEDIA_TYPE)return fail(415,'unsupported_file');
+    const reader=request.body?.getReader();if(!reader)return fail(400,'invalid_file');
+    const chunks=[];let size=0;
+    try{
+     for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>ATTACHMENT_LIMITS.fileBytes){await reader.cancel();return fail(413,'file_too_large');}chunks.push(value);}
+     const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+     await validateOriginalPptx(bytes);return json({valid:true});
+    }catch{return fail(415,'pptx_unsupported');}finally{reader.releaseLock();}
+   }
    if(path==='/api/analytics'){
     if(!env.DB)return fail(503,'storage_not_configured');
     try{return secure(await handleAnalytics(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
@@ -57,7 +76,7 @@ export function createHandler(auth=authenticate){
    }
    if(path==='/api/resources'||path.startsWith('/api/resources/')||path.startsWith('/api/files/')){
     if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
-    try{return secure(await (path.startsWith('/api/files/')?handleFiles(request,env.DB,env.FILES,identity.owner):handleResources(request,env.DB,identity.owner)));}catch{return fail(503,'storage_unavailable');}
+    try{return secure(await (path.startsWith('/api/files/')?handleFiles(request,env.DB,env.FILES,identity.owner,{...pptx,verify:validateOriginalPptx}):handleResources(request,env.DB,identity.owner)));}catch{return fail(503,'storage_unavailable');}
    }
    if(path==='/api/lessons'||path.startsWith('/api/lessons/')){
     if(!env.DB)return fail(503,'storage_not_configured');

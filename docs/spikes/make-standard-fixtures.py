@@ -169,3 +169,11 @@ def png_data_mutation(part,data,mode):
     return data[:33]+chunk(b'IDAT',compress(payload))+chunk(b'IEND',b'')
 for mode in ['filter','short','long','interlace']:
     mutate('reject-png-'+mode,lambda part,data,mode=mode:png_data_mutation(part,data,mode))
+
+# JPEG marker regressions (thumbnail is already JPEG in the template).
+def jpeg_trailing(part,data):
+    return data+b'junk'+b'\xff\xd9' if part=='docProps/thumbnail.jpeg' else data
+def jpeg_bad_marker(part,data):
+    return data[:2]+b'\xff\xe1\x00\x04xx'+data[2:] if part=='docProps/thumbnail.jpeg' else data
+mutate('reject-jpeg-trailing',jpeg_trailing)
+mutate('reject-jpeg-marker',jpeg_bad_marker)

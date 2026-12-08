@@ -42,3 +42,5 @@ const media=await preflightPptxOpc(fixture('zh-teaching'));assert.ok(media.media
 for(const mode of ['filter','short','long','interlace']){
  await assert.rejects(preflightPptxOpc(fixture('reject-png-'+mode)),new RegExp('pptx_media_'+(mode==='interlace'?'png_profile':'png_pixels')));
 }
+
+for(const [name,reason] of [['reject-jpeg-trailing','jpeg_structure'],['reject-jpeg-marker','jpeg_profile']])await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_media_'+reason));

@@ -62,24 +62,25 @@ export function detectType(b){
  return '';
 }
 function filename(raw,extension){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();const normalized=(stem||'attachment')+'.'+extension;return validAttachmentName(normalized)?normalized:null;}
-export async function handleFiles(req,db,bucket,owner){return fileHandler(req,db,bucket,owner,null);}
+export async function handleFiles(req,db,bucket,owner,policy=null){return fileHandler(req,db,bucket,owner,policy);}
 // Explicit test harness dependency; never passed by worker/index.mjs or a request parameter.
 export function createSyntheticPptxFileHandler(verifyFixture){
  if(typeof verifyFixture!=='function')throw Error('fixture_verifier_required');
- return (req,db,bucket,owner)=>fileHandler(req,db,bucket,owner,verifyFixture);
+ return (req,db,bucket,owner)=>fileHandler(req,db,bucket,owner,{pptxUpload:true,pptxDownload:true,verify:verifyFixture});
 }
-async function fileHandler(req,db,bucket,owner,verifyFixture){
- const extension=type=>verifyFixture&&type===PPTX_MEDIA_TYPE?'pptx':activeAttachmentExtension(type);
+async function fileHandler(req,db,bucket,owner,policy){
+ const extension=(type,upload=false)=>type===PPTX_MEDIA_TYPE?(upload?policy?.pptxUpload&&typeof policy.verify==='function':policy?.pptxDownload)?'pptx':null:activeAttachmentExtension(type);
  const path=new URL(req.url).pathname,match=path.match(/^\/api\/files\/([^/]+)$/);
  if(!match||!ID.test(match[1]))return err(404,'not_found');
  const id=match[1];
  if(req.method==='POST'){
   if(!await owned(db,id,owner))return err(404,'not_found');
-  const type=req.headers.get('content-type')||'';if(!extension(type))return err(415,'unsupported_file');
-  const name=filename(req.headers.get('x-file-name'),extension(type));if(!name)return err(400,'invalid_filename');
+  const type=req.headers.get('content-type')||'';if(!extension(type,true))return err(415,'unsupported_file');
+  const name=filename(req.headers.get('x-file-name'),extension(type,true));if(!name)return err(400,'invalid_filename');
   const b=await read(req,MAX_FILE);if(!b)return err(413,'file_too_large');if(type===PPTX_MEDIA_TYPE){
-   if(!name.toLowerCase().endsWith('.pptx'))return err(415,'unsupported_file');
-   try{if(!await verifyFixture(b))return err(415,'unsupported_file');}catch{return err(415,'unsupported_file');}
+   let raw;try{raw=decodeURIComponent(req.headers.get('x-file-name')||'');}catch{return err(400,'invalid_filename');}
+   if(!raw.toLowerCase().endsWith('.pptx'))return err(415,'unsupported_file');
+   try{if(!await policy.verify(b))return err(415,'pptx_unsupported');}catch{return err(415,'pptx_unsupported');}
   }else if(detectType(b)!==type)return err(415,'file_signature_mismatch');
   const fileId=crypto.randomUUID(),key='attachments/'+fileId;
   const reserved=await first(db,"INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) SELECT ?,?,?,?,?,?,?,'pending' WHERE EXISTS(SELECT 1 FROM resources WHERE id=? AND owner_id=?) AND (SELECT COUNT(*) FROM attachments WHERE owner_id=?)<? AND (SELECT COALESCE(SUM(size_bytes),0) FROM attachments WHERE owner_id=?)+?<=? RETURNING id",fileId,owner,key,name,type,b.byteLength,id,id,owner,owner,ATTACHMENT_LIMITS.ownerFiles,owner,b.byteLength,QUOTA);

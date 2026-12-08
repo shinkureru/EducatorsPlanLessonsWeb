@@ -35,7 +35,7 @@ export async function screenRaster(name,b){
   }
   if(!end)fail('png_chunk');
   await verifyPngRows(compressed,dim[0]*channels+1,dim[1]);
- }else if(b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)fail('jpeg_signature');
+ }else screenJpegMarkers(b,dim);
  return dim[0]*dim[1];
 }
 
@@ -55,4 +55,51 @@ async function verifyPngRows(parts,stride,height){
   if(seen!==expected)fail('png_pixels');
  }catch{await reader.cancel().catch(()=>{});fail('png_pixels');}
  finally{reader.releaseLock();}
+}
+
+// Baseline JPEG marker/segment/entropy framing; no inverse DCT or full Huffman decode.
+function screenJpegMarkers(b,dim){
+ if(b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)fail('jpeg_signature');
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
+ let pos=2,frame=false,scan=false,segments=0,components=new Set();
+ while(pos<b.length){
+  if(b[pos++]!==255)fail('jpeg_structure');
+  while(pos<b.length&&b[pos]===255)pos++;
+  const marker=b[pos++];
+  if(marker===0xd9){if(!frame||!scan||pos!==b.length)fail('jpeg_structure');return;}
+  if(++segments>512||scan||![0xe0,0xdb,0xc0,0xc4,0xdd,0xda].includes(marker)||pos+2>b.length)fail('jpeg_profile');
+  const n=v.getUint16(pos),start=pos+2,end=pos+n;
+  if(n<2||end>b.length)fail('jpeg_structure');
+  if(marker===0xe0){
+   if(n<16||String.fromCharCode(...b.subarray(start,start+5))!=='JFIF\0')fail('jpeg_profile');
+  }
+  if(marker===0xc0){
+   if(frame||n<11||b[start]!==8||v.getUint16(start+1)!==dim[1]||v.getUint16(start+3)!==dim[0])fail('jpeg_profile');
+   const count=b[start+5];if(![1,3].includes(count)||n!==8+3*count)fail('jpeg_profile');
+   for(let i=0;i<count;i++){
+    const j=start+6+i*3,id=b[j],sampling=b[j+1];
+    if(components.has(id)||!(sampling>>4)||(sampling>>4)>4||!(sampling&15)||(sampling&15)>4||b[j+2]>3)fail('jpeg_structure');components.add(id);
+   }
+   frame=true;
+  }
+  if(marker===0xdd&&n!==4)fail('jpeg_structure');
+  if(marker===0xda){
+   const count=b[start];if(!frame||count!==components.size||n!==6+2*count)fail('jpeg_profile');
+   const used=new Set();for(let i=0;i<count;i++){const id=b[start+1+2*i],tables=b[start+2+2*i];if(!components.has(id)||used.has(id)||(tables>>4)>3||(tables&15)>3)fail('jpeg_structure');used.add(id);}
+   if(b[end-3]!==0||b[end-2]!==63||b[end-1]!==0)fail('jpeg_profile');
+   scan=true;pos=end;let entropy=0;
+   while(pos<b.length){
+    if(b[pos++]!==255){entropy++;continue;}
+    while(pos<b.length&&b[pos]===255)pos++;
+    const m=b[pos];
+    if(m===0){pos++;entropy++;continue;}
+    if(m>=0xd0&&m<=0xd7){pos++;continue;}
+    if(m===0xd9&&entropy>0){pos--;break;}
+    fail('jpeg_structure');
+   }
+   continue;
+  }
+  pos=end;
+ }
+ fail('jpeg_structure');
 }

@@ -20,3 +20,6 @@ B.2 專項 48061172454 成功：37,830 bytes 45ms、9,663,411 bytes 398ms（本�
 
 ## C1c.3a：正式附件開放前 PNG 像素資料驗證
 PR #67 已合併 main 108a5f2，最終 CI 48061658951/48061657774 通過。新分支 feat/pptx-private-attachments 新增 bounded native zlib 串流 PNG row 驗證：8-bit/non-interlaced、color profile、PLTE/連續 IDAT、每 row filter 0–4、精確解壓長度，錯誤即取消；不配置完整像素陣列、不做重建或完整 decoder、不宣稱防毒。新增 split IDAT 單元與四異常合成檔（filter/short/long/interlace）、Node/本地 Worker/近上限 regression，待新 CI。此 profile 會拒絕合法的低 bit depth/16-bit/交錯 PNG。JPEG 完整結構與 printer policy 下一步，正式 API 仍拒絕、v3、schema 7；需正式資源驗收與 v4/API 同步才開放。
+
+## C1c.3b/c 初始正式原檔 API 契約（仍未啟用）
+C1c.3a 專用 48063658398 / workspace 48063658393 成功。新增 baseline JPEG marker/segment/entropy framing（不做完整 Huffman/pixel 解碼，拒絕 progressive/未知 APP/COM），printer 只允許最多一份已經過 OPC 限制的 opaque metadata，僅原檔下載，不渲染。新增 worker/pptx-admission.mjs、server-only PPTX_ORIGINALS enabled/read-only/off（預設 off；尚未接任何部署設定）、authenticated capability/preflight endpoints、正式 handleFiles 依可信 server policy，原檔驗證、原副檔名及無預覽。前端/ZIP v4 尚未同步，**不得設定 enabled 或部署啟用**。測試與 CI 待確認；不等於防毒/完整解碼或正式 CPU 驗收。

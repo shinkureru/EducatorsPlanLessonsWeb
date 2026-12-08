@@ -47,3 +47,5 @@ C1c.2a 專用 48059508549、workspace 48059508562 通過。C1c.2b.1 新增受限
 C1c.2b.2 新增獨立 local Wrangler D1/R2 bindings、schema v7 migrations、三合成 SHA 白名單、9–10 MiB raster 壓力檔、byte/count quota 與競態、put/delete failure retry；待 CI。正式入口仍關閉；本地時間非正式 CPU/記憶體，printer/JPEG 等安全審查及 v4 還原仍待完成。
 
 C1c.2b.3：本地 D1/R2 專項 48061172454 通過，加入實際原檔下載/ZIP v4/另一合成 owner 附件還原切片（非正式全工作區 restore），本 PR 以 foundation-only 為合併邊界。C1c 正式啟用、C2 renderer origin、D 編輯器皆留後續 PR；不將合成驗證解讀為一般私人檔案授權。合併前需 final head 全 CI 綠、確認 production route 不啟用。詳 PPTX_ATTACHMENT_CONTRACT.md 與 PROJECT_HANDOFF.md。
+
+PR #67 已合併 main 108a5f2，最終雙 CI 48061658951/48061657774 通過。C1c.3a 新分支 feat/pptx-private-attachments：PNG 壓縮內容串流 row/filter/長度驗證及四負向、近上限回歸；待新 CI。正式入口仍關閉；JPEG/printer 政策、正式資源與 v4/UI 尚待，手機不編輯不變。

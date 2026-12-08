@@ -538,3 +538,6 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 合成播放、ZIP/OPC/SAX、內嵌 XLSX、媒體限制、候選 v4、schema v7 與本地 D1/R2 容量/競態/失敗重試已建置。上一批專用 48061172454 成功；新增 local v4 原檔還原切片待 final CI。永久細節：[PRESENTATION_PLAN.md](PRESENTATION_PLAN.md)、[PPTX_ATTACHMENT_CONTRACT.md](PPTX_ATTACHMENT_CONTRACT.md)、[spikes/PPTX_ENGINE.md](spikes/PPTX_ENGINE.md)。
 - 合併前必須兩 CI 同一最新 SHA 全綠，人工 Merge。正式部署另需人工確認；無 schema migration，正式 API PPTX 415、備份 v3、eligibleForStorage:false、QA worker 禁止部署。
 - 合併後：下一 PR C1c 正式附件啟用與 v4 完整還原（先審查 PNG/JPEG 完整內容、printer opaque 政策、正式 runtime CPU/記憶體及最大檔、owner 授權/備份），再 C2 專用隔離 origin、真機/保真、PDF 備援，最後 D 桌面完整編輯器。手機僅閱讀/投影/下載，平板暫唯讀。不得使用真實私人教材作公開 CI fixture。
+
+## 2026-12-08｜PR #67 已合併；下一批 C1c.3
+main 108a5f216fcec3e04f2bbaf78ebe297c633fbc03，PR 最終專用 48061658951、Verify 48061657774 皆成功。新分支 feat/pptx-private-attachments：C1c.3a PNG zlib 串流 scanline/filter/長度及 profile 驗證，保守 8-bit/non-interlaced，非完整圖像解碼；待 CI。JPEG/printer 安全、正式資源與完整 v4/API/UI 同步仍未完成。正式私人上傳/下載維持關閉，schema 7/ZIP v3 不變，詳 PPTX_ATTACHMENT_CONTRACT.md。

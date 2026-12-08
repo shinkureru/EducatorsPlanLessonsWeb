@@ -17,3 +17,6 @@ B.1 專用 CI 48060733220 初查 media/生命週期/v4/local runtime 步驟均�
 
 ## C1c.2b.3：本地 ZIP v4 原檔還原切片與合併界線
 B.2 專項 48061172454 成功：37,830 bytes 45ms、9,663,411 bytes 398ms（本地 upload latency），容量競態、owner、失敗重試成功。新增同一 local-only D1/R2 runtime 的真實下載→ZIP→候選驗證→另一合成 owner 新教材與兩附件→原檔比對→清理；異常內容/關聯先拒絕，不呼叫正式 restoreBackup。只驗收教材原檔還原切片，不宣稱完整 v4 workspace restore 或交易原子性。PR #67 收斂為 foundation-only 合併：正式 API/備份 v3 不改、無 migration、無正式渲染/上傳或測試路由；下一 PR 才完成正式安全開放、v4 UI/還原與 renderer origin。仍需最終 CI、人工 review/merge；禁止 deploy QA worker。
+
+## C1c.3a：正式附件開放前 PNG 像素資料驗證
+PR #67 已合併 main 108a5f2，最終 CI 48061658951/48061657774 通過。新分支 feat/pptx-private-attachments 新增 bounded native zlib 串流 PNG row 驗證：8-bit/non-interlaced、color profile、PLTE/連續 IDAT、每 row filter 0–4、精確解壓長度，錯誤即取消；不配置完整像素陣列、不做重建或完整 decoder、不宣稱防毒。新增 split IDAT 單元與四異常合成檔（filter/short/long/interlace）、Node/本地 Worker/近上限 regression，待新 CI。此 profile 會拒絕合法的低 bit depth/16-bit/交錯 PNG。JPEG 完整結構與 printer policy 下一步，正式 API 仍拒絕、v3、schema 7；需正式資源驗收與 v4/API 同步才開放。

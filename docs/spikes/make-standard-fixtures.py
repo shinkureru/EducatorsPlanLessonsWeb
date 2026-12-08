@@ -5,6 +5,10 @@ from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE
+from PIL import Image, ImageDraw
+from io import BytesIO
 out = Path(__file__).parent / 'fixtures'
 out.mkdir(exist_ok=True)
 for name, width in [('zh-teaching', 13.333333), ('zh-teaching-4x3', 10)]:
@@ -25,4 +29,16 @@ for name, width in [('zh-teaching', 13.333333), ('zh-teaching-4x3', 10)]:
         shape=slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(.8), Inches(5), Inches(2), Inches(.2))
         shape.fill.solid()
         shape.fill.fore_color.rgb=RGBColor(139,158,170)
+    slide = deck.slides[1]
+    image = Image.new('RGB', (240, 120), '#eef4f4')
+    ImageDraw.Draw(image).rectangle((30, 20, 210, 100), fill='#305878')
+    stream = BytesIO()
+    image.save(stream, format='PNG')
+    stream.seek(0)
+    slide.shapes.add_picture(stream, Inches(width-3.5), Inches(4.4), width=Inches(2.5))
+    slide = deck.slides[2]
+    data = CategoryChartData()
+    data.categories = ['甲', '乙', '丙']
+    data.add_series('合成數據', (2, 5, 3))
+    slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(width-5), Inches(3.8), Inches(4), Inches(2.8), data)
     deck.save(out / (name+'.pptx'))

@@ -32,8 +32,26 @@ try{
   assert.equal(await ev("document.querySelector('#slides').textContent.includes('現代詩的意象')"),true,'Chinese title in renderer DOM');
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,'no horizontal overflow');
   assert.equal(await ev("document.querySelectorAll('input[type=file], [contenteditable=true]').length"),0);
+  assert.equal(await ev("document.querySelector('#slides').dataset.slideCount"),'3');
+  const key=async(key,code,n)=>{await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:n});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:n});};
+  await ev("document.querySelector('#slides').focus()");
+  await key('ArrowRight','ArrowRight',39);
+  await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='1'"));
+  await until(()=>ev("Array.from(document.querySelectorAll('#slides img')).some(x=>x.complete&&x.naturalWidth>0&&x.getBoundingClientRect().width>0)"));
+  await key('ArrowRight','ArrowRight',39);
+  await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='2'"));
+  await key('ArrowRight','ArrowRight',39);
+  assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'2','last slide boundary');
+  await key('ArrowLeft','ArrowLeft',37);
+  await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='1'"));
   await ev("document.querySelector('#reset').click()");assert.equal(await ev("document.querySelector('#slides').childElementCount"),0);
-  console.log(JSON.stringify({fixture,width,height,loadMs:Date.now()-start}));
+  const totalMs=Date.now()-start;
+  const reloadStart=Date.now();
+  await ev("document.querySelector('#load').click()");
+  await until(()=>ev("document.querySelector('#status')?.textContent.startsWith('已載入 3 頁')"));
+  assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'0');
+  await ev("document.querySelector('#reset').click()");
+  console.log(JSON.stringify({fixture,width,height,loadNavigateClearMs:totalMs,reloadMs:Date.now()-reloadStart}));
  }
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
 }finally{ws?.close();chrome.kill();server.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

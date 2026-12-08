@@ -24,7 +24,9 @@ try{
  const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
- const geometry=async(expected)=>{const rect=await ev("(()=>{const w=document.querySelector('#slides .pptxjs-slide-wrap:not([hidden])');if(!w)return null;const r=w.getBoundingClientRect(),h=document.querySelector('#slides').getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hostLeft:h.left,hostRight:h.right,hostTop:h.top,hostBottom:h.bottom};})()");assert.ok(rect&&rect.width>0&&rect.height>0,'active slide has positive geometry');assert.ok(Math.abs(rect.width/rect.height-expected)<0.02,'slide aspect ratio preserved: '+JSON.stringify(rect));assert.ok(rect.left>=rect.hostLeft-2&&rect.right<=rect.hostRight+2&&rect.top>=rect.hostTop-2&&rect.bottom<=rect.hostBottom+2,'slide fits stage: '+JSON.stringify(rect));return rect;};
+ const readGeometry=()=>ev("(()=>{const w=document.querySelector('#slides .pptxjs-slide-wrap:not([hidden])');if(!w)return null;const r=w.getBoundingClientRect(),h=(document.fullscreenElement||document.querySelector('#slides')).getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hostLeft:h.left,hostRight:h.right,hostTop:h.top,hostBottom:h.bottom};})()");
+ const fits=(r,expected)=>!!r&&r.width>0&&r.height>0&&Math.abs(r.width/r.height-expected)<0.02&&r.left>=r.hostLeft-2&&r.right<=r.hostRight+2&&r.top>=r.hostTop-2&&r.bottom<=r.hostBottom+2;
+ const geometry=async(expected,label='stage geometry')=>{let rect;try{await until(async()=>{rect=await readGeometry();return fits(rect,expected);},2000,label);}catch{throw Error(label+': '+JSON.stringify(rect));}assert.ok(fits(rect,expected),'slide fits stage');return rect;};
  const clickAt=async(selector)=>{const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");assert.ok(point,'control exists: '+selector);await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});};
  await cdp('Page.enable');await cdp('Network.enable');await cdp('Runtime.enable');
  for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[1280,800,'zh-teaching-4x3'],[390,844,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
@@ -41,12 +43,17 @@ try{
   await ev("document.fonts.ready.then(()=>true)");
   await geometry(expected);await capture(label+'-slide1');
   if(width===1280&&fixture==='zh-teaching'){
-   await clickAt('#slides .pptxjs-fs-btn');
-   await until(()=>ev("document.fullscreenElement?.classList.contains('pptxjs-viewer')===true"),10000,'native fullscreen entry');
-   await capture(label+'-fullscreen');
-   await ev("document.exitFullscreen().then(()=>true)");
-   await until(()=>ev("document.fullscreenElement===null"),10000,'native fullscreen exit');
-   assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'0','exit preserves slide');
+   for(let cycle=0;cycle<3;cycle++){
+    await clickAt('#slides .pptxjs-fs-btn');
+    await until(()=>ev("document.fullscreenElement?.classList.contains('pptxjs-viewer')===true"),10000,'native fullscreen entry');
+    await geometry(expected,'fullscreen geometry cycle '+cycle);
+    if(cycle===0)await capture(label+'-fullscreen');
+    await ev("document.exitFullscreen().then(()=>true)");
+    await until(()=>ev("document.fullscreenElement===null"),10000,'native fullscreen exit');
+    await geometry(expected,'restored geometry cycle '+cycle);
+    assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'0','exit preserves slide');
+   }
+   await capture(label+'-fullscreen-restored');
   }
   const key=async(key,code,n)=>{await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:n});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:n});};
   await ev("document.querySelector('#slides').focus()");

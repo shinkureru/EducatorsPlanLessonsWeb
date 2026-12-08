@@ -39,3 +39,6 @@ B5.2a 專用 48051026096 與原站 48051025830 均成功，七種負向樣本及
 
 ## B5.3b 隔離播放器操作及依賴證據
 B5.3a 專用 CI 48052448339 成功；workspace 48052448459 初查仍執行。B5.3b 新增主頁上一頁/下一頁、頁碼、邊界、狀態與命令確認逾時、主頁容器全螢幕（可退出並保留頁碼）、隔離子頁縮放回報，固定合成 16:9/4:3。桌機/手機模擬各兩次開關及翻頁；桌機測 fullscreen，仍需驗證子頁實際鍵盤/觸控、真機與全螢幕幾何（子頁回報不是獨立證據，可能是前一幀）。CI 保存本次 npm package-lock 並以 npm ci 重裝、audit high；此 lock 尚未審查及提交，不能視為跨次固定。原有 sandbox/CSP/probes 不放寬，未接入主站，不接私人教材。新 CI 待確認。
+
+## B5.4a 實際畫面檢查與依賴固定
+B5.3b 專用 CI 48052857036 成功。下載 artifact 16162988449，人工檢視 isolated-fullscreen.png 與 isolated-synthetic-player-390.png：介面出現缺字方框、投影片文字區域空白，且內外雙控制列。先在 CI 裝 Noto CJK 系統 fallback、以四組首張實際 PNG 上半部文字色像素檢查（非 glyph/PowerPoint 像素比對），隔離版只保留 parent 控制列。下載 lock 清單共 29 個非 root 套件（26 esbuild 平台包＋3 直接套件），全為 registry.npmjs.org、具 integrity；依 artifact 內容重建獨立 package/lock（root 名稱改固定名稱），改用 npm ci，不改主站依賴。新版 CI 尚未確認；仍需驗證真實文字、隔離鍵盤/觸控、內嵌物件及專用 origin，不能接私人檔。CI CJK 套件不等於產品內嵌字型。

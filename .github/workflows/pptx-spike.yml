@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Install CJK fallback for visual verification
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          fc-match 'Noto Sans CJK TC'
+          fc-match ':lang=zh-tw'
       - name: Generate synthetic decks
         run: |
           python3 -m venv /tmp/pptx-fixture-venv
@@ -30,12 +36,11 @@ jobs:
           cd "$work"
           npm view @meshesha/pptxjs@2.0.0-alpha.0 version dist.integrity --json
           test "$(npm view @meshesha/pptxjs@2.0.0-alpha.0 dist.integrity)" = 'sha512-qgRh/0TRjXRmJxuPcSDVGJP6vkHcyZOi4TlpoqYEoPDRszSz53APWrTRW7qFtZmgtetMr2KTp+91vAhx07Serw=='
-          npm init -y >/dev/null
-          npm install --ignore-scripts --save-exact @meshesha/pptxjs@2.0.0-alpha.0 esbuild@0.25.12 fflate@0.8.4
+          cp "$GITHUB_WORKSPACE/docs/spikes/deps/package.json" "$GITHUB_WORKSPACE/docs/spikes/deps/package-lock.json" .
+          npm ci --ignore-scripts
           npm ls --all
           mkdir -p "$GITHUB_WORKSPACE/docs/spikes/evidence"
           cp package-lock.json "$GITHUB_WORKSPACE/docs/spikes/evidence/npm-package-lock.json"
-          npm ci --ignore-scripts
           npm audit --audit-level=high
           mkdir -p "$GITHUB_WORKSPACE/docs/spikes/vendor"
           printf '%s\n' 'export { PptxViewer } from "@meshesha/pptxjs";' > entry.mjs
@@ -49,6 +54,8 @@ jobs:
         run: node --test tests/pptx-envelope.test.mjs
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
+      - name: Verify actual slide text pixels
+        run: /tmp/pptx-fixture-venv/bin/python docs/spikes/check-render-pixels.py
       - name: Preserve synthetic screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

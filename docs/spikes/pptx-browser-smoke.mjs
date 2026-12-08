@@ -49,7 +49,7 @@ try{
   assert.equal(await ev("document.querySelector('#slides').dataset.slideCount"),'3');
   const expected=fixture.endsWith('4x3')?4/3:16/9, label=fixture+'-'+width+'x'+height;
   await ev("document.fonts.ready.then(()=>true)");
-  await geometry(expected);await capture(label+'-slide1');
+  const firstRect=await geometry(expected);await capture(label+'-slide1');writeFileSync(join(evidence,label+'-slide1.json'),JSON.stringify(firstRect));
   if(width===1280&&fixture==='zh-teaching'){
    for(let cycle=0;cycle<3;cycle++){
     await clickAt('#slides .pptxjs-fs-btn');

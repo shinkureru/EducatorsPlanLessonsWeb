@@ -42,3 +42,6 @@ B5.3a 專用 CI 48052448339 成功；workspace 48052448459 初查仍執行。B5.
 
 ## B5.4a 實際畫面檢查與依賴固定
 B5.3b 專用 CI 48052857036 成功。下載 artifact 16162988449，人工檢視 isolated-fullscreen.png 與 isolated-synthetic-player-390.png：介面出現缺字方框、投影片文字區域空白，且內外雙控制列。先在 CI 裝 Noto CJK 系統 fallback、以四組首張實際 PNG 上半部文字色像素檢查（非 glyph/PowerPoint 像素比對），隔離版只保留 parent 控制列。下載 lock 清單共 29 個非 root 套件（26 esbuild 平台包＋3 直接套件），全為 registry.npmjs.org、具 integrity；依 artifact 內容重建獨立 package/lock（root 名稱改固定名稱），改用 npm ci，不改主站依賴。新版 CI 尚未確認；仍需驗證真實文字、隔離鍵盤/觸控、內嵌物件及專用 origin，不能接私人檔。CI CJK 套件不等於產品內嵌字型。
+
+## B5.4b 隔離操作及新鮮幾何回歸
+B5.4a 專用 CI 48053746415 成功；npm ci/audit 日誌 0 vulnerabilities，四個文字像素樣本分別 1601/1601/67/273（不是 OCR 或逐字保真）。B5.4b 新增 child pointer focus、鍵盤頁碼同步、desktop CDP 真實滑鼠聚焦 iframe 後按左右鍵；mobile CDP touchStart/touchEnd 操作 parent 控制列，非真機；child 回報 viewport/slide 數字，parent 只接有限數值，CI 將 child viewport 對照外層 iframe 實測矩形及原始比例，等待新尺寸而非僅舊 fits=true。桌面正常/全螢幕/恢復與手機幾何均驗證。仍非對不可信 child 的獨立安全證明。完整嵌套 workbook、正式專用 origin、真機及保真審查仍未完成。新 CI 待確認。下一階段可先設計 C1 私人原檔附件的 server-side 驗證與儲存（不啟用渲染），C2 才接閱讀器；不能直接放行不可信檔案。

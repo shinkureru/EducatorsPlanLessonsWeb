@@ -87,41 +87,65 @@ try{
   console.log(JSON.stringify({fixture,width,height,loadNavigateClearMs:totalMs,reloadMs:Date.now()-reloadStart}));
  }
  // Opaque sandbox regression, separate from the existing direct viewer tests.
+ const isolatedGeometry=async(expected,label)=>{
+  let snapshot;await until(async()=>{
+   snapshot=await ev("(()=>{const h=document.querySelector('#frameHost'),f=h.querySelector('iframe');if(!f||!h.dataset.geometry)return null;const b=f.getBoundingClientRect();return {fits:h.dataset.fits==='true',frame:{width:b.width,height:b.height},...JSON.parse(h.dataset.geometry)};})()");
+   if(!snapshot||!snapshot.fits)return false;
+   const {frame,viewport,slide}=snapshot;
+   return Math.abs(frame.width-viewport.width)<=2&&Math.abs(frame.height-viewport.height)<=2&&Math.abs(slide.width/slide.height-expected)<.02&&slide.width<=frame.width+2&&slide.height<=frame.height+2;
+  },3000,label);
+  console.log('ISOLATED_GEOMETRY',label,JSON.stringify(snapshot));return snapshot;
+ };
+ const pressKey=async(key,code,n)=>{await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:n});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:n});};
+ const tapAt=async(selector)=>{const point=await ev("(()=>{const r=document.querySelector("+JSON.stringify(selector)+").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
  for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
   await cdp('Page.navigate',{url:origin+'/isolated-player.html?fixture='+fixture});
   await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#open')&&location.search.includes("+JSON.stringify(fixture)+")"));
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:width<600,maxTouchPoints:1});
+  const expected=fixture.endsWith('4x3')?4/3:16/9,activate=width<600?tapAt:clickAt;
   for(let cycle=0;cycle<2;cycle++){
-   await ev("document.querySelector('#open').click()");
+   await activate('#open');
    await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'&&document.querySelector('#frameHost').dataset.fits==='true'"),15000,'opaque sandbox playback and security probes');
    assert.equal(await ev("document.querySelector('#frameHost').dataset.slideCount"),'3');
    assert.equal(await ev("document.querySelector('iframe').getAttribute('sandbox')"),'allow-scripts');
    assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true,'parent cannot read opaque frame');
    assert.equal(await ev("document.querySelector('#prev').disabled"),true,'starts at first page');
-   await clickAt('#next');
+   await isolatedGeometry(expected,'initial '+width);
+   if(width===1280){
+    await clickAt('iframe');
+    await until(()=>ev("document.activeElement===document.querySelector('iframe')"),3000,'child focus');
+    await pressKey('ArrowRight','ArrowRight',39);
+    await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'"),3000,'child keyboard next');
+    await pressKey('ArrowLeft','ArrowLeft',37);
+    await until(()=>ev("document.querySelector('#page').textContent==='1 / 3'"),3000,'child keyboard previous');
+   }
+   await activate('#next');
    await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#next').disabled"),3000,'parent navigation acknowledged');
-   await clickAt('#next');
+   await activate('#next');
    await until(()=>ev("document.querySelector('#page').textContent==='3 / 3'&&!document.querySelector('#prev').disabled"),3000,'last slide acknowledged');
    assert.equal(await ev("document.querySelector('#next').disabled"),true);
-   await clickAt('#prev');
+   await activate('#prev');
    await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#prev').disabled"),3000,'previous slide acknowledged');
    if(width===1280&&cycle===0){
     await clickAt('#full');
     await until(()=>ev("document.fullscreenElement?.id==='player'"),10000,'sandbox host fullscreen');
-    await until(()=>ev("document.querySelector('#frameHost').dataset.fits==='true'"),3000,'sandbox fullscreen slide fits');
+    await isolatedGeometry(expected,'fullscreen');
     await capture('isolated-fullscreen');
     await clickAt('#full');
     await until(()=>ev("document.fullscreenElement===null"),10000,'sandbox host fullscreen exit');
     assert.equal(await ev("document.querySelector('#page').textContent"),'2 / 3');
-    await until(()=>ev("document.querySelector('#frameHost').dataset.fits==='true'"),3000,'sandbox restored slide fits');
+    await isolatedGeometry(expected,'restored');
    }
    assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,'isolated parent no horizontal overflow');
+   await isolatedGeometry(expected,'second slide '+width);
    if(cycle===0)await capture('isolated-synthetic-player-'+width);
-   await ev("document.querySelector('#close').click()");
+   await activate('#close');
    assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
    assert.equal(await ev("document.querySelector('#page').textContent"),'—');
   }
  }
+ await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
  console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, desktop/mobile navigation and repeated open/close');
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);

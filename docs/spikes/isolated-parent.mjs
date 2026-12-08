@@ -13,11 +13,12 @@ function dispose(){
  if(old){clearTimeout(old.timer);clearTimeout(old.commandTimer);old.controller.abort();old.port?.close();old.frame.remove();}
  if(document.fullscreenElement===player)document.exitFullscreen().catch(()=>{});
  open.disabled=false;close.disabled=true;
- delete host.dataset.slideCount;delete host.dataset.probes;delete host.dataset.slideIndex;delete host.dataset.fits;
+ delete host.dataset.slideCount;delete host.dataset.probes;delete host.dataset.slideIndex;delete host.dataset.fits;delete host.dataset.geometry;
  update();
 }
 function fail(s){if(session===s){dispose();status.textContent='隔離播放器載入或操作失敗';}}
 function setIndex(s,index){s.index=index;host.dataset.slideIndex=String(index);update();}
+const dimensions=v=>v&&Number.isFinite(v.width)&&Number.isFinite(v.height)&&v.width>0&&v.height>0&&v.width<=16384&&v.height<=16384;
 function navigate(delta){
  const s=session;if(!s?.ready||s.pending)return;
  const target=s.index+delta;if(target<0||target>=s.count)return;
@@ -50,8 +51,8 @@ open.onclick=async()=>{
     const m=e.data;
     if(!s.ready&&m?.type==='loaded'&&m.count===3&&m.probes&&Object.keys(m.probes).length===4&&['parent','storage','cookie','network'].every(k=>m.probes[k]===true)){
      clearTimeout(s.timer);s.ready=true;s.count=m.count;host.dataset.slideCount=String(m.count);host.dataset.probes='blocked';status.textContent='已載入 3 頁';setIndex(s,0);
-    }else if(s.ready&&m?.type==='state'&&Number.isInteger(m.index)&&m.index>=0&&m.index<s.count&&typeof m.fits==='boolean'){
-     host.dataset.fits=String(m.fits);setIndex(s,m.index);
+    }else if(s.ready&&m?.type==='state'&&Number.isInteger(m.index)&&m.index>=0&&m.index<s.count&&typeof m.fits==='boolean'&&dimensions(m.viewport)&&dimensions(m.slide)){
+     host.dataset.fits=String(m.fits);host.dataset.geometry=JSON.stringify({viewport:{width:m.viewport.width,height:m.viewport.height},slide:{width:m.slide.width,height:m.slide.height}});setIndex(s,m.index);
     }else if(s.ready&&s.pending&&m?.type==='navigated'&&Number.isInteger(m.index)&&m.index>=0&&m.index<s.count){
      clearTimeout(s.commandTimer);s.pending=false;setIndex(s,m.index);
     }else fail(s);

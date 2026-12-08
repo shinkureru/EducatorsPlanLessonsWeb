@@ -26,3 +26,5 @@ C2c.2：原檔按鈕依目前教材與 server capability（確認前、off 或�
 C2c.2a：ca2cad8 專項 48188536805 通過，Verify 48188537070 單元 154/154 通過但 lazyCSS 12115 bytes 超過原 12000；32d7209 Verify 48188792556 同樣失敗。精簡新增 CSS 並重用現有元件樣式（不搬入 eager CSS、不調高門檻），待最新 CI。
 
 C2c.2b：cdcbd7d 正式 build lazy CSS 11823 bytes 通過；Chromium PPTX_PDF_FALLBACK / 混合 v4 實際通過，Demo lazy JS gzip 110705 >110000，故未全綠。使用 Vite compile-time mode guard 排除 Demo 私人配對、提示與雲端原檔串流（保留 memory-only 下載），新增 Demo bundle marker 禁止私有捷徑文字，既有預算不提高。待 CI。
+
+C2c.2c：aa16407 專項 48189375912 成功，Verify 48189375972 正式/Demo build、PDF/mixed ZIP v4、Demo smoke 成功，最後 Staging lazyJS gzip 110766 >110000。共用原檔/圖片串流讀取（2 MiB preview eligibility 保留、10 MiB original）、AbortSignal.any 合併取消及逾時、配對共用 metadata 判斷、Staging 兩種量測共用 cancellable hook，保留報告 schema/按鈕及測試。未提高預算。Issue #66 進度 comment 7535099871。待最新 CI。

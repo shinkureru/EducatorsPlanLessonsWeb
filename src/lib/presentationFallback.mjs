@@ -1,4 +1,5 @@
-import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE,validAttachmentName} from './attachmentPolicy.mjs';
+import {PPTX_MEDIA_TYPE,validAttachmentName} from './attachmentPolicy.mjs';
+import {canDownloadOriginal} from './attachmentDownload.mjs';
 // Only a filename suggestion within the current resource, never an asserted conversion or version match.
 function stem(f){
  if(!validAttachmentName(f?.filename))return null;
@@ -7,7 +8,6 @@ function stem(f){
  const name=f.filename.slice(0,-extension.length-1).normalize('NFC');
  return name.trim()?name:null;
 }
-const ready=f=>f.state==='ready'&&Number.isSafeInteger(f.size_bytes)&&f.size_bytes>0&&f.size_bytes<=ATTACHMENT_LIMITS.fileBytes;
 /** @template {{id:string,filename:string,media_type:string,size_bytes:number,state:string}} T
  * @param {T[]} files
  * @returns {Map<string,T>}
@@ -22,7 +22,7 @@ export function presentationPdfMatches(files){
  for(const g of groups.values()){
   if(g.pptx.length!==1||g.pdf.length!==1)continue;
   const [p]=g.pptx,[d]=g.pdf;
-  if(p.id!==d.id&&ready(p)&&ready(d))matches.set(p.id,d);
+  if(p.id!==d.id&&canDownloadOriginal(p)&&canDownloadOriginal(d))matches.set(p.id,d);
  }
  return matches;
 }

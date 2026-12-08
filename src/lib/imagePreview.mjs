@@ -1,12 +1,8 @@
+import {boundedAttachment} from './attachmentDownload.mjs';
 export const PREVIEW_LIMIT=2*1024*1024;
 const imageTypes=new Set(['image/jpeg','image/png','image/webp']);
 export function canPreview(file){return file.state==='ready'&&imageTypes.has(file.media_type)&&Number.isSafeInteger(file.size_bytes)&&file.size_bytes>0&&file.size_bytes<=PREVIEW_LIMIT;}
-export async function boundedImage(response,file){
- if(!canPreview(file)||!response.ok||response.headers.get('content-type')!==file.media_type||!response.body)throw Error('preview_unavailable');
- const declared=response.headers.get('content-length');if(declared!==null&&Number(declared)!==file.size_bytes)throw Error('preview_length');
- const reader=response.body.getReader(),parts=[];let size=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>file.size_bytes||size>PREVIEW_LIMIT){await reader.cancel();throw Error('preview_length');}parts.push(value);}if(size!==file.size_bytes)throw Error('preview_length');return new Blob(parts,{type:file.media_type});}finally{reader.releaseLock();}
-}
+export function boundedImage(response,file){return boundedAttachment(response,file,canPreview(file));}
 // Read raster dimensions before decode to bound decompression. No SVG or PDF embedding.
 export function dimensions(b,type){
  const d=new DataView(b.buffer,b.byteOffset,b.byteLength),ascii=(i,n)=>String.fromCharCode(...b.slice(i,i+n));

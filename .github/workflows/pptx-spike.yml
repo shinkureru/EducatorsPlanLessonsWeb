@@ -29,8 +29,9 @@ jobs:
           work=$(mktemp -d)
           cd "$work"
           npm view @meshesha/pptxjs@2.0.0-alpha.0 version dist.integrity --json
+          test "$(npm view @meshesha/pptxjs@2.0.0-alpha.0 dist.integrity)" = 'sha512-qgRh/0TRjXRmJxuPcSDVGJP6vkHcyZOi4TlpoqYEoPDRszSz53APWrTRW7qFtZmgtetMr2KTp+91vAhx07Serw=='
           npm init -y >/dev/null
-          npm install --ignore-scripts --save-exact @meshesha/pptxjs@2.0.0-alpha.0 esbuild@0.25.12
+          npm install --ignore-scripts --save-exact @meshesha/pptxjs@2.0.0-alpha.0 esbuild@0.25.12 fflate@0.8.4
           npm ls --all
           mkdir -p "$GITHUB_WORKSPACE/docs/spikes/vendor"
           printf '%s\n' 'export { PptxViewer } from "@meshesha/pptxjs";' > entry.mjs
@@ -39,3 +40,11 @@ jobs:
           gzip -c "$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js" | wc -c
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
+      - name: Preserve synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pptx-synthetic-render-evidence
+          path: docs/spikes/evidence/*.png
+          if-no-files-found: warn
+          retention-days: 7

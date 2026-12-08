@@ -18,3 +18,6 @@ B2 實際 CI 48043903449、Verify workspace 48043903098 均成功（commit b5cb9
 
 ## B3 首次失敗與修正
 CI 48045212658 在 Chromium smoke 第39行等待第一次右鍵翻頁至 index=1 時逾時；fixture、npm 安裝及 bundle 已通過，gzip 87932 bytes（非正式 bundle 預算）。原站 Verify workspace 48045212750 成功。原因尚未證實，推測引擎內建 keyboard 焦點與外部 host 不一致；改用 host-scoped keydown、明確 goTo 與頁碼同步，關閉引擎自帶鍵盤以避免雙翻，保留測試及焦點斷言、增加逾時診斷。修正後 CI 尚待確認；不宣稱圖片或圖表已通過。
+
+## B4 畫面證據與全螢幕驗收
+修正後 CI 48045861778 與 Verify 48045861970 均成功。實測合成三頁 1280×800 的載入/翻頁/清除 164ms、重新載入 109ms；390×844 為 118ms/104ms（含自動化操作，非獨立首屏或真機效能）。B4 擴為 16:9/4:3 各自桌機及手機，檢查可見投影片比例與容器幾何、桌面真實滑鼠全螢幕進出，保存每頁及全螢幕 PNG 至 CI artifact（僅合成資料、7 日保留）。固定已觀察 npm tarball integrity 與 fflate 版本，完整 lockfile、安全審核仍待完成。圖表仍僅為含圖表頁面可播放及截圖證據，需人工與 PowerPoint 比對，不能宣稱像素保真。B4 CI 尚待執行確認。

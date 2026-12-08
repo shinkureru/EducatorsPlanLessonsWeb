@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -10,6 +10,7 @@ const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript
 const server=createServer((req,res)=>{try{const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
+const evidence=join(root,'evidence');mkdirSync(evidence,{recursive:true});
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
 let ws,seq=0;const pending=new Map(),external=[],errors=[];
 const until=async(f,ms=30000,label='browser condition')=>{const end=Date.now()+ms;while(Date.now()<end){if(await f())return;await new Promise(r=>setTimeout(r,100));}throw Error('browser timeout: '+label);};
@@ -22,8 +23,11 @@ try{
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/'))external.push(url);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
  const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+ const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
+ const geometry=async(expected)=>{const rect=await ev("(()=>{const w=document.querySelector('#slides .pptxjs-slide-wrap:not([hidden])');if(!w)return null;const r=w.getBoundingClientRect(),h=document.querySelector('#slides').getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hostLeft:h.left,hostRight:h.right,hostTop:h.top,hostBottom:h.bottom};})()");assert.ok(rect&&rect.width>0&&rect.height>0,'active slide has positive geometry');assert.ok(Math.abs(rect.width/rect.height-expected)<0.02,'slide aspect ratio preserved: '+JSON.stringify(rect));assert.ok(rect.left>=rect.hostLeft-2&&rect.right<=rect.hostRight+2&&rect.top>=rect.hostTop-2&&rect.bottom<=rect.hostBottom+2,'slide fits stage: '+JSON.stringify(rect));return rect;};
+ const clickAt=async(selector)=>{const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");assert.ok(point,'control exists: '+selector);await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});};
  await cdp('Page.enable');await cdp('Network.enable');await cdp('Runtime.enable');
- for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
+ for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[1280,800,'zh-teaching-4x3'],[390,844,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
   await cdp('Page.navigate',{url:origin+'/pptx-viewer.html?fixture='+fixture});
   await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#load')&&location.search.includes("+JSON.stringify(fixture)+")"));
@@ -33,14 +37,27 @@ try{
   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,'no horizontal overflow');
   assert.equal(await ev("document.querySelectorAll('input[type=file], [contenteditable=true]').length"),0);
   assert.equal(await ev("document.querySelector('#slides').dataset.slideCount"),'3');
+  const expected=fixture.endsWith('4x3')?4/3:16/9, label=fixture+'-'+width+'x'+height;
+  await ev("document.fonts.ready.then(()=>true)");
+  await geometry(expected);await capture(label+'-slide1');
+  if(width===1280&&fixture==='zh-teaching'){
+   await clickAt('#slides .pptxjs-fs-btn');
+   await until(()=>ev("document.fullscreenElement?.classList.contains('pptxjs-viewer')===true"),10000,'native fullscreen entry');
+   await capture(label+'-fullscreen');
+   await ev("document.exitFullscreen().then(()=>true)");
+   await until(()=>ev("document.fullscreenElement===null"),10000,'native fullscreen exit');
+   assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'0','exit preserves slide');
+  }
   const key=async(key,code,n)=>{await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:n});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:n});};
   await ev("document.querySelector('#slides').focus()");
   assert.equal(await ev("document.activeElement.id"),'slides','keyboard host focus');
   await key('ArrowRight','ArrowRight',39);
   await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='1'"),30000,'navigate to second slide');
   await until(()=>ev("Array.from(document.querySelectorAll('#slides img')).some(x=>x.complete&&x.naturalWidth>0&&x.getBoundingClientRect().width>0)"),30000,'embedded PNG decoded');
+  await geometry(expected);await capture(label+'-slide2');
   await key('ArrowRight','ArrowRight',39);
   await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='2'"),30000,'navigate to third slide');
+  await geometry(expected);await capture(label+'-slide3');
   await key('ArrowRight','ArrowRight',39);
   assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'2','last slide boundary');
   await key('ArrowLeft','ArrowLeft',37);

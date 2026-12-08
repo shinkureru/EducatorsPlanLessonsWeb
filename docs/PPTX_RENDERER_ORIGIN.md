@@ -28,3 +28,5 @@ C2c.2a：ca2cad8 專項 48188536805 通過，Verify 48188537070 單元 154/154 �
 C2c.2b：cdcbd7d 正式 build lazy CSS 11823 bytes 通過；Chromium PPTX_PDF_FALLBACK / 混合 v4 實際通過，Demo lazy JS gzip 110705 >110000，故未全綠。使用 Vite compile-time mode guard 排除 Demo 私人配對、提示與雲端原檔串流（保留 memory-only 下載），新增 Demo bundle marker 禁止私有捷徑文字，既有預算不提高。待 CI。
 
 C2c.2c：aa16407 專項 48189375912 成功，Verify 48189375972 正式/Demo build、PDF/mixed ZIP v4、Demo smoke 成功，最後 Staging lazyJS gzip 110766 >110000。共用原檔/圖片串流讀取（2 MiB preview eligibility 保留、10 MiB original）、AbortSignal.any 合併取消及逾時、配對共用 metadata 判斷、Staging 兩種量測共用 cancellable hook，保留報告 schema/按鈕及測試。未提高預算。Issue #66 進度 comment 7535099871。待最新 CI。
+
+C2c.2d：37356a3 專項 48190867898 通過、正式 build 與 PDF 操作通過，但 Verify 48190867889 Demo lazy gzip 110078 >110000。改用直接 Vite build-time 條件排除 Demo 不可能執行的 cloud resource/backup 分支，精簡 Staging/backup 文案，修正 ZIP v4 分類摘要標示；不調高預算，待所有 build/CI。

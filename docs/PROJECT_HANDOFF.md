@@ -585,3 +585,5 @@ C2c.2a：前兩版 154/154 通過，build lazy CSS 12115 >12000。精簡本批 C
 C2c.2b：cdcbd7d 正式 build/154 tests、PDF fallback/mixed v4 Chromium 通過；Demo lazy JS gzip 超過既有 110000 門檻 705 bytes。改 compile-time guard 排除私人功能，增加 Demo bundle marker，未放寬預算。待雙 CI。
 
 C2c.2c：aa16407 的 Staging lazy JS gzip 110766 >110000，其他專項/正式/Demo/UI 皆通過。共用 bounded stream、取消訊號及 Staging diagnostics lifecycle，精簡文案；保留原門檻、Issue #66 已更新（7535099871）。PR #72 仍 Draft，待雙綠。
+
+C2c.2d：37356a3 專項綠，正式 build/PDF UI 綠，Demo lazy gzip 110078 >110000。排除 Demo cloud resource/backup 死分支，精簡診斷文案、修正 v4 分類摘要；待最終 CI。Issue #66 清單已更新，保持 open。

@@ -5,3 +5,6 @@ PR #69 已合併 main 42701b5，專用 48071992879、Verify 48071992911 成功�
 下一批：負向 parent/hash 驗收、明確 versioned protocol、逾時/生命週期及專用發佈包；再依真實 Staging 安全驗收接 gated reader（下載/PDF fallback；手機唯讀）。完整 PPT 編輯另階段。
 
 C2a.2：共用 version 1 protocol，exact keys、1 MiB、3 slides、絕對目標頁及單調 seq/ack 綁定，錯誤關閉 MessagePort/iframe、逾時仍保留。新增 Node schema 負向與真實跨 origin 合成檔 SHA 改變拒絕、關閉後重開驗收；尚待 CI。仍未證實其他父頁實際 frame-ancestors 拒絕，下一批補驗收；不可視為私人渲染授權。
+
+## C2a.3 合併界線
+C2a.1 48074566800 / 48074566798 雙綠。新增真實跨 origin browser 負向 protocol（wrong version ignored, valid retry, seq replay error）、第三 localhost origin CSP frame-ancestors denial + 無 report（待 CI）。獨立 CI artifact pptx-synthetic-renderer-contract 含 renderer.html、完整 HTTP headers.json、manifest SHA256/lock hash/固定兩合成 SHA、README；example origins 不可直接部署、不含實際教材或 credentials。PR #70 以 synthetic separate-origin contract 為可獨立 merge 的範圍，C2b 正式教材庫 reader 仍需獨立真實網域、安全審核與實際 staging。不得把此包部署到正式站。最終雙 CI 同 SHA 通過後才人工 merge；無正式資料變更。

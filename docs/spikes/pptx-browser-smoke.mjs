@@ -27,9 +27,16 @@ const renderer=createServer((req,res)=>{
 await new Promise(r=>renderer.listen(0,'127.0.0.1',r));
 rendererOrigin='http://127.0.0.1:'+renderer.address().port;
 rendererDoc=crossOriginRenderer({script:readFileSync(join(root,'vendor/isolated-child.js'),'utf8'),css:readFileSync(join(root,'vendor/pptxjs.css'),'utf8'),parentOrigin:origin,rendererOrigin,local:true,hashes:['zh-teaching','zh-teaching-4x3'].map(n=>createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex'))});
+// Untrusted parent is a third local origin, not a production host.
+const untrusted=createServer((req,res)=>{
+ if(req.url!=='/wrong-parent.html'){res.writeHead(404);return res.end();}
+ res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end('<!doctype html><html><head><title>Untrusted synthetic parent</title></head><body></body></html>');
+});
+await new Promise(r=>untrusted.listen(0,'127.0.0.1',r));
+const untrustedOrigin='http://127.0.0.1:'+untrusted.address().port;
 const evidence=join(root,'evidence');mkdirSync(evidence,{recursive:true});
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let ws,seq=0;const pending=new Map(),external=[],errors=[];
+let ws,seq=0;const pending=new Map(),external=[],errors=[],securityLogs=[];
 const until=async(f,ms=30000,label='browser condition')=>{const end=Date.now()+ms;while(Date.now()<end){if(await f())return;await new Promise(r=>setTimeout(r,100));}throw Error('browser timeout: '+label);};
 try{
  const portFile=join(profile,'DevToolsActivePort');await until(()=>existsSync(portFile));
@@ -37,7 +44,7 @@ try{
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html')external.push(url);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html'&&url!==untrustedOrigin+'/wrong-parent.html')external.push(url);}if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')securityLogs.push(m.params.entry.text);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
  const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
@@ -45,7 +52,7 @@ try{
  const fits=(r,expected)=>!!r&&r.width>0&&r.height>0&&Math.abs(r.width/r.height-expected)<0.02&&r.left>=r.hostLeft-2&&r.right<=r.hostRight+2&&r.top>=r.hostTop-2&&r.bottom<=r.hostBottom+2;
  const geometry=async(expected,label='stage geometry')=>{let rect;try{await until(async()=>{rect=await readGeometry();return fits(rect,expected);},2000,label);}catch{throw Error(label+': '+JSON.stringify(rect));}assert.ok(fits(rect,expected),'slide fits stage');return rect;};
  const clickAt=async(selector)=>{const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");assert.ok(point,'control exists: '+selector);await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});};
- await cdp('Page.enable');await cdp('Network.enable');await cdp('Runtime.enable');
+ await cdp('Page.enable');await cdp('Network.enable');await cdp('Runtime.enable');await cdp('Log.enable');
  for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[1280,800,'zh-teaching-4x3'],[390,844,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
   await cdp('Page.navigate',{url:origin+'/pptx-viewer.html?fixture='+fixture});
@@ -184,10 +191,49 @@ try{
  corruptFixture=false;await clickAt('#open');
  await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'"),15000,'retry after rejected bytes');
  await clickAt('#close');
- assert.equal(rendererRequests.length,4,'only renderer document requests');
+ // Direct trusted-parent protocol tests use a real child, bypassing UI only for QA.
+ await cdp('Page.navigate',{url:origin+'/cross-origin-player.html?fixture=protocol'});
+ await until(()=>ev("document.readyState==='complete'&&location.search==='?fixture=protocol'&&!!document.querySelector('#frameHost')"));
+ const protocol=await ev(`(async()=>{
+  const data=await (await fetch('/fixtures/zh-teaching.pptx')).arrayBuffer();
+  const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.referrerPolicy='no-referrer';
+  f.src=${JSON.stringify(rendererOrigin+'/renderer.html')};
+  const ready=new Promise(r=>f.addEventListener('load',r,{once:true}));document.querySelector('#frameHost').append(f);await ready;
+  const pause=ms=>new Promise(r=>setTimeout(r,ms));
+  const bad=new MessageChannel();let ignored=0;bad.port1.onmessage=()=>ignored++;
+  const copy=data.slice(0);f.contentWindow.postMessage({v:99,type:'load-synthetic',data:copy},'*',[bad.port2,copy]);
+  await pause(250);bad.port1.close();
+  const channel=new MessageChannel(),reports=[];channel.port1.onmessage=e=>reports.push(e.data);
+  const waitFor=async(fn)=>{const end=performance.now()+10000;while(performance.now()<end){const v=reports.find(fn);if(v)return v;await pause(50);}throw Error('protocol response timeout');};
+  try{
+   f.contentWindow.postMessage({v:1,type:'load-synthetic',data},'*',[channel.port2,data]);
+   const loaded=await waitFor(m=>m.type==='loaded');
+   channel.port1.postMessage({v:1,type:'navigate',seq:1,index:2});
+   const ack=await waitFor(m=>m.type==='navigated');
+   channel.port1.postMessage({v:1,type:'navigate',seq:1,index:0});
+   const error=await waitFor(m=>m.type==='error');
+   return {ignored,loaded:loaded.count,ack,error};
+  }finally{channel.port1.close();f.remove();}
+ })()`);
+ assert.deepEqual(protocol,{ignored:0,loaded:3,ack:{v:1,type:'navigated',seq:1,index:2},error:{v:1,type:'error'}});
+ const validBytes=readFileSync(join(root,'fixtures/zh-teaching.pptx')).toString('base64');
+ await cdp('Page.navigate',{url:untrustedOrigin+'/wrong-parent.html'});
+ await until(()=>ev("document.readyState==='complete'&&location.pathname==='/wrong-parent.html'"));
+ await ev(`(()=>{window.__foreignReports=[];const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.referrerPolicy='no-referrer';
+  f.src=${JSON.stringify(rendererOrigin+'/renderer.html')};
+  f.addEventListener('load',()=>{const channel=new MessageChannel();window.__foreignPort=channel.port1;channel.port1.onmessage=e=>window.__foreignReports.push(e.data);
+   const data=Uint8Array.from(atob(${JSON.stringify(validBytes)}),c=>c.charCodeAt(0)).buffer;
+   f.contentWindow.postMessage({v:1,type:'load-synthetic',data},'*',[channel.port2,data]);
+  },{once:true});document.body.append(f);return true;})()`);
+ await until(()=>securityLogs.some(t=>t.includes('frame-ancestors')&&t.includes(origin)&&/violat|block|refus/i.test(t)),10000,'browser frame-ancestors denial');
+ await new Promise(r=>setTimeout(r,500));
+ assert.equal(await ev("window.__foreignReports.length"),0);
+ await ev("(()=>{window.__foreignPort?.close();document.querySelector('iframe').remove();})()");
+ console.log('CROSS_ORIGIN_PROTOCOL passed: wrong version ignored, sequence replay rejected, browser CSP denied third origin');
+ assert.equal(rendererRequests.length,6,'only renderer document requests');
  assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
  console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, desktop/mobile navigation and repeated open/close');
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
-}finally{ws?.close();chrome.kill();server.close();renderer.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}
+}finally{ws?.close();chrome.kill();server.close();renderer.close();untrusted.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

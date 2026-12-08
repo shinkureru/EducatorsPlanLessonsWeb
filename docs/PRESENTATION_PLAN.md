@@ -65,3 +65,5 @@ C1c.4b：PR #69 新增 staging browser smoke、匿名 POST、off 部署確認；
 PR #69 已合併 main 42701b5（48071992879/48071992911 綠）。C2a.1 平行開發：專用 renderer HTML exact parent / 合成 SHA 白名單 / CSP header / 兩本地 origin browser 驗收（非 cross-site）；待新 CI。無正式網域、私人渲染或部署，實際 Staging 驗收仍待人工。詳 PPTX_RENDERER_ORIGIN.md。
 
 C2a.2：versioned exact message protocol、seq/ack target、SHA 負向與重試測試；待 CI。私人渲染未開放。
+
+C2a.3：C2a.1 雙 CI 48074566800/48074566798 通過；新增真實第三 origin CSP denial、protocol wrong version/replay、example origins renderer contract artifact。PR #70 合併範圍僅合成隔離契約；待 final CI。C2b 真實 reader/網域與 staging 另 PR，production off。

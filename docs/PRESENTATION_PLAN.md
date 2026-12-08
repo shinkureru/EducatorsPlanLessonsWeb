@@ -51,3 +51,5 @@ C1c.2b.3：本地 D1/R2 專項 48061172454 通過，加入實際原檔下載/ZIP
 PR #67 已合併 main 108a5f2，最終雙 CI 48061658951/48061657774 通過。C1c.3a 新分支 feat/pptx-private-attachments：PNG 壓縮內容串流 row/filter/長度驗證及四負向、近上限回歸；待新 CI。正式入口仍關閉；JPEG/printer 政策、正式資源與 v4/UI 尚待，手機不編輯不變。
 
 C1c.3a 雙 CI 48063658398/48063658393 成功；C1c.3b/c 新增 JPEG baseline framing、original-only printer policy、預設 off 的 server capability/preflight/upload policy，未接部署設定或前端 v4，禁止啟用。下一批同步前端/備份、完整真實路由 QA；不渲染私人檔。
+
+C1c.3d/e：依 server capability 接前端原檔上傳、下載提示及 ZIP v4，還原前逐檔 server preflight、v1-v3 兼容、read-only 禁 restore；JPEG EXIF/ICC 精確受限 opaque。預設 off、無部署 config，待 CI/路由實測。尚未正式允許私人資料。

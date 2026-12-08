@@ -61,17 +61,22 @@ async function verifyPngRows(parts,stride,height){
 function screenJpegMarkers(b,dim){
  if(b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)fail('jpeg_signature');
  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
- let pos=2,frame=false,scan=false,segments=0,components=new Set();
+ let pos=2,frame=false,scan=false,segments=0,components=new Set(),metadataBytes=0;
  while(pos<b.length){
   if(b[pos++]!==255)fail('jpeg_structure');
   while(pos<b.length&&b[pos]===255)pos++;
   const marker=b[pos++];
   if(marker===0xd9){if(!frame||!scan||pos!==b.length)fail('jpeg_structure');return;}
-  if(++segments>512||scan||![0xe0,0xdb,0xc0,0xc4,0xdd,0xda].includes(marker)||pos+2>b.length)fail('jpeg_profile');
+  if(++segments>512||scan||![0xe0,0xe1,0xe2,0xdb,0xc0,0xc4,0xdd,0xda].includes(marker)||pos+2>b.length)fail('jpeg_profile');
   const n=v.getUint16(pos),start=pos+2,end=pos+n;
   if(n<2||end>b.length)fail('jpeg_structure');
   if(marker===0xe0){
    if(n<16||String.fromCharCode(...b.subarray(start,start+5))!=='JFIF\0')fail('jpeg_profile');
+  }
+  if(marker===0xe1||marker===0xe2){
+   const prefix=marker===0xe1?'Exif\0\0':'ICC_PROFILE\0';
+   metadataBytes+=n;
+   if(metadataBytes>64*1024||n<2+prefix.length||String.fromCharCode(...b.subarray(start,start+prefix.length))!==prefix)fail('jpeg_profile');
   }
   if(marker===0xc0){
    if(frame||n<11||b[start]!==8||v.getUint16(start+1)!==dim[1]||v.getUint16(start+3)!==dim[0])fail('jpeg_profile');

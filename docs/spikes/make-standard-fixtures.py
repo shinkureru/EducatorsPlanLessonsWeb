@@ -174,6 +174,6 @@ for mode in ['filter','short','long','interlace']:
 def jpeg_trailing(part,data):
     return data+b'junk'+b'\xff\xd9' if part=='docProps/thumbnail.jpeg' else data
 def jpeg_bad_marker(part,data):
-    return data[:2]+b'\xff\xe1\x00\x04xx'+data[2:] if part=='docProps/thumbnail.jpeg' else data
+    return data[:2]+b'\xff\xe3\x00\x04xx'+data[2:] if part=='docProps/thumbnail.jpeg' else data
 mutate('reject-jpeg-trailing',jpeg_trailing)
 mutate('reject-jpeg-marker',jpeg_bad_marker)

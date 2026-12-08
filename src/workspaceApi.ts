@@ -26,5 +26,5 @@ export const workspaceApi={
  async save(slot:Slot,n:Note):Promise<Note>{if(!demo)return (await call<{note:Note}>('notes/'+slot,'PUT',n)).note;if(local[slot].revision!==n.revision)throw new ApiError(409,'revision_conflict');local[slot]={body_md:n.body_md,revision:n.revision+1};return {...local[slot]};},
  async inventory():Promise<Inventory>{if(demo)throw new ApiError(403,'demo_only');return call('inventory');}
 };
-export type Backup={format:'lesson-studio';version:1|2|3;createdAt:string;lessons:Draft[];resources:Resource[];planner:Entry[];files:(Attachment&{resource_id:string})[];notes:{slot:Slot;body_md:string}[];history?:HistoryNote[];categories?:string[]};
+export type Backup={format:'lesson-studio';version:1|2|3|4;createdAt:string;lessons:Draft[];resources:Resource[];planner:Entry[];files:(Attachment&{resource_id:string})[];notes:{slot:Slot;body_md:string}[];history?:HistoryNote[];categories?:string[]};
 export function demoNoteAnalytics(){if(!demo)throw Error('demo_only');return [...history.values()].map(r=>({kind:'note',category:null,created_at:r.created_at}));}

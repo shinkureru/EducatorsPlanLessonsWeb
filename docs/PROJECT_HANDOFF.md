@@ -543,3 +543,5 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 main 108a5f216fcec3e04f2bbaf78ebe297c633fbc03，PR 最終專用 48061658951、Verify 48061657774 皆成功。新分支 feat/pptx-private-attachments：C1c.3a PNG zlib 串流 scanline/filter/長度及 profile 驗證，保守 8-bit/non-interlaced，非完整圖像解碼；待 CI。JPEG/printer 安全、正式資源與完整 v4/API/UI 同步仍未完成。正式私人上傳/下載維持關閉，schema 7/ZIP v3 不變，詳 PPTX_ATTACHMENT_CONTRACT.md。
 
 C1c.3b/c：C1c.3a 雙 CI 已綠。新增保守 JPEG framing 與原檔 admission、server-only PPTX_ORIGINALS off/read-only/enabled（預設 off，未接部署），authenticated capability/preflight，正式 API 可依 server policy；前端與 v4 未同步，不得啟用。新 CI 待確認。
+
+C1c.3d/e：前端 server capability、PPTX 原檔上傳/下載、無預覽、v4 依內容匯出及 server preflight 還原接線；預設 off，Demo 無網路。JPEG template EXIF/ICC 受限 opaque。待 CI、正式 route/local bindings 實測、部署安全批准；勿手動啟用 env。

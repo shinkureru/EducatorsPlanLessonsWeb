@@ -23,3 +23,6 @@ PR #67 已合併 main 108a5f2，最終 CI 48061658951/48061657774 通過。新�
 
 ## C1c.3b/c 初始正式原檔 API 契約（仍未啟用）
 C1c.3a 專用 48063658398 / workspace 48063658393 成功。新增 baseline JPEG marker/segment/entropy framing（不做完整 Huffman/pixel 解碼，拒絕 progressive/未知 APP/COM），printer 只允許最多一份已經過 OPC 限制的 opaque metadata，僅原檔下載，不渲染。新增 worker/pptx-admission.mjs、server-only PPTX_ORIGINALS enabled/read-only/off（預設 off；尚未接任何部署設定）、authenticated capability/preflight endpoints、正式 handleFiles 依可信 server policy，原檔驗證、原副檔名及無預覽。前端/ZIP v4 尚未同步，**不得設定 enabled 或部署啟用**。測試與 CI 待確認；不等於防毒/完整解碼或正式 CPU 驗收。
+
+## C1c.3d/e：前端與 v4 同步接線（預設關閉）
+JPEG 正常 python-pptx thumbnail 含 EXIF/ICC（本地查驗），修正 marker allowlist，限精確前綴及合計64 KiB、opaque，不解析；未知 APP3 仍拒絕。新增 attachment-capabilities、client 上傳/準備依 server capability、Demo 永遠 false，PPTX 原檔不轉圖、不預覽，錯誤提示 PDF fallback。備份遇 PPTX 才匯出 v4，v1-v3 保持原 MIME，v4 inspect/restore 前完整 server preflight、restore 再驗證於任何寫入前，read-only 允許匯出但拒絕還原，分類與 v3 一致。尚未開啟部署 env，待 CI 與正式路由、本地端到端及安全審查；不宣稱完整 JPEG 解碼或防毒。

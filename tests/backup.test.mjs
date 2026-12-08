@@ -55,3 +55,18 @@ test('v4 candidate rehearsal is separate from production restore and legacy vali
  assert.throws(()=>assertBackupRestoreEnabled({...m,version:3}));
  assert.doesNotThrow(()=>assertBackupRestoreEnabled(manifest));
 });
+
+test('v4 restore gate requires explicit capability and never broadens v1-v3 MIME',async()=>{
+ const {PPTX_MEDIA_TYPE}=await import('../src/lib/attachmentPolicy.mjs');
+ const {assertBackupRestoreEnabled}=await import('../src/lib/backupValidation.mjs');
+ const b=new Uint8Array([80,75,3,4,1,2,3,4]);
+ const m={...manifest,version:4,notes:[],history:[],categories:[],files:[{...manifest.files[0],filename:'簡報.pptx',media_type:PPTX_MEDIA_TYPE,size_bytes:b.length}]};
+ const z=await openZip(await zip(m,b));let calls=0;
+ await assert.rejects(validateBackup(m,z));
+ assert.throws(()=>assertBackupRestoreEnabled(m));
+ assert.doesNotThrow(()=>assertBackupRestoreEnabled(m,true));
+ assert.throws(()=>assertBackupRestoreEnabled({...m,version:3},true));
+ assert.deepEqual(await validateBackup(m,z,async bytes=>{assert.deepEqual(bytes,b);calls++;}),m);assert.equal(calls,1);
+ await assert.rejects(validateBackup({...m,version:3},z,async()=>{}));
+ assert.deepEqual(planCategoryRestore({...m,categories:['新']},{names:['舊'],revision:1}),{names:['舊','新'],revision:1});
+});

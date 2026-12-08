@@ -152,3 +152,28 @@ stress.save(out/'stress-raster.pptx')
 size=(out/'stress-raster.pptx').stat().st_size
 assert 9*1024*1024<size<10*1024*1024, size
 print('STRESS_RASTER_BYTES',size)
+
+# Valid outer ZIP and PNG chunk CRC, but invalid decompressed PNG scanline content.
+from zlib import compress
+def png_data_mutation(part,data,mode):
+    if not(part.startswith('ppt/media/') and part.endswith('.png')): return data
+    def chunk(tag,payload):
+        body=tag+payload
+        return pack('>I',len(payload))+body+pack('>I',crc32(body)&0xffffffff)
+    width,height=240,120
+    row=b'\x00'+bytes(width*3)
+    if mode=='filter': payload=(b'\x05'+bytes(width*3))+row*(height-1)
+    elif mode=='short': payload=row*(height-1)
+    elif mode=='long': payload=row*(height+1)
+    else: return data[:8]+chunk(b'IHDR',data[16:28]+b'\x01')+data[33:]
+    return data[:33]+chunk(b'IDAT',compress(payload))+chunk(b'IEND',b'')
+for mode in ['filter','short','long','interlace']:
+    mutate('reject-png-'+mode,lambda part,data,mode=mode:png_data_mutation(part,data,mode))
+
+# JPEG marker regressions (thumbnail is already JPEG in the template).
+def jpeg_trailing(part,data):
+    return data+b'junk'+b'\xff\xd9' if part=='docProps/thumbnail.jpeg' else data
+def jpeg_bad_marker(part,data):
+    return data[:2]+b'\xff\xe3\x00\x04xx'+data[2:] if part=='docProps/thumbnail.jpeg' else data
+mutate('reject-jpeg-trailing',jpeg_trailing)
+mutate('reject-jpeg-marker',jpeg_bad_marker)

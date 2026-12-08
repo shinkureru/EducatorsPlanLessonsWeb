@@ -14,6 +14,12 @@ on:
         options: [bootstrap, staging]
         default: bootstrap
         required: true
+      pptx_originals:
+        description: 'Staging only: off / read-only / enabled original downloads; no rendering'
+        type: choice
+        options: [off, read-only, enabled]
+        default: 'off'
+        required: true
       access_confirmed:
         description: 'Staging only: verify exact Worker All traffic, Google-only policy, private bucket, separate token and secrets'
         type: boolean
@@ -35,6 +41,7 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
       STAGING_MODE: ${{ inputs.mode }}
       ACCESS_CONFIRMED: ${{ inputs.access_confirmed }}
+      STAGING_PPTX_ORIGINALS: ${{ inputs.pptx_originals }}
       STAGING_D1_ID: ${{ vars.STAGING_D1_ID }}
       STAGING_ACCESS_APP_ID: ${{ vars.STAGING_ACCESS_APP_ID }}
       STAGING_ACCESS_AUD: ${{ vars.STAGING_ACCESS_AUD }}

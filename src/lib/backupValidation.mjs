@@ -16,14 +16,15 @@ function validateRows(rows,fields,validator,max){
  for(const r of rows){if(!keys(r,fields)||!revision(r.revision)||typeof r.id!=='string'||ids.has(r.id.toLowerCase()))fail();const {revision:_,...create}=r;if(!validator(create))fail();ids.add(r.id.toLowerCase());}
  return ids;
 }
-export async function validateBackup(m,zip){return validateManifest(m,zip,null);}
+/** @param {((bytes: Uint8Array) => Promise<void>) | null} [verifyPptx] */
+export async function validateBackup(m,zip,verifyPptx=null){return validateManifest(m,zip,m?.version===4?verifyPptx:null);}
 // Explicit offline v4 rehearsal only. Does not authorize restore or upload.
 export async function validateBackupV4Candidate(m,zip,validatePptx){
  if(m?.version!==4||typeof validatePptx!=='function')fail();
  await validateManifest(m,zip,validatePptx);return {manifest:m,restoreAllowed:false};
 }
-export function assertBackupRestoreEnabled(m){
- if(![1,2,3].includes(m?.version)||!Array.isArray(m.files)||m.files.some(f=>!isActiveAttachmentType(f?.media_type)))fail();
+export function assertBackupRestoreEnabled(m,pptxUpload=false){
+ if(!(pptxUpload?[1,2,3,4]:[1,2,3]).includes(m?.version)||!Array.isArray(m.files)||m.files.some(f=>!isActiveAttachmentType(f?.media_type)&&!(pptxUpload&&m.version===4&&f?.media_type===PPTX_MEDIA_TYPE)))fail();
 }
 async function validateManifest(m,zip,validatePptx){
  if(!keys(m,['format','version','createdAt','lessons','resources','planner','files','notes',...([2,3,4].includes(m?.version)?['history']:[]),...([3,4].includes(m?.version)?['categories']:[])])||m.format!=='lesson-studio'||!(validatePptx?[4]:[1,2,3]).includes(m.version)||typeof m.createdAt!=='string'||m.createdAt.length>40||!Number.isFinite(Date.parse(m.createdAt)))fail();
@@ -60,7 +61,7 @@ export function checkCapacity(m,i){
 
 // Import only options, never the source account or its revision. Existing target names keep their order.
 export function planCategoryRestore(m,current){
- if(m.version!==3)return null;
+ if(![3,4].includes(m.version))return null;
  if(!validCategoryList(m.categories)||!validCategoryUpdate(current))fail();
  const names=[...new Set([...current.names,...m.categories])];
  if(names.length>CATEGORY_LIMIT)throw Error('restore_category_quota');

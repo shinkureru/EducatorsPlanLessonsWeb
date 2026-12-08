@@ -1,7 +1,8 @@
 import {authenticatedFetch} from './apiClient';
 import {lessonApi} from './lessonApi';
 import type {Draft} from './lessonApi';
-import {resourceApi} from './resourceApi';
+import {PPTX_MEDIA_TYPE} from './lib/attachmentPolicy.mjs';
+import {resourceApi,attachmentCapabilities,verifyPptxForBackup} from './resourceApi';
 import type {Resource} from './resourceApi';
 import {plannerApi} from './plannerApi';
 import type {Entry} from './plannerApi';
@@ -22,7 +23,9 @@ export {downloadBlob};
 export async function exportBackup(progress:Progress){
  const i=await workspaceApi.inventory();if(i.files.some(f=>f.state!=='ready'||!f.resource_id))throw Error('incomplete_attachments');
  const catalogue=await getCategories();
- const m:Backup={format:'lesson-studio',version:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
+ const hasPptx=i.files.some(f=>f.media_type===PPTX_MEDIA_TYPE);
+ if(hasPptx&&!(await attachmentCapabilities()).pptxDownload)throw Error('pptx_backup_disabled');
+ const m:Backup={format:'lesson-studio',version:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
  const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length+1;
  function tick(){progress('備份 '+(++n)+' / '+count);}
@@ -40,18 +43,24 @@ export async function exportBackup(progress:Progress){
  }
  if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');
  const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m)],{type:'application/json'})},...parts]);
- const z=await openZip(blob);await validateBackup(m,z);
+ const z=await openZip(blob);await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
 export async function inspectBackup(file:File,progress:Progress){
  progress('驗證 ZIP、資料及附件…');const zip=await openZip(file);const e=zip.get('manifest.json');if(!e)throw Error('missing_manifest');
  const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await e.read())) as Backup;
- await validateBackup(m,zip);return {manifest:m,zip};
+ if(m.version===4&&!(await attachmentCapabilities()).pptxUpload)throw Error('pptx_restore_disabled');
+ await validateBackup(m,zip,m.version===4?verifyPptxForBackup:null);return {manifest:m,zip};
 }
 export type Checked=Awaited<ReturnType<typeof inspectBackup>>;
 export async function restoreBackup(checked:Checked,progress:Progress,completed:(s:string)=>void){
- const {manifest:m,zip}=checked;assertBackupRestoreEnabled(m);const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
- const categoryUpdate=m.version===3?planCategoryRestore(m,await getCategories()):null;
+ const {manifest:m,zip}=checked;const allow=m.version===4&&(await attachmentCapabilities()).pptxUpload;
+ if(m.version===4&&!allow)throw Error('pptx_restore_disabled');
+ assertBackupRestoreEnabled(m,allow);
+ // Revalidate all v4 attachments before any write, including server admission.
+ if(m.version===4)await validateBackup(m,zip,verifyPptxForBackup);
+ const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
+ const categoryUpdate=m.version>=3?planCategoryRestore(m,await getCategories()):null;
  const lessonIds=new Map<string,string>(),resourceIds=new Map<string,string>();
  for(const l of m.lessons)lessonIds.set(l.id.toLowerCase(),crypto.randomUUID());
  for(const r of m.resources)resourceIds.set(r.id.toLowerCase(),crypto.randomUUID());

@@ -55,3 +55,5 @@ console.log('LOCAL_D1_R2 passed: byte/count quota, concurrent reservation, put/d
 
 // The separate backup restore rehearsal uses this same isolated runtime after quota checks.
 await import('./check-local-backup-restore.mjs');
+
+await import('./check-local-original-api.mjs');

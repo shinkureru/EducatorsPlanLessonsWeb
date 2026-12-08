@@ -25,3 +25,5 @@ test('readiness failures identify the stage, stop early and omit remote error bo
  await assert.rejects(checkStaging(cfg,env,async()=>new Response('invalid private JSON')),{message:'D1: invalid API response'});
  await assert.rejects(checkStaging(cfg,env,async()=>Response.json({success:false,errors:['private details']})),{message:'D1: API rejected request'});
 });
+
+test('PPTX staging opt-in is explicit and bootstrap stays locked',()=>{assert.equal(makeStagingConfig(env).vars.PPTX_ORIGINALS,undefined);for(const mode of ['enabled','read-only']){assert.equal(makeStagingConfig({...env,STAGING_PPTX_ORIGINALS:mode}).vars.PPTX_ORIGINALS,mode);assert.throws(()=>makeStagingConfig({...env,STAGING_MODE:'bootstrap',STAGING_PPTX_ORIGINALS:mode}));}assert.throws(()=>makeStagingConfig({...env,STAGING_PPTX_ORIGINALS:'true'}));});

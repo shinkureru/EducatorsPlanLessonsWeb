@@ -105,3 +105,17 @@ def nested_formula(part,data):
     return ET.tostring(root,encoding='utf-8')
 workbook_mutation('reject-nested-external',nested_external)
 workbook_mutation('reject-nested-formula',nested_formula)
+
+# Strict outer package regressions, inert XML mutations only.
+def wrong_slide_type(part,data):
+    if part!='[Content_Types].xml': return data
+    return data.replace(b'presentationml.slide+xml',b'presentationml.slideLayout+xml')
+def wrong_slide_rel(part,data):
+    if part!='ppt/_rels/presentation.xml.rels': return data
+    return data.replace(b'/relationships/slide"',b'/relationships/theme"')
+mutate('reject-outer-mime',wrong_slide_type)
+mutate('reject-outer-rel',wrong_slide_rel)
+with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / 'reject-outer-unknown.pptx','w',ZIP_DEFLATED) as dest:
+    for part in source.namelist():
+        dest.writestr(part,source.read(part))
+    dest.writestr('ppt/unknown.xml',b'<test/>')

@@ -35,3 +35,5 @@ B5.4b 專用 CI 48054325622 成功；C1a 開始主專案的共用 ZIP 與 Worker
 C1a 專用 CI 48054863985 成功。C1b.1 共用 OPC policy、固定 saxes 解析器、Worker XML 限額及語意測試已提交；待 npm ci/CI。尚未完成 Workers runtime、嵌套 workbook、內容類型完整 allowlist 及安全審查；eligibleForStorage:false。下一批 C1b.2 本地 Workers 執行與嵌入物件政策，C1c 仍需同步附件 API/D1/R2/備份及 UI。手機唯讀、正式部署人工批准不變。
 
 C1b.1 專用 48055580016、workspace 48055580017 通過。C1b.2 加入受限內嵌圖表 XLSX 驗證、公式與外部關聯負向樣本、無正式 bindings 的本地 Workers runtime 驗收。新 CI 待確認。印表機設定仍 opaque；外層完整 MIME/關聯政策及實際資源驗收未完成。C1c 仍須同步 API/D1/R2/備份/UI，尚未開放私人檔案。
+
+C1b.2 專用 CI 48057361073 成功，local Workers 兩正常與三拒絕案例成功。C1b.3 新增外層 OPC 共用路徑/MIME/根節點/關聯白名單、覆蓋及可達性測試；待新 CI。下一批 C1c 開始附件 schema/資料契約與備份遷移（預設仍關閉 PPTX 上傳），圖片/印表機內容、實際資源與真實文件相容性仍待驗收。

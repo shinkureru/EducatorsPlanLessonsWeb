@@ -54,3 +54,6 @@ C1a 專用 CI 48054863985 成功；workspace 48054864093 初查執行中。將�
 
 ## C1b.2 內嵌圖表資料與 Workers 本地驗收
 C1b.1 專用 48055580016 與 workspace 48055580017 均成功。C1b.2 將 ZIP 封裝支援明確 xlsx profile、CRC 後才交 server-only nested workbook 驗證；只允許基本 workbook/worksheet/sharedStrings/styles/theme/docProps 及必要 rels，精確 MIME、根節點、關聯目標及覆蓋；拒絕公式、外部關聯、部分主動元素及其他 part。最多 4 工作簿、各 64 parts、合計 4 MiB 展開；保留 printerSettings opaque，unparsedParts 明示。新增內嵌公式與外部關聯合成負向測試。新增 wrangler dev --local 專用測試 Worker（無正式 D1/R2、無 deploy）驗證兩個正向及三個負向，記錄本地端到端時間而非正式 CPU。新 CI 待確認；仍非完整 OOXML schema、惡意內容保證，未完成外層 MIME/關聯完整 allowlist、圖片安全、正式資源測試、附件備份/API 接線；eligibleForStorage:false。
+
+## C1b.3 外層 OPC 白名單
+C1b.2 專用 CI 48057361073 成功；本地 Worker 正常兩檔 30/16ms，外部關聯/內嵌外部關聯/公式拒絕 7/17/17ms（合成小檔端到端，非 CPU），各 46 parts、42 rels、1 workbook、1 opaque printer。workspace 48057360785 初查執行中。C1b.3 依本地 python-pptx 合成模板 manifest/relationships 建立共同精確 part path、MIME、XML root、source→target relationship allowlist、Default/Override 唯一及覆蓋、根關聯可達性。新增六項 Node 負向案例及三個生成/Worker 負向樣本；未解析媒體本體與印表機內容，不是完整 OOXML schema/防毒或真實檔案相容性。仍 eligibleForStorage:false，新 CI 待確認。下一批 C1c 可開始不啟用上傳的 schema/附件資料契約與備份遷移驗收，不必等待渲染全部完成；開放前仍需資源政策、安全評估及正式批准。

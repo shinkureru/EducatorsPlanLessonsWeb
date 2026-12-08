@@ -42,7 +42,7 @@ test('server applies tighter entry count before inflate',async()=>{
 
 const REL='http://schemas.openxmlformats.org/package/2006/relationships',CT='http://schemas.openxmlformats.org/package/2006/content-types',OFFICE='http://schemas.openxmlformats.org/officeDocument/2006/relationships/',P='http://schemas.openxmlformats.org/presentationml/2006/main';
 const valid=()=>[
- ['[Content_Types].xml','<Types xmlns="'+CT+'"><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>'],
+ ['[Content_Types].xml','<Types xmlns="'+CT+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>'],
  ['_rels/.rels','<Relationships xmlns="'+REL+'"><Relationship Id="r1" Type="'+OFFICE+'officeDocument" Target="ppt/presentation.xml"/></Relationships>'],
  ['ppt/presentation.xml','<p:presentation xmlns:p="'+P+'"/>'],
  ['ppt/_rels/presentation.xml.rels','<Relationships xmlns="'+REL+'"><Relationship Id="r1" Type="'+OFFICE+'slide" Target="slides/slide1.xml"/></Relationships>'],
@@ -65,4 +65,16 @@ test('SAX parser rejects malformed, DTD, undeclared entities, namespace errors a
  const doc=parse('<?xml version="1.0" encoding="UTF-8"?><a xmlns="urn:root"><b id="x&amp;y" xmlns:q="urn:q" q:id="other"/></a>');
  assert.equal(doc.documentElement.namespaceURI,'urn:root');assert.equal(doc.documentElement.children[0].getAttribute('id'),'x&y');
  for(const xml of ['<a><b></a>','<p:a/>','<a>&unknown;</a>','<a a="1" a="2"/>','<a/><b/>','<!DOCTYPE a><a/>','<?other x?><a/>','<a>'.repeat(XML_LIMITS.depth+1)+'</a>'.repeat(XML_LIMITS.depth+1)])assert.throws(()=>parse(xml));
+});
+
+test('strict OPC manifest rejects unsupported XML, wrong type/root, and orphaned slide',async()=>{
+ const cases=[
+  [e=>e.push(['ppt/unknown.xml','<x/>']),'unsupported_part'],
+  [e=>{e[0][1]=e[0][1].replace('presentationml.slide+xml','presentationml.slideLayout+xml');},'manifest_type'],
+  [e=>{e[4][1]=e[4][1].replace('p:sld','p:notes');},'part_root'],
+  [e=>{e[3][1]=e[3][1].replace(OFFICE+'slide',OFFICE+'theme');},'relationship_type'],
+  [e=>{e[3][1]='<Relationships xmlns="'+REL+'"/>';},'unreachable_part'],
+  [e=>{e[0][1]=e[0][1].replace(/<Override PartName="\/ppt\/slides\/slide1\.xml"[^>]*\/>/,'');},'manifest_coverage']
+ ];
+ for(const [mutate,reason] of cases){const e=valid();mutate(e);await assert.rejects(preflightPptxOpc(zip(e)),new RegExp('pptx_opc_'+reason));}
 });

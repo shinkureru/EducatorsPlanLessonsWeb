@@ -29,3 +29,7 @@ for(const [name,reason] of [['reject-nested-external','relationship'],['reject-n
 }
 const chart=await preflightPptxOpc(fixture('zh-teaching'));
 assert.equal(chart.workbooks,1);assert.ok(chart.nestedExpandedBytes>0);assert.equal(chart.unparsedParts,1);
+
+for(const [name,reason] of [['reject-outer-mime','manifest_type'],['reject-outer-rel','relationship_type'],['reject-outer-unknown','unsupported_part']]){
+ await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_opc_'+reason));
+}

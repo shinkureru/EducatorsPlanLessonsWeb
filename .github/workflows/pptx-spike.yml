@@ -33,6 +33,10 @@ jobs:
           npm init -y >/dev/null
           npm install --ignore-scripts --save-exact @meshesha/pptxjs@2.0.0-alpha.0 esbuild@0.25.12 fflate@0.8.4
           npm ls --all
+          mkdir -p "$GITHUB_WORKSPACE/docs/spikes/evidence"
+          cp package-lock.json "$GITHUB_WORKSPACE/docs/spikes/evidence/npm-package-lock.json"
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
           mkdir -p "$GITHUB_WORKSPACE/docs/spikes/vendor"
           printf '%s\n' 'export { PptxViewer } from "@meshesha/pptxjs";' > entry.mjs
           ./node_modules/.bin/esbuild entry.mjs --bundle --format=esm --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js"
@@ -50,6 +54,8 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pptx-synthetic-render-evidence
-          path: docs/spikes/evidence/*.png
+          path: |
+            docs/spikes/evidence/*.png
+            docs/spikes/evidence/npm-package-lock.json
           if-no-files-found: warn
           retention-days: 7

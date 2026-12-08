@@ -13,15 +13,18 @@ window.addEventListener('message',async e=>{
   await verifySyntheticOpc(new Uint8Array(e.data.data));
   viewer=new PptxViewer(host,{mode:'slideshow',scale:'contain',keyboard:false,mediaProcess:false,externalMedia:false,limits:{maxUncompressedSize:16*1024*1024,maxEntries:256},slideshow:{autoplay:false,loop:false,transition:'none',nav:true}});
   await viewer.load(e.data.data);
+  const report=()=>{const slide=viewer?.getSlideElement(viewer.currentIndex);if(!slide)return;const r=slide.getBoundingClientRect(),h=host.getBoundingClientRect();const fits=r.width>0&&r.height>0&&r.left>=h.left-2&&r.right<=h.right+2&&r.top>=h.top-2&&r.bottom<=h.bottom+2;port.postMessage({type:'state',index:viewer.currentIndex,fits});};
   host.focus();status.textContent='唯讀簡報';
   host.addEventListener('keydown',event=>{
    if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target.closest('button,input,textarea,select,a,[contenteditable]'))return;
    const d=['ArrowRight','ArrowDown','PageDown',' '].includes(event.key)?1:['ArrowLeft','ArrowUp','PageUp'].includes(event.key)?-1:0;
    if(d){event.preventDefault();viewer.goTo(Math.max(0,Math.min(viewer.slideCount-1,viewer.currentIndex+d)));}
   });
-  let frame=0;const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>viewer?.setOptions({scale:'contain'}));});};
+  let frame=0;const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{viewer?.setOptions({scale:'contain'});report();});});};
+  viewer.on('slidechange',report);
+  port.onmessage=event=>{const m=event.data;if(m?.type!=='navigate'||![-1,1].includes(m.delta)||!viewer)return;viewer.goTo(Math.max(0,Math.min(viewer.slideCount-1,viewer.currentIndex+m.delta)));report();port.postMessage({type:'navigated',index:viewer.currentIndex});};
   document.addEventListener('fullscreenchange',resize);window.addEventListener('resize',resize);
   window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);viewer?.destroy();viewer=null;port.close();},{once:true});
-  port.postMessage({type:'loaded',count:viewer.slideCount,probes});
+  port.postMessage({type:'loaded',count:viewer.slideCount,probes});resize();
  }catch{viewer?.destroy();status.textContent='無法安全載入合成簡報';port.postMessage({type:'error'});port.close();}
 });

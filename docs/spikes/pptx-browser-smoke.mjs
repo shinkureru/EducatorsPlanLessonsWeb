@@ -87,20 +87,42 @@ try{
   console.log(JSON.stringify({fixture,width,height,loadNavigateClearMs:totalMs,reloadMs:Date.now()-reloadStart}));
  }
  // Opaque sandbox regression, separate from the existing direct viewer tests.
- await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
- await cdp('Page.navigate',{url:origin+'/isolated-player.html'});
- await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#open')&&location.pathname.endsWith('/isolated-player.html')"));
- for(let cycle=0;cycle<2;cycle++){
-  await ev("document.querySelector('#open').click()");
-  await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'"),15000,'opaque sandbox playback and security probes');
-  assert.equal(await ev("document.querySelector('#frameHost').dataset.slideCount"),'3');
-  assert.equal(await ev("document.querySelector('iframe').getAttribute('sandbox')"),'allow-scripts');
-  assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true,'parent cannot read opaque frame');
-  if(cycle===0)await capture('isolated-synthetic-player');
-  await ev("document.querySelector('#close').click()");
-  assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+ for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
+  await cdp('Page.navigate',{url:origin+'/isolated-player.html?fixture='+fixture});
+  await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#open')&&location.search.includes("+JSON.stringify(fixture)+")"));
+  for(let cycle=0;cycle<2;cycle++){
+   await ev("document.querySelector('#open').click()");
+   await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'&&document.querySelector('#frameHost').dataset.fits==='true'"),15000,'opaque sandbox playback and security probes');
+   assert.equal(await ev("document.querySelector('#frameHost').dataset.slideCount"),'3');
+   assert.equal(await ev("document.querySelector('iframe').getAttribute('sandbox')"),'allow-scripts');
+   assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true,'parent cannot read opaque frame');
+   assert.equal(await ev("document.querySelector('#prev').disabled"),true,'starts at first page');
+   await clickAt('#next');
+   await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#next').disabled"),3000,'parent navigation acknowledged');
+   await clickAt('#next');
+   await until(()=>ev("document.querySelector('#page').textContent==='3 / 3'&&!document.querySelector('#prev').disabled"),3000,'last slide acknowledged');
+   assert.equal(await ev("document.querySelector('#next').disabled"),true);
+   await clickAt('#prev');
+   await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#prev').disabled"),3000,'previous slide acknowledged');
+   if(width===1280&&cycle===0){
+    await clickAt('#full');
+    await until(()=>ev("document.fullscreenElement?.id==='player'"),10000,'sandbox host fullscreen');
+    await until(()=>ev("document.querySelector('#frameHost').dataset.fits==='true'"),3000,'sandbox fullscreen slide fits');
+    await capture('isolated-fullscreen');
+    await clickAt('#full');
+    await until(()=>ev("document.fullscreenElement===null"),10000,'sandbox host fullscreen exit');
+    assert.equal(await ev("document.querySelector('#page').textContent"),'2 / 3');
+    await until(()=>ev("document.querySelector('#frameHost').dataset.fits==='true'"),3000,'sandbox restored slide fits');
+   }
+   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,'isolated parent no horizontal overflow');
+   if(cycle===0)await capture('isolated-synthetic-player-'+width);
+   await ev("document.querySelector('#close').click()");
+   assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+   assert.equal(await ev("document.querySelector('#page').textContent"),'—');
+  }
  }
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
- console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, two open/close cycles');
+ console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, desktop/mobile navigation and repeated open/close');
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
 }finally{ws?.close();chrome.kill();server.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

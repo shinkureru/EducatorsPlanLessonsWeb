@@ -36,3 +36,6 @@ CI 48050500707：ZIP 4/4 通過，但四個 OPC 負向樣本均提前遭 active_
 
 ## B5.3a opaque sandbox 合成播放器
 B5.2a 專用 48051026096 與原站 48051025830 均成功，七種負向樣本及正常檔通過。新增獨立 iframe sandbox=allow-scripts（無 allow-same-origin）、合成檔由 parent 無憑證 fetch 後以 MessageChannel/transferable 傳入；child 自含 bundle、hash CSP、connect-src none、禁止 frame/worker/form，僅回報頁數及固定四項 probe。測試兩次開關、parent DOM/儲存/cookie 讀取受阻、網路探針未抵達伺服器，保留現有直接播放器驗收。iframe 初始 HTML 仍從同一測試 origin 取得，正式版需專用無 cookie/無 API origin、限制導航及訊息協議、檢查 sandbox fullscreen/鍵盤及跨裝置操作；opaque sandbox 不是完整資源用量隔離，不允許私人檔案。完整 lockfile 尚未產生，未變更主站。新 CI 待確認。
+
+## B5.3b 隔離播放器操作及依賴證據
+B5.3a 專用 CI 48052448339 成功；workspace 48052448459 初查仍執行。B5.3b 新增主頁上一頁/下一頁、頁碼、邊界、狀態與命令確認逾時、主頁容器全螢幕（可退出並保留頁碼）、隔離子頁縮放回報，固定合成 16:9/4:3。桌機/手機模擬各兩次開關及翻頁；桌機測 fullscreen，仍需驗證子頁實際鍵盤/觸控、真機與全螢幕幾何（子頁回報不是獨立證據，可能是前一幀）。CI 保存本次 npm package-lock 並以 npm ci 重裝、audit high；此 lock 尚未審查及提交，不能視為跨次固定。原有 sandbox/CSP/probes 不放寬，未接入主站，不接私人教材。新 CI 待確認。

@@ -581,3 +581,5 @@ main 70ec2d4b501f68703688846e74d146ae299e970d，48186052891/48186052884 雙綠�
 C2c.2：依 server capability gate 原檔下載，PDF 獨立；新增傳輸錯誤、off fallback、還原副本配對 Chromium 回歸。PR #72 合併範圍為真實教材庫 PDF 下載備援（非線上 PDF viewer），正式私人播放、雲端驗收與獨立網域仍缺；待最終 CI。
 
 C2c.2a：前兩版 154/154 通過，build lazy CSS 12115 >12000。精簡本批 CSS，不提高預算。PR #72 仍須最新雙 CI 通過才 merge。
+
+C2c.2b：cdcbd7d 正式 build/154 tests、PDF fallback/mixed v4 Chromium 通過；Demo lazy JS gzip 超過既有 110000 門檻 705 bytes。改 compile-time guard 排除私人功能，增加 Demo bundle marker，未放寬預算。待雙 CI。

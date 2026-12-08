@@ -39,8 +39,8 @@ export async function verifyPptxForBackup(bytes:Uint8Array){
 }
 /** Owner-scoped original read, shared by explicit downloads and ZIP export. Never renders. */
 export async function readAttachmentOriginal(f:Attachment):Promise<Blob>{
+ if(import.meta.env.DEV||import.meta.env.MODE==='demo'){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('attachment_size_mismatch');return item.file;}
  if(!canDownloadOriginal(f))throw Error('attachment_download_failed');
- if(demo){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('attachment_size_mismatch');return item.file;}
  const signal=AbortSignal.timeout(45000);
  const r=await authenticatedFetch('/api/files/'+f.id,{signal});
  const blob=await boundedOriginal(r,f);

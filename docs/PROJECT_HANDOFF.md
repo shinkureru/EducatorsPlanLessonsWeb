@@ -574,3 +574,6 @@ main ac16243004c132f2aaed33f1ff1d665367e92678，48075791278/48075791427 雙綠�
 C2b.2：React 介面 touch/keyboard/geometry/fullscreen、abort/retry，加 build manifest/JS 禁止 synthetic reader 進正式/Demo/Staging。PR #71 合併範圍 synthetic UI/QA，待最新 CI，未啟用私人播放。
 
 C2b.3：專項 48185461706/48185720901 通過，檢視真實 mobile screenshot 後精修 dialog 比例與 iframe 居中；新增中心與高度測試。最新 CI 待確認，仍 synthetic QA、不部署。
+
+## 2026-12-09｜PR #71 已合併；C2c.1 教材庫 PDF 備援
+main 70ec2d4b501f68703688846e74d146ae299e970d，48186052891/48186052884 雙綠。新分支 feat/pptx-pdf-fallback，唯一同教材同名 ready PDF 下載提示、不自動轉檔/渲染；原檔及備份有界讀取、混合 v4 mock Chromium，待 CI。正式私人播放網域、雲端驗收及批准仍缺，不改 production 開關、schema、部署。

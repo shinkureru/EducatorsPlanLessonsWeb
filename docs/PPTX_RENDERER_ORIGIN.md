@@ -17,3 +17,6 @@ PR #70 main ac16243，48075791278/48075791427 雙綠，contract artifact 1617472
 C2b.2：React UI 驗收加實際 touch、父頁與 iframe 鍵盤、child geometry 與外部 iframe rect/比例交叉比對、fullscreen exit 保留頁碼、讀取中關閉 abort（無 late iframe）。正式/Demo/Staging build manifest + JS marker 禁止合成 reader/engine 進入應用產物。專項加入 bounded config/bytes 單元，待 CI；目前 geometry 仍 child self-report 交叉驗證，非安全證明。PR #71 合併界線為可重用 React UI 及本地 synthetic QA；真正教材庫路由須另 PR 待已核准 renderer origin/staging/私人渲染政策。無正式部署。
 
 C2b.3：C2b.1 專項 48185461706 已成功；C2b.2 專項 48185720901 已成功（觸控、鍵盤、geometry、取消讀取）。實際檢查前版 390px screenshot 發現 portrait 下方留白過大，調整合成 React dialog 依比例縮高、iframe 在 stage 居中、全螢幕維持可用範圍；新增中心位置與 portrait 高度斷言，原 containment/比例門檻保留。新 CI 待確認，合併界線不變。
+
+## C2c.1 教材庫 PDF 備援與原檔下載
+PR #71 已合併 main 70ec2d4，48186052891/48186052884 雙綠（18/18、152/152）。C2c.1 在真正教材 reader 提供唯一同名 ready PDF 捷徑，僅同一教材附件、NFC stem exact（副檔名不分大小寫），任何重複/未完成不猜配對，保留獨立 PDF tile，提示需核對版本。不是自動轉換/內容一致性確認，不嵌入 PDF 或私人 PPTX。原檔下載與 ZIP export 共用有界串流（既有 10 MiB、MIME、精確長度、owner/account pin），超長中止、連線狀態變更不發起下載。新增 unit 與 mock Chromium 同名 PDF 上下載及含 PPTX/PDF 的 ZIP v4 還原，四尺寸，待 CI。正式 renderer domain/實際 staging、安全核准仍是私人播放阻礙，production PPTX off，不改 schema/API/deploy。

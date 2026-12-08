@@ -32,3 +32,6 @@
  .note-collection .note-search{min-width:0;flex-wrap:nowrap}
  .note-collection .note-filters{gap:4px}
 }
+
+/* PPTX is a download-only document, not a blank image placeholder. */
+.presentation-attachment .attachment-preview{height:auto;min-height:48px;display:flex;justify-content:flex-start;align-items:center;padding:8px;gap:8px}.presentation-attachment .attachment-preview svg{flex:none}.presentation-fallback{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:0 8px 8px;min-width:0}.presentation-fallback small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.presentation-fallback button{max-width:100%;min-height:36px}

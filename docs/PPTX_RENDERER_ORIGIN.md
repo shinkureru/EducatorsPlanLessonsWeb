@@ -8,3 +8,5 @@ C2a.2：共用 version 1 protocol，exact keys、1 MiB、3 slides、絕對目標
 
 ## C2a.3 合併界線
 C2a.1 48074566800 / 48074566798 雙綠。新增真實跨 origin browser 負向 protocol（wrong version ignored, valid retry, seq replay error）、第三 localhost origin CSP frame-ancestors denial + 無 report（待 CI）。獨立 CI artifact pptx-synthetic-renderer-contract 含 renderer.html、完整 HTTP headers.json、manifest SHA256/lock hash/固定兩合成 SHA、README；example origins 不可直接部署、不含實際教材或 credentials。PR #70 以 synthetic separate-origin contract 為可獨立 merge 的範圍，C2b 正式教材庫 reader 仍需獨立真實網域、安全審核與實際 staging。不得把此包部署到正式站。最終雙 CI 同 SHA 通過後才人工 merge；無正式資料變更。
+
+C2a.3a：d38fb97 專項 48075443001 實際通過 CROSS_ORIGIN_PROTOCOL（wrong version/replay/CSP 第三 origin）、CROSS_ORIGIN_PPTX（含 SHA 變更後重開），最後 external=[] 斷言只因第三 origin 的 top-level QA 頁自動 favicon.ico 失敗。加入 data SVG favicon，保持 renderer request 精確數、外部請求空集合與所有負向門檻不變。artifact 因前步失敗尚未產生。最新 CI 待確認。

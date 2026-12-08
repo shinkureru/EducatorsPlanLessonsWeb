@@ -30,7 +30,7 @@ rendererDoc=crossOriginRenderer({script:readFileSync(join(root,'vendor/isolated-
 // Untrusted parent is a third local origin, not a production host.
 const untrusted=createServer((req,res)=>{
  if(req.url!=='/wrong-parent.html'){res.writeHead(404);return res.end();}
- res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end('<!doctype html><html><head><title>Untrusted synthetic parent</title></head><body></body></html>');
+ res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end('<!doctype html><html><head><title>Untrusted synthetic parent</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201%201%27%3E%3C%2Fsvg%3E"></head><body></body></html>');
 });
 await new Promise(r=>untrusted.listen(0,'127.0.0.1',r));
 const untrustedOrigin='http://127.0.0.1:'+untrusted.address().port;

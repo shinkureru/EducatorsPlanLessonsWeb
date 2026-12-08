@@ -549,3 +549,6 @@ C1c.3d/e：前端 server capability、PPTX 原檔上傳/下載、無預覽、v4 
 C1c.3f：3d/e workspace 單元通過但 TS2345，已補 JSDoc；JPEG 3b/c 負向初敗已修正常 EXIF/ICC profile。新增真實 router/local bindings QA 及 staging 人工模式 default off；正式仍 off，未部署，待 final CI 與實際 staging/安全驗收。
 
 PR #68 checkpoint：新增 Chromium mock API 的原檔選擇/上傳/下載-only/v4 read-only 匯出、拒絕還原、enabled 還原流程驗收，staging mode 測試。正式 production 不啟用；合併後先人工確認 staging check/deploy 與實際資源、安全及相容性，才另 PR 啟用 production。CI 待確認，無自動部署。
+
+## 2026-12-08｜PR #68 已合併；C1c.4a staging 驗收準備
+main ed1b4a59cf978a84e2520ba4de4032c3c4bcfea5，48065882799/48065882811 雙綠。新分支 feat/pptx-staging-acceptance，staging-only 預檢量測、五合成樣本 SHA256 artifact、匿名 endpoints 驗證、操作手冊 PPTX_STAGING_ACCEPTANCE.md。待 CI；無實際 staging JWT/CPU/記憶體/部署、production 仍 off。管理者需核准 staging check/deploy 與實測，正式啟用另 PR。

@@ -32,3 +32,6 @@ C1c.3b/c 第一版專用 48064753911 因 template JPEG EXIF/ICC 未允許失敗�
 
 ## 合併 checkpoint：staging 原檔管理
 增加獨立 Chromium mock API 驗證 off/enable picker、空 MIME 原檔上傳正規化、read-only reader 不渲染、不自動下載、read-only v4 匯出與拒絕還原、enabled 客製確認後建立副本與逐檔預檢；真實伺服器驗證由 local D1/R2 production router 測試補足。增加 staging mode config/workflow 測試。PR #68 預定以 staging-ready 原檔管理為界線，正式 production config 仍 off；合併後需使用者確認獨立 staging 環境與人工 deploy（先 check，再 deploy；mode staging、pptx_originals enabled），使用合成/自製教材驗收，記錄實際 CPU/記憶體與相容性後另 PR 決定 production 啟用。若已有附件回退 read-only；不得 off 或降級舊 Worker。JPEG/EXIF/ICC/printer 非完整解碼/防毒，僅原檔下載。最終 CI 待確認。
+
+## C1c.4a：真實 staging 驗收準備
+PR #68 main ed1b4a5、48065882799/48065882811 雙綠。新增 staging-only 手動預檢量測（只傳到 authenticated preflight，不寫 D1/R2，無檔名/內容/帳號報告），匿名 smoke 擴充兩 endpoint、合成五檔 SHA256 artifact 與驗收/回退手冊 docs/PPTX_STAGING_ACCEPTANCE.md。新 CI 待確認；無實際 staging 登入、資源量測或部署，production 仍 off。若 staging 有 PPTX 只能 read-only 回退。實際部署需管理者核准。

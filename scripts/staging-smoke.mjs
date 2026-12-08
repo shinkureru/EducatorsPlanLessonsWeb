@@ -1,7 +1,7 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {smoke} from './deploy-smoke.mjs';
-const fixedPaths=['/','/api/session','/api/health','/api/inventory','/theme-init.js'];
+const fixedPaths=['/','/api/session','/api/health','/api/inventory','/api/attachment-capabilities','/api/pptx/preflight','/theme-init.js'];
 const safeName=/^[A-Za-z0-9_-]+\.(?:js|css|woff2)$/;
 /** Select real built entry, lazy JS (if present), CSS and WOFF2, not fictional filenames. */
 export function stagingPaths(html,names){

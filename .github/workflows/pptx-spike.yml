@@ -101,6 +101,15 @@ jobs:
         run: node docs/spikes/pptx-browser-smoke.mjs
       - name: Verify actual slide text pixels
         run: /tmp/pptx-fixture-venv/bin/python docs/spikes/check-render-pixels.py
+      - name: Prepare approved synthetic staging fixtures
+        run: node docs/spikes/package-staging-fixtures.mjs
+      - name: Preserve staging fixture pack
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pptx-staging-synthetic-fixtures
+          path: docs/spikes/evidence/staging-fixtures/
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve synthetic screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

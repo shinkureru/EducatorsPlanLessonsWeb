@@ -1,0 +1,12 @@
+# C1c.4 Staging 原檔驗收手冊
+PR #68 已合併 main ed1b4a5（48065882799、48065882811 通過）。正式預設 off；不得使用 production 或妹妹/學生的實際教材進行驗收。
+## 1. 人工部署前
+由管理者在 GitHub Actions → Deploy Lesson Studio Staging 選 operation=check、mode=staging、pptx_originals=enabled；access_confirmed 只有在已核對專用 Access、Google-only、私人 R2、獨立 token 和 secrets 才勾選。check 無遠端寫入。若環境未建立，依既有 bootstrap 文件處理。check 通過後另以 operation=deploy 執行，需管理者授權。勿自行替換 production secrets。部署 smoke 需拒絕匿名頁面、資產、capabilities 和 preflight。
+## 2. 合成檔與預檢
+從 PPTX engine spike 成功的 Actions artifact pptx-staging-synthetic-fixtures 下載，manifest 含檔名、大小、SHA256、預期結果。只使用正向三檔（16:9、4:3、9–10 MiB）做實際上下載；負向兩檔只預檢，不開啟/渲染。已登入 Staging → 設定 → 雲端效能量測 → PPTX 原檔預檢量測；各樣本至少三次，每次匯出 JSON。報告只含版本、時間、檔案大小、延遲、模式、狀態；不得包含 JWT、帳號、私人檔名、教材內容或 Cloudflare secret。確認預檢本身未建立附件。
+## 3. 原檔與備份
+建兩份明確命名的合成教材，分別上傳正常檔、近上限檔；下載並與 manifest SHA256 比對，檢查原始檔名及大小、手機 390px 和桌面 1440px 無溢出、只下載不自動渲染。使用獨立已授權測試帳號（如可用）驗證不能讀取另一 owner。完整 ZIP 匯出含 PPTX 應 v4；用同一測試帳號確認匯入副本，分類合併、附件新 ID、下載原檔一致；勿在不隔離的真實帳號執行。刪除測試附件與教材，確認使用量回到原本數量。若失敗，記錄已確認的還原項目，先核對再重試。
+## 4. 回退與實際資源
+管理者可重新部署 staging read-only，確認既有原檔仍可下載/v4 匯出、新上傳及 v4 匯入被拒絕；若仍有 PPTX 絕不可切 off 或降級舊 Worker。以 Worker Dashboard/observability 在測試時窗核對 invocation outcome、CPU time、wall time、資源超限（若可取得記憶體指標則記錄；沒有就標未取得）；不要將瀏覽器延遲當 CPU/記憶體。若超限或合法樣本不相容，保留 PDF 備援、停止正式啟用，不放寬安全/容量門檻來掩蓋。
+## 5. 正式開放條件
+此手冊與測試工具不等於已完成真實雲端驗收。必須確認上述結果、管理者核准原檔下載風險（非防毒/完整 JPEG 解碼、printer/EXIF/ICC opaque）、正式環境方案與回退。下一 PR 才能設定 production 啟用。C2 正式播放器與專用隔離 origin 另行實作；手機不編輯。

@@ -71,3 +71,5 @@ C2a.3：C2a.1 雙 CI 48074566800/48074566798 通過；新增真實第三 origin 
 PR #70 已合併 ac16243，最終雙綠。C2b.1：可重用 React 唯讀閱讀器 UI/生命週期，僅獨立本地合成 QA entry，父端 MIME/size/SHA 限制、四尺寸/全螢幕/重試驗收，待 CI。正式教材庫掛接與真實網域/安全驗收另階段。
 
 C2b.2：四尺寸 touch/keyboard、geometry/fullscreen、取消讀取與 late-frame 防護、正式/Demo/Staging 禁止合成 reader bundle，待 CI。PR #71 僅 React reader UI 與本地 QA 合併界線，真正教材掛接待網域、安全/雲端驗收。
+
+C2b.3：真實截圖回饋修正 portrait 空白，依比例縮高 dialog、iframe 居中，中心/高度驗收。C2b.1/2 專項通過，最新 CI 待確認。

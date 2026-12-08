@@ -246,8 +246,8 @@ try{
  const dialog='.synthetic-reader[open]',stage=dialog+' .synthetic-reader-stage';
  const reactGeometry=async(expected,label)=>{
   let r;await until(async()=>{
-   r=await ev("(()=>{const s=document.querySelector('.synthetic-reader-stage'),f=s?.querySelector('iframe');if(!f||!s.dataset.geometry)return null;const g=JSON.parse(s.dataset.geometry),b=f.getBoundingClientRect();return {fits:s.dataset.fits==='true',width:b.width,height:b.height,...g};})()");
-   return r&&r.fits&&Math.abs(r.width-r.viewport.width)<=2&&Math.abs(r.height-r.viewport.height)<=2&&Math.abs(r.slide.width/r.slide.height-expected)<.02&&r.slide.width<=r.width+2&&r.slide.height<=r.height+2;
+   r=await ev("(()=>{const s=document.querySelector('.synthetic-reader-stage'),f=s?.querySelector('iframe');if(!f||!s.dataset.geometry)return null;const g=JSON.parse(s.dataset.geometry),b=f.getBoundingClientRect(),h=s.getBoundingClientRect();return {fits:s.dataset.fits==='true',width:b.width,height:b.height,centerGap:Math.abs((b.top+b.bottom-h.top-h.bottom)/2),...g};})()");
+   return r&&r.fits&&r.centerGap<=2&&Math.abs(r.width-r.viewport.width)<=2&&Math.abs(r.height-r.viewport.height)<=2&&Math.abs(r.slide.width/r.slide.height-expected)<.02&&r.slide.width<=r.width+2&&r.slide.height<=r.height+2;
   },3000,label);console.log('REACT_READER_GEOMETRY',label,JSON.stringify(r));
  };
  for(const [w,h,button] of [[1280,800,'#open-wide'],[390,844,'#open-classic'],[320,640,'#open-wide'],[768,1024,'#open-classic']]){
@@ -258,6 +258,7 @@ try{
   await until(()=>ev("document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'"),15000,'React player fit');
   assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true);
   await reactGeometry(expected,'initial '+w);
+  if(w<600)assert.equal(await ev("document.querySelector('.synthetic-reader').getBoundingClientRect().height<=innerWidth/"+expected+"+150"),true,'compact portrait dialog');
   assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'1 / 3');
   assert.equal(await ev("document.querySelector('.synthetic-reader').scrollWidth<=document.querySelector('.synthetic-reader').clientWidth+1&&document.querySelector('.synthetic-reader').scrollHeight<=document.querySelector('.synthetic-reader').clientHeight+1"),true);
   await activate(dialog+' [aria-label="下一頁"]');

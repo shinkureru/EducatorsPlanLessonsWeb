@@ -10,3 +10,10 @@
 .synthetic-reader-notice{position:absolute;inset:52px 12px 60px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin:0;gap:8px;pointer-events:none}.synthetic-reader-notice button{pointer-events:auto}.synthetic-reader-hint{margin:0;padding:0 12px 8px;text-align:center;font-size:.8rem}
 .synthetic-reader-surface:fullscreen{width:100%;height:100%;border-radius:0}
 @media(max-width:480px){.synthetic-reader{width:calc(100% - 12px);height:calc(100dvh - 12px);border-radius:10px}.synthetic-reader-head,.synthetic-reader-controls{padding:6px;gap:4px}.synthetic-reader-controls button{padding:4px 6px}.synthetic-reader-controls button span{display:none}.synthetic-reader-page{min-width:58px}}
+
+/* Keep portrait reading compact; fullscreen keeps its generous stage, centered. */
+.synthetic-reader{--reader-ratio-height:56.25cqw;--reader-mobile-height:56.25vw}
+.synthetic-reader[data-ratio="classic"]{--reader-ratio-height:75cqw;--reader-mobile-height:75vw}
+.synthetic-reader-stage{display:flex;align-items:center;justify-content:center;container-type:inline-size}
+.synthetic-reader-stage iframe{flex:none;height:min(100%,calc(var(--reader-ratio-height) + 26px))}
+@media(max-width:600px){.synthetic-reader{height:min(calc(100dvh - 12px),calc(var(--reader-mobile-height) + 146px))}}

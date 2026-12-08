@@ -1,3 +1,4 @@
+import {message,validLoad,validCommand,SLIDES} from './renderer-protocol.mjs';
 import {PptxViewer} from '@meshesha/pptxjs';
 import {verifySyntheticOpc} from './pptx-opc.mjs';
 const host=document.querySelector('#stage'),status=document.querySelector('#status');
@@ -6,7 +7,7 @@ const parentOrigin='__PPTX_TRUSTED_PARENT_ORIGIN__';
 const fixtureHashes='__PPTX_SYNTHETIC_HASHES__';
 const denied=fn=>{try{fn();return false;}catch(e){return e.name==='SecurityError';}};
 window.addEventListener('message',async e=>{
- if(started||e.source!==window.parent||e.origin!==(parentOrigin.startsWith('__')?new URL(location.href).origin:parentOrigin)||e.data?.type!=='load-synthetic'||e.ports.length!==1||!(e.data.data instanceof ArrayBuffer)||e.data.data.byteLength>1024*1024)return;
+ if(started||e.source!==window.parent||e.origin!==(parentOrigin.startsWith('__')?new URL(location.href).origin:parentOrigin)||e.ports.length!==1||!validLoad(e.data))return;
  started=true;const port=e.ports[0];
  try{
   if(!fixtureHashes.startsWith('__')){
@@ -18,8 +19,8 @@ window.addEventListener('message',async e=>{
   if(!Object.values(probes).every(Boolean))throw Error('isolation');
   await verifySyntheticOpc(new Uint8Array(e.data.data));
   viewer=new PptxViewer(host,{mode:'slideshow',scale:'contain',keyboard:false,mediaProcess:false,externalMedia:false,limits:{maxUncompressedSize:16*1024*1024,maxEntries:256},slideshow:{autoplay:false,loop:false,transition:'none',nav:false}});
-  await viewer.load(e.data.data);
-  const report=()=>{const slide=viewer?.getSlideElement(viewer.currentIndex);if(!slide)return;const r=slide.getBoundingClientRect(),h=host.getBoundingClientRect();const fits=r.width>0&&r.height>0&&r.left>=h.left-2&&r.right<=h.right+2&&r.top>=h.top-2&&r.bottom<=h.bottom+2;port.postMessage({type:'state',index:viewer.currentIndex,fits,viewport:{width:innerWidth,height:innerHeight},slide:{width:r.width,height:r.height}});};
+  await viewer.load(e.data.data);if(viewer.slideCount!==SLIDES)throw Error('synthetic_slide_count');
+  const report=()=>{const slide=viewer?.getSlideElement(viewer.currentIndex);if(!slide)return;const r=slide.getBoundingClientRect(),h=host.getBoundingClientRect();const fits=r.width>0&&r.height>0&&r.left>=h.left-2&&r.right<=h.right+2&&r.top>=h.top-2&&r.bottom<=h.bottom+2;port.postMessage(message('state',{index:viewer.currentIndex,fits,viewport:{width:innerWidth,height:innerHeight},slide:{width:r.width,height:r.height}}));};
   host.focus();status.textContent='唯讀簡報';
   host.addEventListener('pointerdown',event=>{if(!event.target.closest('button,input,textarea,select,a,[contenteditable]'))host.focus({preventScroll:true});});
   host.addEventListener('keydown',event=>{
@@ -29,9 +30,12 @@ window.addEventListener('message',async e=>{
   });
   let frame=0;const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{viewer?.setOptions({scale:'contain'});report();});});};
   viewer.on('slidechange',report);
-  port.onmessage=event=>{const m=event.data;if(m?.type!=='navigate'||![-1,1].includes(m.delta)||!viewer)return;viewer.goTo(Math.max(0,Math.min(viewer.slideCount-1,viewer.currentIndex+m.delta)));report();port.postMessage({type:'navigated',index:viewer.currentIndex});};
+  let last=0;
+  const stop=()=>{cancelAnimationFrame(frame);viewer?.destroy();viewer=null;port.postMessage(message('error'));port.close();};
+  port.onmessageerror=stop;
+  port.onmessage=event=>{const m=event.data;if(!viewer||!validCommand(m,last)){stop();return;}last=m.seq;viewer.goTo(m.index);report();port.postMessage(message('navigated',{seq:m.seq,index:viewer.currentIndex}));};
   document.addEventListener('fullscreenchange',resize);window.addEventListener('resize',resize);
   window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);viewer?.destroy();viewer=null;port.close();},{once:true});
-  port.postMessage({type:'loaded',count:viewer.slideCount,probes});resize();
- }catch{viewer?.destroy();status.textContent='無法安全載入合成簡報';port.postMessage({type:'error'});port.close();}
+  port.postMessage(message('loaded',{count:viewer.slideCount,probes}));resize();
+ }catch{viewer?.destroy();status.textContent='無法安全載入合成簡報';port.postMessage(message('error'));port.close();}
 });

@@ -63,3 +63,5 @@ PR #68 已合併 main ed1b4a5，雙 CI 成功。C1c.4a 新增 staging-only prefl
 C1c.4b：PR #69 新增 staging browser smoke、匿名 POST、off 部署確認；合併界線是 staging 驗收工具，真實雲端仍需人工操作。待 CI，production off。
 
 PR #69 已合併 main 42701b5（48071992879/48071992911 綠）。C2a.1 平行開發：專用 renderer HTML exact parent / 合成 SHA 白名單 / CSP header / 兩本地 origin browser 驗收（非 cross-site）；待新 CI。無正式網域、私人渲染或部署，實際 Staging 驗收仍待人工。詳 PPTX_RENDERER_ORIGIN.md。
+
+C2a.2：versioned exact message protocol、seq/ack target、SHA 負向與重試測試；待 CI。私人渲染未開放。

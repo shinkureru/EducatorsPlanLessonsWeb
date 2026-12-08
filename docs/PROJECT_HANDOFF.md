@@ -561,3 +561,5 @@ C1c.4b.2：5613da7 Verify 48070599142 失敗原因為測試 helper clickCourseCr
 
 ## 2026-12-08｜PR #69 已合併，C2a.1 專用 renderer origin
 main 42701b53f75fec682bf68d4c06493145ccc7fd58，48071992879/48071992911 雙綠。新分支 feat/pptx-renderer-origin 建立 exact origin、合成 SHA、CSP header 與兩本地 origin 播放回歸。待 CI；仍只合成檔，production off、無正式網域/部署。C1c.4 實際 Staging 登入/資源/相容性尚待人工，不視為完成。詳 PPTX_RENDERER_ORIGIN.md。
+
+C2a.2：新增 v1 exact message schema、seq/ack、錯誤關閉、錯誤 SHA 負向與重開；待 CI。C2a 仍合成、無正式部署。

@@ -9,12 +9,13 @@ import {createHash} from 'node:crypto';
 import {crossOriginRenderer} from './cross-origin-renderer.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
-const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc;
+const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,corruptFixture=false;
 const server=createServer((req,res)=>{requests.push(req.url);try{
  if(req.url.split('?')[0]==='/cross-origin-player.html'){
   const html=readFileSync(join(root,'isolated-player.html'),'utf8').replace("frame-src 'self'","frame-src "+rendererOrigin).replace('id="frameHost"','id="frameHost" data-renderer-url="'+rendererOrigin+'/renderer.html"');
   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end(html);
  }
+ if(corruptFixture&&req.url==='/fixtures/zh-teaching.pptx'){const bytes=readFileSync(join(root,'fixtures/zh-teaching.pptx'));bytes[bytes.length-1]^=1;res.writeHead(200,{'Content-Type':types['.pptx']});return res.end(bytes);}
  const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -173,7 +174,17 @@ try{
   await capture('cross-origin-player-'+width);
   await clickAt('#close');assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
  }
- assert.equal(rendererRequests.length,2,'only renderer document requests');
+ // A changed file must be rejected and the frame/port disposed, then the same UI can reopen.
+ corruptFixture=true;
+ await cdp('Page.navigate',{url:origin+'/cross-origin-player.html?fixture=zh-teaching'});
+ await until(()=>ev("document.readyState==='complete'&&location.search==='?fixture=zh-teaching'&&!!document.querySelector('#open')"));
+ await clickAt('#open');
+ await until(()=>ev("document.querySelector('#result').textContent.includes('失敗')&&!document.querySelector('iframe')"),15000,'wrong synthetic SHA denied');
+ assert.equal(await ev("document.querySelector('#page').textContent==='—'&&!document.querySelector('#open').disabled"),true);
+ corruptFixture=false;await clickAt('#open');
+ await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'"),15000,'retry after rejected bytes');
+ await clickAt('#close');
+ assert.equal(rendererRequests.length,4,'only renderer document requests');
  assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');

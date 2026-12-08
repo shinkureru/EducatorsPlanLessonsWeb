@@ -1,0 +1,11 @@
+# B 批次：隔離式真實 PPTX 渲染驗證
+上游 GitHub release v2.0.0（2026-11-19）標為正式 release，但該 tag package.json 仍是 2.0.0-alpha.0。兩者不一致，不認定已成熟。上游 API： https://github.com/meshesha/PPTXjs/blob/v2.0.0/docs/api.md
+## 本地隔離測試（尚未執行）
+在獨立臨時資料夾以 npm view @meshesha/pptxjs@2.0.0-alpha.0 dist.integrity 確認版本是否實際發布，再用 npm pack @meshesha/pptxjs@2.0.0-alpha.0；若不存在，停止並驗證上游 tag 的可重現建置，不任意升級。檢查授權、依賴、tarball 與 dist export；將 ESM bundle 及其本地依賴、CSS 放在 docs/spikes/vendor（若 ESM 有 bare import，先在隔離目錄打包成單一 ESM，不能直接依賴 CDN）。不要把 vendor 或真實教材加入 Git。
+執行 python docs/spikes/make-pptx-fixture.py 生成三頁最小 OOXML 測試包（無母片／版型，並非完整 PowerPoint 相容性樣本）。使用 python -m http.server --bind 127.0.0.1 --directory docs/spikes 8080，開啟 http://127.0.0.1:8080/pptx-viewer.html。若引擎拒絕最小包，另以 PowerPoint 建立無私人資料的三頁合成教材，替換本地 fixture，不提交私人內容。
+## 驗收矩陣（全部未執行）
+- 三頁繁中文字、原始 16:9 比例、頁碼、鍵盤、全螢幕、手機唯讀、清除後重載。
+- 另製 4:3、字型替換、母片、圖表、圖片、SmartArt、動畫、影片樣本；與 PowerPoint 實際畫面逐頁比對；影片暫停用，動畫不承諾。
+- 檔案大小／解壓限制、外部關聯、XML、惡意內容需另行測試；本原型只讀取固定合成路徑，不開放檔案選擇器。CSP 限制網路及 frame，但不是完整不可信內容隔離，禁止使用私人或不可信 PPTX。
+- 記錄實際 bundle gzip、首次載入、渲染耗時、手機記憶體與瀏覽器差異。未達標不進入正式產品；可採 PDF 備援。
+此批只新增隔離入口與合成檔案產生腳本，未安裝引擎、未驗證 npm 發布、未執行瀏覽器、不修改正式網站依賴或資料。

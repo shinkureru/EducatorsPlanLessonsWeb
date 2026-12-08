@@ -1,3 +1,4 @@
+import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
 import {ATTACHMENT_LIMITS,activeAttachmentExtension,validAttachmentName} from '../src/lib/attachmentPolicy.mjs';
 import {validExactTag} from '../src/lib/tags.mjs';
 import {exactTagSQL} from './tags.mjs';
@@ -60,16 +61,26 @@ export function detectType(b){
  if(b.length>=8&&starts([37,80,68,70,45]))return 'application/pdf';
  return '';
 }
-function filename(raw,type){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();const normalized=(stem||'attachment')+'.'+activeAttachmentExtension(type);return validAttachmentName(normalized)?normalized:null;}
-export async function handleFiles(req,db,bucket,owner){
+function filename(raw,extension){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();const normalized=(stem||'attachment')+'.'+extension;return validAttachmentName(normalized)?normalized:null;}
+export async function handleFiles(req,db,bucket,owner){return fileHandler(req,db,bucket,owner,null);}
+// Explicit test harness dependency; never passed by worker/index.mjs or a request parameter.
+export function createSyntheticPptxFileHandler(verifyFixture){
+ if(typeof verifyFixture!=='function')throw Error('fixture_verifier_required');
+ return (req,db,bucket,owner)=>fileHandler(req,db,bucket,owner,verifyFixture);
+}
+async function fileHandler(req,db,bucket,owner,verifyFixture){
+ const extension=type=>verifyFixture&&type===PPTX_MEDIA_TYPE?'pptx':activeAttachmentExtension(type);
  const path=new URL(req.url).pathname,match=path.match(/^\/api\/files\/([^/]+)$/);
  if(!match||!ID.test(match[1]))return err(404,'not_found');
  const id=match[1];
  if(req.method==='POST'){
   if(!await owned(db,id,owner))return err(404,'not_found');
-  const type=req.headers.get('content-type')||'';if(!activeAttachmentExtension(type))return err(415,'unsupported_file');
-  const name=filename(req.headers.get('x-file-name'),type);if(!name)return err(400,'invalid_filename');
-  const b=await read(req,MAX_FILE);if(!b)return err(413,'file_too_large');if(detectType(b)!==type)return err(415,'file_signature_mismatch');
+  const type=req.headers.get('content-type')||'';if(!extension(type))return err(415,'unsupported_file');
+  const name=filename(req.headers.get('x-file-name'),extension(type));if(!name)return err(400,'invalid_filename');
+  const b=await read(req,MAX_FILE);if(!b)return err(413,'file_too_large');if(type===PPTX_MEDIA_TYPE){
+   if(!name.toLowerCase().endsWith('.pptx'))return err(415,'unsupported_file');
+   try{if(!await verifyFixture(b))return err(415,'unsupported_file');}catch{return err(415,'unsupported_file');}
+  }else if(detectType(b)!==type)return err(415,'file_signature_mismatch');
   const fileId=crypto.randomUUID(),key='attachments/'+fileId;
   const reserved=await first(db,"INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) SELECT ?,?,?,?,?,?,?,'pending' WHERE EXISTS(SELECT 1 FROM resources WHERE id=? AND owner_id=?) AND (SELECT COUNT(*) FROM attachments WHERE owner_id=?)<? AND (SELECT COALESCE(SUM(size_bytes),0) FROM attachments WHERE owner_id=?)+?<=? RETURNING id",fileId,owner,key,name,type,b.byteLength,id,id,owner,owner,ATTACHMENT_LIMITS.ownerFiles,owner,b.byteLength,QUOTA);
   if(!reserved)return err(409,'quota_or_resource_conflict');
@@ -82,9 +93,9 @@ export async function handleFiles(req,db,bucket,owner){
  if(!row)return err(404,'not_found');
  if(req.method==='GET'){
   if(row.state!=='ready')return err(409,'file_not_ready');
-  if(!activeAttachmentExtension(row.media_type))return err(415,'unsupported_file');
+  if(!extension(row.media_type))return err(415,'unsupported_file');
   const object=await bucket.get(row.object_key);if(!object)return err(404,'file_missing');
-  return new Response(object.body,{headers:{'Content-Type':row.media_type,'Content-Length':String(row.size_bytes),'Content-Disposition':"attachment; filename=attachment."+activeAttachmentExtension(row.media_type)+"; filename*=UTF-8''"+encodeURIComponent(row.filename).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}});
+  return new Response(object.body,{headers:{'Content-Type':row.media_type,'Content-Length':String(row.size_bytes),'Content-Disposition':"attachment; filename=attachment."+extension(row.media_type)+"; filename*=UTF-8''"+encodeURIComponent(row.filename).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}});
  }
  if(req.method==='DELETE'){
   const claim=await first(db,"UPDATE attachments SET state='deleting' WHERE id=? AND owner_id=? AND (state IN ('ready','failed','deleting') OR (state='pending' AND created_at<datetime('now','-1 hour'))) RETURNING id",id,owner);

@@ -63,3 +63,6 @@ C1b.3 專用 48058157819 通過；workspace 48058157939 初查執行中。現有
 
 ## C1c.2a ZIP v4 候選驗收
 C1c.1 專用 CI 48058692279 通過。新增離線 v4 manifest + 真實合成 PPTX bytes round-trip、Worker OPC 驗證、三負向；正式 v1-v3 保留且還原前 fail closed，v4/私人 PPTX 不開放。前端/Demo active MIME gate 與正規化檔名邊界補強。新 CI 待確認；尚無正式 API/備份還原與媒體、最大容量資源驗收。
+
+## C1c.2b.1 媒體與合成附件 API
+C1c.2a 雙 CI 48059508549/48059508562 綠。新增 server raster bounds/PNG chunk CRC/JPEG signature、合成負向；獨立合成 SHA fixture handler 走原附件流程，SQLite+memory R2 驗證原檔、owner、刪除與 failure cleanup，正式 handleFiles 無 verifier。新 CI 待確認；不能視為完整圖片解碼/防毒、正式 D1/R2、最大檔案或 printer 安全驗收。eligibleForStorage:false 不變。

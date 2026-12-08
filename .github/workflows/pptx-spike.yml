@@ -9,6 +9,7 @@ on:
       - 'tests/backup.test.mjs'
       - 'src/lib/pptxOpcPolicy.mjs'
       - 'worker/pptx*.mjs'
+      - 'worker/resources.mjs'
       - 'package.json'
       - 'package-lock.json'
       - 'tests/pptx*.test.mjs'
@@ -68,6 +69,8 @@ jobs:
         run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs
       - name: Original file archive preflight on generated decks
         run: node docs/spikes/check-storage-preflight.mjs
+      - name: Synthetic attachment lifecycle
+        run: node docs/spikes/check-attachment-lifecycle.mjs
       - name: Offline ZIP v4 candidate integration
         run: node docs/spikes/check-backup-v4-candidate.mjs
       - name: Local Workers runtime (no cloud bindings)

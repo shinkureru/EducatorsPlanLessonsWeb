@@ -33,3 +33,8 @@ assert.equal(chart.workbooks,1);assert.ok(chart.nestedExpandedBytes>0);assert.eq
 for(const [name,reason] of [['reject-outer-mime','manifest_type'],['reject-outer-rel','relationship_type'],['reject-outer-unknown','unsupported_part']]){
  await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_opc_'+reason));
 }
+
+for(const [name,reason] of [['reject-media-signature','dimensions'],['reject-media-dimensions','dimensions'],['reject-media-trailing','png_chunk']]){
+ await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_media_'+reason));
+}
+const media=await preflightPptxOpc(fixture('zh-teaching'));assert.ok(media.mediaCount>=2&&media.mediaPixels>0);

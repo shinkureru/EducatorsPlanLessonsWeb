@@ -119,3 +119,18 @@ with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / 'reject-outer-un
     for part in source.namelist():
         dest.writestr(part,source.read(part))
     dest.writestr('ppt/unknown.xml',b'<test/>')
+
+# Media screening cases; these never enter the renderer.
+from struct import pack
+from zlib import crc32
+def bad_png_signature(part,data):
+    return b'not a PNG' if part.startswith('ppt/media/') and part.endswith('.png') else data
+def bad_png_dimensions(part,data):
+    if not(part.startswith('ppt/media/') and part.endswith('.png')): return data
+    header=data[12:16]+pack('>II',5000,5000)+data[24:29]
+    return data[:12]+header+pack('>I',crc32(header)&0xffffffff)+data[33:]
+def bad_png_trailing(part,data):
+    return data+b'trailing' if part.startswith('ppt/media/') and part.endswith('.png') else data
+mutate('reject-media-signature',bad_png_signature)
+mutate('reject-media-dimensions',bad_png_dimensions)
+mutate('reject-media-trailing',bad_png_trailing)

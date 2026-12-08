@@ -8,3 +8,6 @@
 
 ## C1c.2a：ZIP v4 候選驗證與入口保護
 v4 沿用 v3 manifest 欄位（history/categories 必要），新增明確 PPTX MIME + .pptx 檔名；外層仍 ZIP32 STORE，files/id 及原檔逐位元保留。只有獨立 validateBackupV4Candidate / worker/pptx-backup-candidate.mjs 離線呼叫完整候選 OPC 預檢，回報 restoreAllowed:false；正式 validateBackup 仍僅 v1-v3，export 仍 v3，restoreBackup 寫入前檢查版本與 active MIME。新增合成雙比例 ZIP v4 原檔 round-trip 與三種異常 PPTX 預檢；沒有 API 寫入測試或正式 v4 還原。前端與 Demo 上傳函式統一 active MIME 防護，伺服器檔名正規化後再檢查 200 bytes。新 CI 待確認。下一階段需完成內嵌圖片/印表機政策與壓力測試，再以受限環境驗證真正 D1/R2/API 上傳、下載、清理與備份還原；不直接放行 production。
+
+## C1c.2b.1：媒體預檢與原檔生命週期
+C1c.2a 兩 CI 48059508549/48059508562 成功。伺服器 CRC 後捕捉 PNG/JPEG（單張 2 MiB、4096 edge、8MP、合計32MP、64張），PNG 限定 chunk/CRC/IEND/不許尾隨資料，JPEG 僅尺寸與 SOI/EOI，不是完整解碼；printer 仍 opaque。新增三種媒體負向。共用附件 handler 由獨立合成測試工廠注入 verifier，僅兩個 CI 合成檔 SHA-256 白名單，正式 handleFiles 永遠 null，沒有環境變數/請求開關。SQLite v7 + memory R2 驗證正常原檔上下載、跨 owner、正式入口仍 415、刪除及 put failure 清理。不是實際 D1/R2 雲端或本地 bindings 驗收，不代表 storage 已批准；待 CI。下一批本地 D1/R2 binding、quota/壓力與 printer/JPEG 政策，仍須正式安全審查及批准。

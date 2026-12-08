@@ -14,7 +14,7 @@ test('staging checks actual built entry, lazy module, stylesheet and font; rejec
 test('staging smoke checks real asset denial, never follows redirects or contacts production',async()=>{
  const calls=[];
  await smokeStaging(cfg,'staging',html,names,async(url,opts)=>{calls.push(url);assert.equal(opts.redirect,'manual');assert.equal(opts.cache,'no-store');return new Response(null,{status:403});});
- assert.equal(calls.length,11);
+ assert.equal(calls.length,12);
  await assert.rejects(smokeStaging(cfg,'staging',html,names,async(url)=>new Response(null,{status:url.endsWith('/theme-init.js')?200:403})),/Unexpected anonymous response/);
  assert.ok(calls.every(url=>url.startsWith(cfg.vars.APP_ORIGIN+'/')));
  for(const path of ['/api/attachment-capabilities','/api/pptx/preflight'])await assert.rejects(smokeStaging(cfg,'staging',html,names,async url=>new Response(null,{status:url.endsWith(path)?200:403})),/Unexpected anonymous response/);
@@ -26,4 +26,13 @@ test('bootstrap accepts only locked configuration or authentication denial; auth
  const locked=async()=>Response.json({error:'configuration_required'},{status:503});
  await smokeStaging(cfg,'bootstrap',html,names,locked);
  await assert.rejects(smokeStaging(cfg,'staging',html,names,locked),/Unexpected anonymous response/);
+});
+
+test('actual anonymous POST preflight denied even if GET is denied',async()=>{
+ let posts=0;
+ await smokeStaging(cfg,'staging',html,names,async(url,opts)=>{
+  if(opts.method==='POST'){posts++;assert.equal(url,cfg.vars.APP_ORIGIN+'/api/pptx/preflight');assert.equal(opts.headers.Origin,cfg.vars.APP_ORIGIN);assert.deepEqual(opts.body,Uint8Array.of(80,75,3,4));assert.equal('Authorization' in opts.headers,false);assert.equal(opts.redirect,'manual');}
+  return new Response(null,{status:403});
+ });assert.equal(posts,1);
+ await assert.rejects(smokeStaging(cfg,'staging',html,names,async(url,opts)=>new Response(null,{status:opts.method==='POST'?415:403})),/Unexpected anonymous POST/);
 });

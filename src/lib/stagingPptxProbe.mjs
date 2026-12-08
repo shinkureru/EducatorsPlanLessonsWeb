@@ -8,7 +8,10 @@ export async function measurePptxPreflight(file,request,{signal,now=()=>performa
  signal?.throwIfAborted();
  const caps=await request('/api/attachment-capabilities',{method:'GET',signal});
  if(!caps.ok)throw Error('capability_unconfirmed');
- const data=await caps.json();if(data.pptxDownload!==true)throw Error('pptx_disabled');
+ const data=await caps.json();
+ signal?.throwIfAborted();
+ if(typeof data?.pptxUpload!=='boolean'||typeof data?.pptxDownload!=='boolean'||data.pptxUpload&&!data.pptxDownload)throw Error('capability_unconfirmed');
+ if(!data.pptxDownload)throw Error('pptx_disabled');
  signal?.throwIfAborted();
  const start=now();
  const result=await request('/api/pptx/preflight',{method:'POST',headers:{'Content-Type':PPTX_MEDIA_TYPE},body:file,signal});
@@ -16,6 +19,7 @@ export async function measurePptxPreflight(file,request,{signal,now=()=>performa
  const elapsed=now()-start;
  if(!Number.isFinite(elapsed)||elapsed<0)throw Error('invalid_timing');
  const payload=await result.json().catch(()=>null);
+ signal?.throwIfAborted();
  let outcome;
  if(result.status===200&&payload?.valid===true)outcome='accepted';
  else if(result.status===415&&payload?.error==='pptx_unsupported')outcome='rejected';

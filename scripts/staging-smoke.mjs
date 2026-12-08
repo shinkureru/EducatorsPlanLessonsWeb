@@ -1,6 +1,6 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {smoke} from './deploy-smoke.mjs';
+import {smoke,isDenied} from './deploy-smoke.mjs';
 const fixedPaths=['/','/api/session','/api/health','/api/inventory','/api/attachment-capabilities','/api/pptx/preflight','/theme-init.js'];
 const safeName=/^[A-Za-z0-9_-]+\.(?:js|css|woff2)$/;
 /** Select real built entry, lazy JS (if present), CSS and WOFF2, not fictional filenames. */
@@ -16,6 +16,11 @@ export function stagingPaths(html,names){
 export async function smokeStaging(cfg,mode,html,names,fetcher=fetch){
  if(!['bootstrap','staging'].includes(mode)||cfg?.name!=='lesson-studio-staging'||!/^https:\/\/lesson-studio-staging\.[a-z0-9-]+\.workers\.dev$/.test(cfg?.vars?.APP_ORIGIN||''))throw Error('Refusing non-staging smoke destination');
  await smoke(cfg,mode,fetcher,stagingPaths(html,names));
+ // Probe the actual mutation method too: no credentials, tiny inert invalid file, no persistence.
+ const r=await fetcher(cfg.vars.APP_ORIGIN+'/api/pptx/preflight',{method:'POST',headers:{Origin:cfg.vars.APP_ORIGIN,'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:Uint8Array.of(80,75,3,4),redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(20000)});
+ const body=mode==='bootstrap'&&r.status===503?await r.json().catch(()=>null):null;
+ if(!isDenied(r.status,r.headers.get('location'),cfg.vars.ACCESS_ISSUER,mode,body))throw Error('Unexpected anonymous POST preflight response (HTTP '+r.status+')');
+ console.log('Anonymous POST preflight denied (HTTP '+r.status+')');
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{

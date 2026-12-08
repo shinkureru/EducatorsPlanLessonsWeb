@@ -10,3 +10,6 @@ PR #68 已合併 main ed1b4a5（48065882799、48065882811 通過）。正式預�
 管理者可重新部署 staging read-only，確認既有原檔仍可下載/v4 匯出、新上傳及 v4 匯入被拒絕；若仍有 PPTX 絕不可切 off 或降級舊 Worker。以 Worker Dashboard/observability 在測試時窗核對 invocation outcome、CPU time、wall time、資源超限（若可取得記憶體指標則記錄；沒有就標未取得）；不要將瀏覽器延遲當 CPU/記憶體。若超限或合法樣本不相容，保留 PDF 備援、停止正式啟用，不放寬安全/容量門檻來掩蓋。
 ## 5. 正式開放條件
 此手冊與測試工具不等於已完成真實雲端驗收。必須確認上述結果、管理者核准原檔下載風險（非防毒/完整 JPEG 解碼、printer/EXIF/ICC opaque）、正式環境方案與回退。下一 PR 才能設定 production 啟用。C2 正式播放器與專用隔離 origin 另行實作；手機不編輯。
+
+## C1c.4b 前置驗收與部署保護
+C1c.4a 專用 CI 48069318298 通過，五檔 artifact 16170748428 已產生；原站單元、正式 build/smoke、PPTX client smoke 及 Demo build 已通過（完整 CI 初查未完）。新增 Staging Chromium 驗收：off 不傳檔、read-only JSON 欄位白名單、rejected、取消、重試、四尺寸、僅 preflight POST 無儲存寫入；mock API，不是真 JWT/雲端。匿名 smoke 增實際 POST（無憑證、4 bytes、不持久化）；GET/POST 皆須拒絕。Staging workflow deploy + off（包括 bootstrap）新增預設 false 的 pptx_off_confirmed，管理者確認無既有 PPTX 才允許；不是自動資料庫清查。已有檔案只能用 read-only 回退。實際 check 不需該確認。新 CI 待確認；正式仍 off。PR #69 合併目標為可執行的 staging 驗收工具，不宣稱雲端實測完成。

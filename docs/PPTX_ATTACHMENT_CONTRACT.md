@@ -35,3 +35,5 @@ C1c.3b/c 第一版專用 48064753911 因 template JPEG EXIF/ICC 未允許失敗�
 
 ## C1c.4a：真實 staging 驗收準備
 PR #68 main ed1b4a5、48065882799/48065882811 雙綠。新增 staging-only 手動預檢量測（只傳到 authenticated preflight，不寫 D1/R2，無檔名/內容/帳號報告），匿名 smoke 擴充兩 endpoint、合成五檔 SHA256 artifact 與驗收/回退手冊 docs/PPTX_STAGING_ACCEPTANCE.md。新 CI 待確認；無實際 staging 登入、資源量測或部署，production 仍 off。若 staging 有 PPTX 只能 read-only 回退。實際部署需管理者核准。
+
+C1c.4b 前置驗收：新增 staging mock Chromium 預檢/取消/報告/四尺寸、匿名 POST denial、部署 off 人工零 PPTX 確認（非自動 DB 檢查），待 CI。PR #69 合併後再人工 staging check/deploy/登入驗收；正式不啟用。

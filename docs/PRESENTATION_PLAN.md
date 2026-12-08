@@ -59,3 +59,5 @@ C1c.3f：修正 TS2345 明確 callback JSDoc；local QA 走真實 production rou
 PR #68 合併界線：staging-ready 原檔管理，off 預設、read-only 回退、enabled 人工 staging。增加 Chromium mock API 與 staging config 回歸；本地真正路由測試另行驗收。正式 production 仍 off，合併後需實際 staging 與安全/資源確認才能另 PR 啟用；C2/D 不在本 PR。
 
 PR #68 已合併 main ed1b4a5，雙 CI 成功。C1c.4a 新增 staging-only preflight timing、合成樣本 artifact、匿名 endpoint smoke、人工實測/回退手冊 PPTX_STAGING_ACCEPTANCE.md；待 CI、實際 staging check/deploy 與登入驗收。正式 off，C2 renderer origin 另批。
+
+C1c.4b：PR #69 新增 staging browser smoke、匿名 POST、off 部署確認；合併界線是 staging 驗收工具，真實雲端仍需人工操作。待 CI，production off。

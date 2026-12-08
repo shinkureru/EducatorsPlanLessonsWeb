@@ -567,3 +567,10 @@ C2a.2：新增 v1 exact message schema、seq/ack、錯誤關閉、錯誤 SHA 負
 C2a.3：C2a.1 48074566800/48074566798 雙綠；第三 origin CSP、protocol wrong version/replay 與 synthetic renderer contract artifact 待最終 CI。PR #70 merge checkpoint 僅合成隔離契約，無正式網域、私人播放或部署；C1c 真實 staging 仍待人工，後續 C2b reader 另 PR。
 
 C2a.3a：48075443001 實際跨 origin 負向/正向成功，最後零網路斷言捕捉第三 origin QA top-level favicon。加入內嵌 favicon，不豁免網路檢查。artifact 尚未產生；待 final CI。PR #70 不可紅燈合併。
+
+## 2026-12-09｜PR #70 已合併；C2b.1 React reader
+main ac16243004c132f2aaed33f1ff1d665367e92678，48075791278/48075791427 雙綠。新分支 feat/pptx-reader-ui，React native dialog UI 與 bounded fixture lifecycle、獨立 QA entry、四尺寸/全螢幕/重試；未掛 production route、未取私人檔、production off，待 CI。實際 staging 與獨立網域仍需人工，詳 PPTX_RENDERER_ORIGIN.md。
+
+C2b.2：React 介面 touch/keyboard/geometry/fullscreen、abort/retry，加 build manifest/JS 禁止 synthetic reader 進正式/Demo/Staging。PR #71 合併範圍 synthetic UI/QA，待最新 CI，未啟用私人播放。
+
+C2b.3：專項 48185461706/48185720901 通過，檢視真實 mobile screenshot 後精修 dialog 比例與 iframe 居中；新增中心與高度測試。最新 CI 待確認，仍 synthetic QA、不部署。

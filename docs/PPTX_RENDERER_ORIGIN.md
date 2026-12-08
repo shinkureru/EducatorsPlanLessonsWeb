@@ -10,3 +10,10 @@ C2a.2：共用 version 1 protocol，exact keys、1 MiB、3 slides、絕對目標
 C2a.1 48074566800 / 48074566798 雙綠。新增真實跨 origin browser 負向 protocol（wrong version ignored, valid retry, seq replay error）、第三 localhost origin CSP frame-ancestors denial + 無 report（待 CI）。獨立 CI artifact pptx-synthetic-renderer-contract 含 renderer.html、完整 HTTP headers.json、manifest SHA256/lock hash/固定兩合成 SHA、README；example origins 不可直接部署、不含實際教材或 credentials。PR #70 以 synthetic separate-origin contract 為可獨立 merge 的範圍，C2b 正式教材庫 reader 仍需獨立真實網域、安全審核與實際 staging。不得把此包部署到正式站。最終雙 CI 同 SHA 通過後才人工 merge；無正式資料變更。
 
 C2a.3a：d38fb97 專項 48075443001 實際通過 CROSS_ORIGIN_PROTOCOL（wrong version/replay/CSP 第三 origin）、CROSS_ORIGIN_PPTX（含 SHA 變更後重開），最後 external=[] 斷言只因第三 origin 的 top-level QA 頁自動 favicon.ico 失敗。加入 data SVG favicon，保持 renderer request 精確數、外部請求空集合與所有負向門檻不變。artifact 因前步失敗尚未產生。最新 CI 待確認。
+
+## C2b.1 React 閱讀器介面（合成 QA）
+PR #70 main ac16243，48075791278/48075791427 雙綠，contract artifact 16174722963。新增 src/features/presentation/SyntheticPresentationReader.tsx 與 lifecycle adapter：native dialog、緊湊頁碼/前後頁、全螢幕、錯誤重試、取消與清理；父端串流 1 MiB/精確 MIME/長度/SHA256、固定兩 fixture、loopback origins；未掛正式 route 或附件，無私人 API。CI 以獨立 React entry 實際不同 origin 渲染，1280/390/320/768 尺寸、翻頁、fullscreen、父端 hash 拒絕及重試。待 CI。正式獨立網域、任意私人內容、真實 staging 仍未完成；不得將測試入口部署。
+
+C2b.2：React UI 驗收加實際 touch、父頁與 iframe 鍵盤、child geometry 與外部 iframe rect/比例交叉比對、fullscreen exit 保留頁碼、讀取中關閉 abort（無 late iframe）。正式/Demo/Staging build manifest + JS marker 禁止合成 reader/engine 進入應用產物。專項加入 bounded config/bytes 單元，待 CI；目前 geometry 仍 child self-report 交叉驗證，非安全證明。PR #71 合併界線為可重用 React UI 及本地 synthetic QA；真正教材庫路由須另 PR 待已核准 renderer origin/staging/私人渲染政策。無正式部署。
+
+C2b.3：C2b.1 專項 48185461706 已成功；C2b.2 專項 48185720901 已成功（觸控、鍵盤、geometry、取消讀取）。實際檢查前版 390px screenshot 發現 portrait 下方留白過大，調整合成 React dialog 依比例縮高、iframe 在 stage 居中、全螢幕維持可用範圍；新增中心位置與 portrait 高度斷言，原 containment/比例門檻保留。新 CI 待確認，合併界線不變。

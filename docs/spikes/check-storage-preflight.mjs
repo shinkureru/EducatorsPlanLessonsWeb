@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {preflightPptxArchive} from '../../worker/pptx-preflight.mjs';
+import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
 const fixture=name=>new Uint8Array(readFileSync(new URL('./fixtures/'+name+'.pptx',import.meta.url)));
 for(const name of ['zh-teaching','zh-teaching-4x3']){
  const result=await preflightPptxArchive(fixture(name));
@@ -13,3 +14,12 @@ for(const name of ['reject-external','reject-macro-type','reject-missing-target'
  // Archive-only is not a semantic validator. Even if it passes, storage stays disabled.
  try{assert.equal((await preflightPptxArchive(fixture(name))).eligibleForStorage,false);}catch(e){if(e instanceof assert.AssertionError)throw e;}
 }
+
+for(const name of ['zh-teaching','zh-teaching-4x3']){
+ const r=await preflightPptxOpc(fixture(name));assert.ok(r.relationships>0&&r.opaqueParts>0);assert.equal(r.eligibleForStorage,false);
+ console.log('STORAGE_OPC_PREFLIGHT',name,JSON.stringify(r));
+}
+for(const [name,reason] of Object.entries({'reject-external':'relationship_policy','reject-dtd':'declaration','reject-macro-type':'active_type','reject-missing-target':'missing_target','reject-printer-type':'printer_type','reject-printer-relationship':'printer_relationship'})){
+ await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_opc_'+reason));
+}
+await assert.rejects(preflightPptxOpc(fixture('reject-unrelated-bin')));

@@ -8,7 +8,7 @@ const fail=()=>{throw Error('pptx_storage_preflight_rejected');};
 const decoder=new TextDecoder('utf-8',{fatal:true});
 const printer=/^ppt\/printerSettings\/printerSettings[1-9][0-9]*\.bin$/;
 const workbook=/^ppt\/embeddings\/[A-Za-z0-9_.-]+\.xlsx$/;
-export async function preflightPptxArchive(input){
+export function inspectStorageCandidate(input){
  const {parts,total}=inspectPptxEnvelope(input);
  if(parts.length>STORAGE_PREFLIGHT_LIMITS.entries||total>STORAGE_PREFLIGHT_LIMITS.total)fail();
  let opaqueParts=0;
@@ -19,6 +19,10 @@ export async function preflightPptxArchive(input){
   if(!/\.(?:xml|rels|png|jpe?g)$/i.test(name))fail();
   if(/\.(?:xml|rels)$/i.test(name)&&expanded>STORAGE_PREFLIGHT_LIMITS.xml)fail();
  }
+ return {opaqueParts};
+}
+export async function preflightPptxArchive(input){
+ const {opaqueParts}=inspectStorageCandidate(input);
  const report=await verifyPptxEnvelope(input,{onPart(name,bytes){
   if(!bytes)return;
   let xml;try{xml=decoder.decode(bytes);}catch{fail();}

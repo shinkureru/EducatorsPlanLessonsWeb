@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {deflateRawSync} from 'node:zlib';
 import {crc32} from '../src/lib/zip.mjs';
 import {preflightPptxArchive,PPTX_MEDIA_TYPE,STORAGE_PREFLIGHT_LIMITS} from '../worker/pptx-preflight.mjs';
+import {preflightPptxOpc} from '../worker/pptx-opc.mjs';
+import {makeServerXmlParser,XML_LIMITS} from '../worker/pptx-xml.mjs';
 import {detectType} from '../worker/resources.mjs';
 const base=['[Content_Types].xml','_rels/.rels','ppt/presentation.xml','ppt/_rels/presentation.xml.rels','ppt/slides/slide1.xml'];
 function zip(entries=base.map(name=>[name,'<test/>'])){
@@ -36,4 +38,31 @@ test('bounded opaque parts are reported but cannot authorize storage',async()=>{
 test('server applies tighter entry count before inflate',async()=>{
  const extras=Array.from({length:STORAGE_PREFLIGHT_LIMITS.entries},(_,i)=>['ppt/extra'+i+'.xml','<x/>']);
  await assert.rejects(preflightPptxArchive(zip([...entries(),...extras])));
+});
+
+const REL='http://schemas.openxmlformats.org/package/2006/relationships',CT='http://schemas.openxmlformats.org/package/2006/content-types',OFFICE='http://schemas.openxmlformats.org/officeDocument/2006/relationships/',P='http://schemas.openxmlformats.org/presentationml/2006/main';
+const valid=()=>[
+ ['[Content_Types].xml','<Types xmlns="'+CT+'"><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>'],
+ ['_rels/.rels','<Relationships xmlns="'+REL+'"><Relationship Id="r1" Type="'+OFFICE+'officeDocument" Target="ppt/presentation.xml"/></Relationships>'],
+ ['ppt/presentation.xml','<p:presentation xmlns:p="'+P+'"/>'],
+ ['ppt/_rels/presentation.xml.rels','<Relationships xmlns="'+REL+'"><Relationship Id="r1" Type="'+OFFICE+'slide" Target="slides/slide1.xml"/></Relationships>'],
+ ['ppt/slides/slide1.xml','<p:sld xmlns:p="'+P+'"/>']
+];
+test('server OPC checks namespaces and relationships without authorizing storage',async()=>{
+ const r=await preflightPptxOpc(zip(valid()));assert.equal(r.stage,'opc-screened');assert.equal(r.relationships,2);assert.equal(r.eligibleForStorage,false);
+ for(const [i,from,to,reason] of [
+  [1,'Target="ppt/presentation.xml"','Target="https://example.invalid/" TargetMode="External"','relationship_policy'],
+  [1,'ppt/presentation.xml','ppt/missing.xml','missing_target'],
+  [0,'presentationml.presentation.main+xml','presentation.macroEnabled.main+xml','active_type'],
+  [2,P,'urn:wrong','presentation'],
+  [3,'</Relationships>','<Relationship Id="r1" Type="'+OFFICE+'slide" Target="slides/slide1.xml"/></Relationships>','relationship_policy']
+ ]){
+  const e=valid();e[i][1]=e[i][1].replace(from,to);await assert.rejects(preflightPptxOpc(zip(e)),new RegExp('pptx_opc_'+reason));
+ }
+});
+test('SAX parser rejects malformed, DTD, undeclared entities, namespace errors and depth limits',()=>{
+ const parse=xml=>makeServerXmlParser()(new TextEncoder().encode(xml));
+ const doc=parse('<?xml version="1.0" encoding="UTF-8"?><a xmlns="urn:root"><b id="x&amp;y" xmlns:q="urn:q" q:id="other"/></a>');
+ assert.equal(doc.documentElement.namespaceURI,'urn:root');assert.equal(doc.documentElement.children[0].getAttribute('id'),'x&y');
+ for(const xml of ['<a><b></a>','<p:a/>','<a>&unknown;</a>','<a a="1" a="2"/>','<a/><b/>','<!DOCTYPE a><a/>','<?other x?><a/>','<a>'.repeat(XML_LIMITS.depth+1)+'</a>'.repeat(XML_LIMITS.depth+1)])assert.throws(()=>parse(xml));
 });

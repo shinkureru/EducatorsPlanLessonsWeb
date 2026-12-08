@@ -48,3 +48,6 @@ B5.4a 專用 CI 48053746415 成功；npm ci/audit 日誌 0 vulnerabilities，四
 
 ## C1a 共用封裝與伺服器原檔預檢
 B5.4b 專用 CI 48054325622 成功，workspace 48054325603 初查仍執行；B5.4a workspace 48053746449 成功。封裝驗證移至 src/lib/pptxEnvelope.mjs 單一來源，CI 複製到隔離 vendor，Node 測試直接引用共用模組。新增 worker/pptx-preflight.mjs，先用 10 MiB 原檔、256 parts、16 MiB 展開、2 MiB XML/嵌套工作簿及 64 KiB 印表機保守限制，進行 CRC/解壓與 XML 宣告篩檢、主動 part 名稱拒絕；標記未解析的 opaque parts。回報固定 eligibleForStorage:false，沒有接入 POST、D1、R2、備份或正式 UI。原始附件上傳仍不接受 PPTX。Node 單元與合成檔驗收已加入；真正 Workers runtime/CPU/記憶體、完整 XML parser/OPC、嵌套內容政策、備份及 schema 尚未驗證。原型本地手動建置需將 src/lib/pptxEnvelope.mjs 複製至 docs/spikes/vendor/pptx-envelope.mjs。新 CI 待確認。
+
+## C1b.1 共用 OPC 與伺服器 SAX 解析
+C1a 專用 CI 48054863985 成功；workspace 48054864093 初查執行中。將原瀏覽器 OPC 政策抽至 src/lib/pptxOpcPolicy.mjs，由 browser DOMParser 或 Worker saxes adapter 提供 root/direct children；共同檢查主文件 MIME/namespace、外部/缺失/重複關聯與印表機政策。Worker namespace-aware SAX 全文解析、不建完整 DOM、拒絕 DTD/PI/非 UTF-8/不合法 XML；2 MiB/part、64 depth、50k elements/part、150k/archive、128 attrs、4096 direct children。固定 saxes 6.0.0 與 xmlchars 2.2.0 lock integrity 參照公開 lockfile，CI npm ci 尚待驗證（本地 npm registry DNS 無法連接）。Node 單元及正常合成/七種負向測試已加入，不是完整 OOXML schema 驗證；opaque xlsx/印表機內部資料未解析、Workers 實際 runtime/資源未驗證。回報 eligibleForStorage:false，未改 API/D1/R2/備份/UI。手動 spike build 複製 src/lib/pptxEnvelope.mjs 與 pptxOpcPolicy.mjs 至 vendor；仍不得開放私人檔案。新版 CI 待確認。

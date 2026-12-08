@@ -31,3 +31,5 @@ B5.3b 專用 CI 48052857036 成功，實際截圖人工發現中文缺字與雙�
 B5.4a 專用 CI 48053746415 成功：獨立 lockfile npm ci/audit 與四個文字像素檢查通過。B5.4b 新增隔離 iframe 實際鍵盤、手機 CDP 觸控、全螢幕前後新鮮幾何交叉驗收；待 CI。C 階段拆成 C1 原檔安全驗證與附件儲存（先不啟用渲染）、C2 閱讀器與 PDF 備援；正式開放仍需 server-side 驗證、嵌入物件政策、專用隔離 origin 及人工批准。
 
 B5.4b 專用 CI 48054325622 成功；C1a 開始主專案的共用 ZIP 與 Worker 原檔預檢，新增 Node/合成檔測試。僅 archive-only、eligibleForStorage:false；未接上 API 或儲存。C1b 需採用可審查的伺服器 XML parser、OPC/嵌入政策及本地 Workers runtime 資源驗收，C1c 再同步 D1 MIME、API、前端及備份/還原。正式部署依舊人工批准，C2 渲染仍需獨立 origin/相容性及安全驗收。
+
+C1a 專用 CI 48054863985 成功。C1b.1 共用 OPC policy、固定 saxes 解析器、Worker XML 限額及語意測試已提交；待 npm ci/CI。尚未完成 Workers runtime、嵌套 workbook、內容類型完整 allowlist 及安全審查；eligibleForStorage:false。下一批 C1b.2 本地 Workers 執行與嵌入物件政策，C1c 仍需同步附件 API/D1/R2/備份及 UI。手機唯讀、正式部署人工批准不變。

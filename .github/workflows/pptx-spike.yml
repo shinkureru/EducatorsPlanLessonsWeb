@@ -4,7 +4,10 @@ on:
     paths:
       - 'docs/spikes/**'
       - 'src/lib/pptxEnvelope.mjs'
-      - 'worker/pptx-preflight.mjs'
+      - 'src/lib/pptxOpcPolicy.mjs'
+      - 'worker/pptx*.mjs'
+      - 'package.json'
+      - 'package-lock.json'
       - 'tests/pptx*.test.mjs'
       - '.github/workflows/pptx-spike.yml'
   workflow_dispatch:
@@ -50,12 +53,14 @@ jobs:
           ./node_modules/.bin/esbuild entry.mjs --bundle --format=esm --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js"
           cp node_modules/@meshesha/pptxjs/dist/pptxjs.css "$GITHUB_WORKSPACE/docs/spikes/vendor/"
           mkdir -p vendor
-          cp "$GITHUB_WORKSPACE/src/lib/pptxEnvelope.mjs" vendor/pptx-envelope.mjs
-          cp vendor/pptx-envelope.mjs "$GITHUB_WORKSPACE/docs/spikes/vendor/pptx-envelope.mjs"
+          cp "$GITHUB_WORKSPACE/src/lib/pptxEnvelope.mjs" "$GITHUB_WORKSPACE/src/lib/pptxOpcPolicy.mjs" vendor/
+          cp vendor/pptxEnvelope.mjs vendor/pptxOpcPolicy.mjs "$GITHUB_WORKSPACE/docs/spikes/vendor/"
           cp "$GITHUB_WORKSPACE/docs/spikes/isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-opc.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-envelope.mjs" .
           ./node_modules/.bin/esbuild isolated-child.mjs --bundle --format=iife --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/isolated-child.js"
           node "$GITHUB_WORKSPACE/docs/spikes/build-isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/vendor"
           gzip -c "$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js" | wc -c
+      - name: Install locked workspace XML parser
+        run: npm ci --ignore-scripts
       - name: Envelope negative and positive regression
         run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs
       - name: Original file archive preflight on generated decks

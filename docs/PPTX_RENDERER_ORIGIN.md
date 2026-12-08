@@ -20,3 +20,5 @@ C2b.3：C2b.1 專項 48185461706 已成功；C2b.2 專項 48185720901 已成功�
 
 ## C2c.1 教材庫 PDF 備援與原檔下載
 PR #71 已合併 main 70ec2d4，48186052891/48186052884 雙綠（18/18、152/152）。C2c.1 在真正教材 reader 提供唯一同名 ready PDF 捷徑，僅同一教材附件、NFC stem exact（副檔名不分大小寫），任何重複/未完成不猜配對，保留獨立 PDF tile，提示需核對版本。不是自動轉換/內容一致性確認，不嵌入 PDF 或私人 PPTX。原檔下載與 ZIP export 共用有界串流（既有 10 MiB、MIME、精確長度、owner/account pin），超長中止、連線狀態變更不發起下載。新增 unit 與 mock Chromium 同名 PDF 上下載及含 PPTX/PDF 的 ZIP v4 還原，四尺寸，待 CI。正式 renderer domain/實際 staging、安全核准仍是私人播放阻礙，production PPTX off，不改 schema/API/deploy。
+
+C2c.2：原檔按鈕依目前教材與 server capability（確認前、off 或失敗均關閉；ready PDF 不受 PPTX 開關限制），編輯器亦同。新增 Chromium 錯誤 Content-Length 不產生下載、off 仍明確下載同名 PDF、還原後重新開啟新教材確認獨立配對。合併界線：正式教材庫安全下載 UX 與混合 ZIP v4 回歸，仍無私人渲染、轉檔或正式 PPTX 啟用。待同 SHA 雙綠。

@@ -9,7 +9,7 @@ import {PPTX_MEDIA_TYPE as mime} from '../src/lib/attachmentPolicy.mjs';
 import {openZip} from '../src/lib/zip.mjs';
 const root=resolve('dist'),rid='00000000-0000-4000-8000-000000000001',fid='00000000-0000-4000-8000-000000000002';
 const bytes=Uint8Array.of(80,75,3,4,12,34,56,78),pdfBytes=new TextEncoder().encode('%PDF-1.4\n%%EOF\n'),account='a'.repeat(64);
-let mode='off',files=[],uploadCount=0,verifyCount=0,createdCount=0,downloads=0;
+let mode='off',files=[],uploadCount=0,verifyCount=0,createdCount=0,downloads=0,badPdfLength=false;
 const original={id:rid,kind:'material',title_md:'合成簡報教材',body_md:'## 使用說明',category_md:'國語',tags_md:'',url:'',favorite:0,lesson_id:null,revision:1};
 const resources=new Map([[rid,original]]),category={names:['國語'],revision:1};
 const response=(res,value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
@@ -45,7 +45,7 @@ const server=createServer(async(req,res)=>{
     }
     const stored=files.find(f=>f.id===id);
     if(m==='GET'&&stored&&(stored.media_type==='application/pdf'||mode!=='off')){
-     const data=stored.media_type===mime?bytes:pdfBytes;downloads++;res.writeHead(200,{'Content-Type':stored.media_type,'Content-Length':data.length,'Content-Disposition':'attachment; filename=fixture'});return res.end(data);
+     const data=stored.media_type===mime?bytes:pdfBytes;downloads++;res.writeHead(200,{'Content-Type':stored.media_type,'Content-Length':data.length+(badPdfLength&&stored.media_type==='application/pdf'?1:0),'Content-Disposition':'attachment; filename=fixture'});return res.end(data);
     }
     return response(res,{error:'unsupported_file'},415);
    }
@@ -96,13 +96,22 @@ try{
  await navigate('/resources');await click('main .lesson-row');await until(()=>visible('.presentation-fallback button'),'same-name PDF shortcut');
  assert.equal(downloads,0,'matching metadata does not fetch files');
  await ev('(()=>{window.__qaOriginal=null;HTMLAnchorElement.prototype.click=function(){fetch(this.href).then(r=>r.arrayBuffer()).then(b=>window.__qaOriginal={name:this.download,bytes:Array.from(new Uint8Array(b))});};})()');
+ // Header length mismatch must fail before creating any download URL.
+ badPdfLength=true;await click('.presentation-fallback button');await until(()=>visible('main .reader-panel [role=alert]'),'invalid PDF transfer');
+ assert.equal(await ev('window.__qaOriginal'),null);badPdfLength=false;
  await click('.presentation-fallback button');await until(()=>ev('!!window.__qaOriginal'),'explicit PDF download');
  assert.deepEqual(await ev('window.__qaOriginal'),{name:'合成簡報.pdf',bytes:[...pdfBytes]});
  await until(()=>ev('!document.querySelector(".presentation-fallback button").disabled'));
- assert.equal(downloads,1);
+ assert.equal(downloads,2);
  assert.equal(await ev('document.querySelectorAll("iframe,object,embed").length'),0);
  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth+1'),true);}
- console.log('PPTX_PDF_FALLBACK passed: explicit matching PDF download, no implicit retrieval, four viewports');
+ // Even an accidentally disabled PPTX environment must leave its independent PDF readable.
+ mode='off';await navigate('/resources');await click('main .lesson-row');await until(()=>visible('.presentation-fallback button'),'PDF remains available when PPTX is off');
+ await until(()=>ev('document.querySelector(".presentation-attachment .attachment-row button").disabled&&document.querySelector(".presentation-fallback").textContent.includes("原檔下載目前未開放")'));
+ await ev('(()=>{window.__qaOriginal=null;HTMLAnchorElement.prototype.click=function(){fetch(this.href).then(r=>r.arrayBuffer()).then(b=>window.__qaOriginal={name:this.download,bytes:Array.from(new Uint8Array(b))});};})()');
+ await click('.presentation-fallback button');await until(()=>ev('!!window.__qaOriginal'),'off mode PDF download');assert.deepEqual(await ev('window.__qaOriginal'),{name:'合成簡報.pdf',bytes:[...pdfBytes]});
+ assert.equal(downloads,3);
+ console.log('PPTX_PDF_FALLBACK passed: explicit matching PDF download, bad-length refusal, disabled PPTX still permits PDF, four viewports');
  mode='read-only';await navigate('/settings');await until(()=>visible('.backup-panel'),'backup panel');
  await ev('(()=>{window.__qaZip=null;HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith(".zip")){fetch(this.href).then(r=>r.arrayBuffer()).then(b=>window.__qaZip=Array.from(new Uint8Array(b)));}};})()');
  await click('.backup-panel .lesson-actions .primary');
@@ -119,5 +128,9 @@ try{
  await until(()=>uploadCount===4&&createdCount===1,'restore writes');
  await until(()=>ev('document.querySelector(".backup-panel")?.textContent.includes("已確認還原 3 項")'),'restore completion');
  assert.equal(verifyCount,3,'export + inspect + revalidate before writes');assert.equal(files.length,4);assert.notEqual(files[2].resource_id,rid);assert.equal(files[2].filename,files[0].filename);assert.equal(files[3].filename,files[1].filename);
+ // Reopen only the restored resource; no cross-resource inference or remapping of original IDs.
+ const restored=files[2].resource_id;assert.equal(files[3].resource_id,restored);
+ await navigate('/resources');await click('main .lesson-row[data-record-id="'+restored+'"]');await until(()=>visible('.presentation-fallback button'),'restored PDF shortcut');
+ assert.equal(await ev('document.querySelectorAll(".presentation-fallback button").length'),1);
  console.log('PPTX_CLIENT_SMOKE passed: disabled picker, enabled upload MIME normalization, original-only tile, read-only v4 export/blocked restore, enabled confirmed restore, byte roundtrip');
 }finally{ws?.close();chrome.kill();server.closeAllConnections();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

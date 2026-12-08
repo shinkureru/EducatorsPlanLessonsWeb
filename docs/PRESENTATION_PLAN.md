@@ -75,3 +75,5 @@ C2b.2：四尺寸 touch/keyboard、geometry/fullscreen、取消讀取與 late-fr
 C2b.3：真實截圖回饋修正 portrait 空白，依比例縮高 dialog、iframe 居中，中心/高度驗收。C2b.1/2 專項通過，最新 CI 待確認。
 
 PR #71 已合併 70ec2d4，雙綠。C2c.1 真正教材庫同名 PDF 備援捷徑（不自動轉換/渲染，唯一同教材 ready、核對版本），有界原檔下載/ZIP export，混合 v4 與四尺寸 mock 測試，待 CI。私人 renderer/staging 尚待人工，正式 PPTX off。
+
+C2c.2：依 capability 關閉 PPTX 原檔按鈕但保留 PDF 下載；錯誤長度拒絕及還原副本配對驗收。PR #72 合併後仍須實際 staging 與獨立 renderer 網域/安全批准才能啟用私人播放。非 PDF viewer 或自動轉檔。

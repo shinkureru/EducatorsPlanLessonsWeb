@@ -34,7 +34,7 @@ full.onclick=async()=>{
 document.addEventListener('fullscreenchange',update);
 open.onclick=async()=>{
  dispose();open.disabled=true;close.disabled=false;status.textContent='準備隔離簡報…';
- const frame=document.createElement('iframe');frame.title='唯讀隔離簡報';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('allow','fullscreen');frame.allowFullscreen=true;
+ const frame=document.createElement('iframe');frame.title='唯讀隔離簡報';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
  const s={frame,controller:new AbortController(),port:null,timer:null,commandTimer:null,ready:false,pending:false,index:0,count:0};session=s;
  s.timer=setTimeout(()=>fail(s),15000);
  try{
@@ -60,7 +60,7 @@ open.onclick=async()=>{
    // Opaque sandbox origins require "*"; target is this iframe only, no credentials or other data.
    frame.contentWindow.postMessage({type:'load-synthetic',data},'*',[channel.port2,data]);
   },{once:true});
-  frame.src='./vendor/isolated-child.html';host.append(frame);
+  frame.src=host.dataset.rendererUrl||'./vendor/isolated-child.html';host.append(frame);
  }catch{fail(s);}
 };
 close.onclick=()=>{dispose();status.textContent='已關閉';};

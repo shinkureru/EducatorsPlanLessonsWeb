@@ -558,3 +558,6 @@ C1c.4b：PR #69 合併前加入 Chromium mock API 量測/取消/報告與四尺�
 C1c.4b.1：48069318372 Demo linked-create 舊逾時；Planner retained list loading 時 shortcut disabled，舊測試只等 visible。改等 active/enabled/non-inert 並驗證第二次 linked lesson；未改產品/門檻，待 final CI 證實。擴充專用 CI paths，PR #69 仍待人工合併。
 
 C1c.4b.2：5613da7 Verify 48070599142 失敗原因為測試 helper clickCourseCreate 未被插入，非產品或 PPTX 錯誤。按實際行補定義、保留兩呼叫點與驗收門檻；最新雙 CI 待確認。3f16624 完整 Verify 48070199558 已通過 146/146 及 staging probe。PR #69 不可在紅燈時 Merge。
+
+## 2026-12-08｜PR #69 已合併，C2a.1 專用 renderer origin
+main 42701b53f75fec682bf68d4c06493145ccc7fd58，48071992879/48071992911 雙綠。新分支 feat/pptx-renderer-origin 建立 exact origin、合成 SHA、CSP header 與兩本地 origin 播放回歸。待 CI；仍只合成檔，production off、無正式網域/部署。C1c.4 實際 Staging 登入/資源/相容性尚待人工，不視為完成。詳 PPTX_RENDERER_ORIGIN.md。

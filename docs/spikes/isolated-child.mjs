@@ -2,11 +2,17 @@ import {PptxViewer} from '@meshesha/pptxjs';
 import {verifySyntheticOpc} from './pptx-opc.mjs';
 const host=document.querySelector('#stage'),status=document.querySelector('#status');
 let started=false,viewer;
+const parentOrigin='__PPTX_TRUSTED_PARENT_ORIGIN__';
+const fixtureHashes='__PPTX_SYNTHETIC_HASHES__';
 const denied=fn=>{try{fn();return false;}catch(e){return e.name==='SecurityError';}};
 window.addEventListener('message',async e=>{
- if(started||e.source!==window.parent||e.origin!==new URL(location.href).origin||e.data?.type!=='load-synthetic'||e.ports.length!==1||!(e.data.data instanceof ArrayBuffer)||e.data.data.byteLength>1024*1024)return;
+ if(started||e.source!==window.parent||e.origin!==(parentOrigin.startsWith('__')?new URL(location.href).origin:parentOrigin)||e.data?.type!=='load-synthetic'||e.ports.length!==1||!(e.data.data instanceof ArrayBuffer)||e.data.data.byteLength>1024*1024)return;
  started=true;const port=e.ports[0];
  try{
+  if(!fixtureHashes.startsWith('__')){
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',e.data.data)),b=>b.toString(16).padStart(2,'0')).join('');
+   if(!fixtureHashes.split(',').includes(hash))throw Error('synthetic_fixture_only');
+  }
   const probes={parent:denied(()=>window.parent.document.body),storage:denied(()=>localStorage.getItem('synthetic-probe')),cookie:denied(()=>document.cookie),network:false};
   try{await fetch(new URL('../synthetic-network-probe',location.href),{credentials:'omit'});}catch{probes.network=true;}
   if(!Object.values(probes).every(Boolean))throw Error('isolation');

@@ -5,12 +5,27 @@ import {mkdtempSync,readFileSync,rmSync,existsSync,mkdirSync,writeFileSync} from
 import {tmpdir} from 'node:os';
 import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {crossOriginRenderer} from './cross-origin-renderer.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
-const requests=[];
-const server=createServer((req,res)=>{requests.push(req.url);try{const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
+const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc;
+const server=createServer((req,res)=>{requests.push(req.url);try{
+ if(req.url.split('?')[0]==='/cross-origin-player.html'){
+  const html=readFileSync(join(root,'isolated-player.html'),'utf8').replace("frame-src 'self'","frame-src "+rendererOrigin).replace('id="frameHost"','id="frameHost" data-renderer-url="'+rendererOrigin+'/renderer.html"');
+  res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end(html);
+ }
+ const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
+const renderer=createServer((req,res)=>{
+ rendererRequests.push({path:req.url,cookie:!!req.headers.cookie,referer:!!req.headers.referer});
+ if(req.url!=='/renderer.html'){res.writeHead(404);return res.end();}
+ res.writeHead(200,rendererDoc.headers);res.end(rendererDoc.html);
+});
+await new Promise(r=>renderer.listen(0,'127.0.0.1',r));
+rendererOrigin='http://127.0.0.1:'+renderer.address().port;
+rendererDoc=crossOriginRenderer({script:readFileSync(join(root,'vendor/isolated-child.js'),'utf8'),css:readFileSync(join(root,'vendor/pptxjs.css'),'utf8'),parentOrigin:origin,rendererOrigin,local:true,hashes:['zh-teaching','zh-teaching-4x3'].map(n=>createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex'))});
 const evidence=join(root,'evidence');mkdirSync(evidence,{recursive:true});
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
 let ws,seq=0;const pending=new Map(),external=[],errors=[];
@@ -21,7 +36,7 @@ try{
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/'))external.push(url);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html')external.push(url);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
  const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
@@ -146,7 +161,22 @@ try{
   }
  }
  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+ for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
+  await cdp('Page.navigate',{url:origin+'/cross-origin-player.html?fixture='+fixture});
+  await until(()=>ev("document.readyState==='complete'&&location.pathname==='/cross-origin-player.html'&&location.search.includes("+JSON.stringify(fixture)+")&&!!document.querySelector('#open')"));
+  await clickAt('#open');
+  await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'&&document.querySelector('#frameHost').dataset.fits==='true'"),15000,'separate origin playback');
+  assert.equal(await ev("new URL(document.querySelector('iframe').src).origin!==location.origin&&document.querySelector('iframe').contentDocument===null"),true);
+  await isolatedGeometry(fixture.endsWith('4x3')?4/3:16/9,'cross origin '+width);
+  await clickAt('#next');await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#next').disabled"),3000,'cross origin navigation');
+  await capture('cross-origin-player-'+width);
+  await clickAt('#close');assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+ }
+ assert.equal(rendererRequests.length,2,'only renderer document requests');
+ assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
+ console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
  console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, desktop/mobile navigation and repeated open/close');
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
-}finally{ws?.close();chrome.kill();server.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}
+}finally{ws?.close();chrome.kill();server.close();renderer.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

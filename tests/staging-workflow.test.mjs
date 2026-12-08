@@ -17,3 +17,11 @@ test('staging workflow defaults to read-only check, every remote write requires 
 });
 
 test('staging original mode defaults off and stays outside production workflow',()=>{const staging=readFileSync(new URL('../.github/workflows/staging.yml',import.meta.url),'utf8'),production=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');assert.match(staging,/pptx_originals:[\s\S]*?options: \[off, read-only, enabled\][\s\S]*?default: 'off'/);assert.doesNotMatch(production,/PPTX_ORIGINALS|pptx_originals/);});
+
+test('off deployment needs explicit empty-PPTX confirmation before remote operations',()=>{
+ const wf=readFileSync(new URL('../.github/workflows/staging.yml',import.meta.url),'utf8');
+ assert.match(wf,/pptx_off_confirmed:[\s\S]*?type: boolean[\s\S]*?default: false/);
+ const steps=wf.split(/\n      - /).slice(1),guard=steps.find(s=>s.includes('Guard PPTX off deployment'));
+ assert.ok(guard);assert.match(guard,/inputs\.operation == 'deploy' && inputs\.pptx_originals == 'off'/);assert.match(guard,/inputs\.pptx_off_confirmed/);assert.match(guard,/exit 1/);
+ assert.ok(steps.indexOf(guard)<steps.findIndex(s=>s.includes('wrangler d1 migrations apply')));
+});

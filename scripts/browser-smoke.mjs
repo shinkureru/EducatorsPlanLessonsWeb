@@ -13,6 +13,7 @@ const staging=process.argv.includes('--staging'),demo=process.argv.includes('--d
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
 let analyticsFault=false;const categoryQueries=[],courseQueries=[];
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
+let probeMode='off',probeOutcome='accepted',probePosts=0,probeCancelled=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
@@ -25,6 +26,22 @@ const server=createServer((req,res)=>{
  if(path.startsWith('/api/')){
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
+  if(staging&&path==='/api/attachment-capabilities'){
+   res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({pptxUpload:probeMode==='enabled',pptxDownload:probeMode!=='off'}));
+  }
+  if(staging&&path==='/api/pptx/preflight'&&req.method==='POST'){
+   probePosts++;const chunks=[];
+   req.on('data',c=>chunks.push(c));req.on('end',()=>{
+    assert.equal(req.headers['content-type'],'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    assert.deepEqual(Buffer.concat(chunks),Buffer.from([80,75,3,4]));
+    if(probeOutcome==='hold'){
+     const timer=setTimeout(()=>{if(!res.destroyed){res.writeHead(503,{'Content-Type':'application/json'});res.end('{}');}},10000);
+     res.on('close',()=>{clearTimeout(timer);if(!res.writableEnded)probeCancelled++;});return;
+    }
+    res.writeHead(probeOutcome==='accepted'?200:415,{'Content-Type':'application/json'});
+    return res.end(JSON.stringify(probeOutcome==='accepted'?{valid:true,private:'must-not-export'}:{error:'pptx_unsupported'}));
+   });return;
+  }
   // Deliberately hold a selected GET until the browser cancels it; timeout prevents a stuck server on failure.
   if(heldSearch&&path==='/api/lessons'&&req.method==='GET'&&parsed.searchParams.get('q')===heldSearch){
    const q=heldSearch;heldSearchStarts.push(q);const timer=setTimeout(()=>{if(!res.destroyed){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'test_hold_timeout'}));}},10000);
@@ -70,6 +87,27 @@ try{
  await cdp('Page.enable');await cdp('Network.enable');await cdp('Network.setCacheDisabled',{cacheDisabled:true});
  if(staging){
   await size(390,844);await cdp('Page.navigate',{url:url+'settings'});await until(()=>visible('.staging-metrics'));assert.equal(await visible('.staging-banner'),true);assert.equal(await visible('.demo-banner:not(.staging-banner)'),false);await click('.staging-metrics .primary');await until(()=>visible('.staging-metrics tbody tr'),40000);assert.equal(await ev("document.querySelectorAll('.staging-metrics tbody tr').length"),5);assert.equal(await ev("document.querySelector('.staging-metrics').innerText.includes("+JSON.stringify('版本：'+packageInfo.version)+")"),true,'report version matches package');assert.equal(writes.length,0);await overflow();console.log('STAGING_METRICS passed: isolated banner, authenticated read-only report, five targets, no writes');
+  const probe='[aria-label="PPTX 原檔預檢量測"]';
+  await until(()=>visible(probe));
+  const pick=()=>ev(`(()=>{const p=document.querySelector(${JSON.stringify(probe+' input[type=file]')}),t=new DataTransfer();t.items.add(new File([new Uint8Array([80,75,3,4])],"private-synthetic-name.pptx"));p.files=t.files;p.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  const status=message=>ev(`document.querySelector(${JSON.stringify(probe+' [role=status]')})?.textContent.includes(${JSON.stringify(message)})`);
+  const error=message=>ev(`document.querySelector(${JSON.stringify(probe+' [role=alert]')})?.textContent.includes(${JSON.stringify(message)})`);
+  await pick();await until(()=>error('尚未開啟'));assert.equal(probePosts,0);
+  probeMode='read-only';await pick();await until(()=>status('預檢通過'));assert.equal(probePosts,1);
+  await ev("(()=>{window.__probeReport=null;HTMLAnchorElement.prototype.click=function(){if(this.download==='staging-pptx-preflight.json')fetch(this.href).then(r=>r.json()).then(r=>window.__probeReport=r);};})()");
+  await click(probe+' .lesson-actions button:last-child');await until(()=>ev('!!window.__probeReport'));
+  const report=await ev('window.__probeReport');
+  assert.deepEqual(Object.keys(report).sort(),['recordedAt','result','version']);
+  assert.deepEqual(Object.keys(report.result).sort(),['bytes','elapsedMs','httpStatus','mode','outcome']);
+  assert.equal(report.result.bytes,4);assert.equal(report.result.mode,'read-only');assert.equal(report.result.outcome,'accepted');assert.equal(report.result.httpStatus,200);
+  assert.equal(JSON.stringify(report).includes('private'),false);assert.equal(JSON.stringify(report).includes(account),false);
+  probeMode='enabled';probeOutcome='rejected';await pick();await until(()=>status('文件規格不支援'));assert.equal(probePosts,2);
+  probeOutcome='hold';await pick();await until(()=>probePosts===3);await click(probe+' .lesson-actions button:last-child');await until(()=>error('取消'));await until(()=>probeCancelled===1);
+  assert.equal(await ev(`document.querySelectorAll(${JSON.stringify(probe+' .lesson-actions button')}).length`),1,'cancel clears report and action');
+  probeOutcome='accepted';await pick();await until(()=>status('預檢通過'));assert.equal(probePosts,4);
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();assert.equal(await visible(probe),true);}
+  assert.deepEqual(writes.map(w=>[w.method,w.path]),Array(4).fill(['POST','/api/pptx/preflight']));
+  console.log('STAGING_PPTX_PROBE passed: disabled without upload, read-only report allowlist, rejection, cancel, retry, four viewports, no storage writes');
  }else if(demo){
   await size(390,844);
   await cdp('Page.navigate',{url});await until(()=>fontVisible(['ready']));await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
@@ -718,7 +756,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await openSample();
   assert.equal(await titleText(),'高三專題閱讀與研究｜校園公共空間的多元觀點','demo refresh resets sample data');
   console.log('Demo reset verified after a new document: edited title discarded, original fixture restored');
-  await route('/settings');await until(()=>visible('.category-form input'));assert.equal(await hasCategory('跨領域研習'),false,'demo category changes reset on refresh');assert.equal(await hasCategory('高三國語文'),true,'demo category fixture restored');
+  await route('/settings');await until(()=>visible('.category-form input'));assert.equal(await visible('[aria-label="PPTX 原檔預檢量測"]'),false,'Demo never exposes staging diagnostics');assert.equal(await hasCategory('跨領域研習'),false,'demo category changes reset on refresh');assert.equal(await hasCategory('高三國語文'),true,'demo category fixture restored');
   // Fresh demo data: the second lesson has no linked material or worksheet. Create one planned occurrence in the Taiwan window.
   await route('/calendar');await until(()=>visible('.calendar-grid'));await textButton('新增課程');await until(()=>visible('dialog.edit-dialog[open]'));await setText('dialog[open] textarea[aria-label="課程標題"]','關聯捷徑測試課程');
   await click('dialog[open] .editor-meta summary');await until(()=>visible('dialog[open] input[type=date]'));
@@ -727,13 +765,21 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await until(()=>ev("Array.from(document.querySelectorAll('dialog.edit-dialog[open] select')).some(s=>!s.disabled&&Array.from(s.options).some(o=>o.value==='00000000-0000-4000-8000-000000000102'))"));
   await ev(`(()=>{const d=document.querySelector('dialog.edit-dialog[open] input[type=date]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(d,${JSON.stringify(courseRange().from)});d.dispatchEvent(new Event('input',{bubbles:true}));d.dispatchEvent(new Event('change',{bubbles:true}));const s=Array.from(document.querySelectorAll('dialog.edit-dialog[open] select')).find(s=>Array.from(s.options).some(o=>o.value===${JSON.stringify(linkedId)}));Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,${JSON.stringify(linkedId)});s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await until(async()=>await linkedValue()===linkedId);await textButton('儲存','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
+   // Retained rows can be visible while a new read temporarily disables the shortcut.
+   async function clickCourseCreate(path,label){
+    const selector='.course-action-row .course-create';
+    await until(()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});return document.querySelector('main')?.dataset.route==='/calendar'&&!!b?.getClientRects().length&&!b.disabled&&!b.closest('[inert]');})()`));
+    assert.equal(await ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(!b||!b.getClientRects().length||b.disabled||b.closest('[inert]'))return false;b.click();return true;})()`),true,'enabled course shortcut');
+    await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
+    await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));
+   }
   for(const [filter,path,label] of [['material','/resources','教材標題'],['worksheet','/worksheets','學習單／活動標題']]){
    await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));
    for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-   await size(390,844);await click('.course-action-row .course-create');await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));
+   await size(390,844);await clickCourseCreate(path,label);
    assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] [role=status]')?.textContent.includes('尚未儲存')"),true);
    await click('dialog[open] .editor-meta summary');await until(async()=>await linkedValue()===linkedId);
-   if(filter==='material'){await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));await click('.course-action-row .course-create');await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));}
+   if(filter==='material'){await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));await clickCourseCreate(path,label);await click('dialog[open] .editor-meta summary');await until(async()=>await linkedValue()===linkedId);}
    await setText('dialog[open] textarea[aria-label="'+label+'"]','關聯捷徑測試'+filter);await textButton('儲存','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
    await route('/');await until(async()=>await coverageCount('total')>=1&&await coverageCount(filter)===0);assert.equal(await ev("location.hash==='#/'||location.hash==='#'"),true);
   }

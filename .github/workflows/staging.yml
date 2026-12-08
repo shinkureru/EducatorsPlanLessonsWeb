@@ -20,6 +20,11 @@ on:
         options: [off, read-only, enabled]
         default: 'off'
         required: true
+      pptx_off_confirmed:
+        description: 'For deploy with PPTX off: confirm staging has no existing PPTX attachments (including bootstrap)'
+        type: boolean
+        default: false
+        required: true
       access_confirmed:
         description: 'Staging only: verify exact Worker All traffic, Google-only policy, private bucket, separate token and secrets'
         type: boolean
@@ -56,6 +61,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Guard PPTX off deployment
+        if: inputs.operation == 'deploy' && inputs.pptx_originals == 'off'
+        env:
+          PPTX_OFF_CONFIRMED: ${{ inputs.pptx_off_confirmed }}
+        run: |
+          if [ "$PPTX_OFF_CONFIRMED" != true ]; then
+            echo 'Refusing off deployment without confirmation of zero existing PPTX attachments. Use read-only for rollback.'
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build:staging

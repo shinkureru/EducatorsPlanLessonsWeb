@@ -549,3 +549,12 @@ C1c.3d/e：前端 server capability、PPTX 原檔上傳/下載、無預覽、v4 
 C1c.3f：3d/e workspace 單元通過但 TS2345，已補 JSDoc；JPEG 3b/c 負向初敗已修正常 EXIF/ICC profile。新增真實 router/local bindings QA 及 staging 人工模式 default off；正式仍 off，未部署，待 final CI 與實際 staging/安全驗收。
 
 PR #68 checkpoint：新增 Chromium mock API 的原檔選擇/上傳/下載-only/v4 read-only 匯出、拒絕還原、enabled 還原流程驗收，staging mode 測試。正式 production 不啟用；合併後先人工確認 staging check/deploy 與實際資源、安全及相容性，才另 PR 啟用 production。CI 待確認，無自動部署。
+
+## 2026-12-08｜PR #68 已合併；C1c.4a staging 驗收準備
+main ed1b4a59cf978a84e2520ba4de4032c3c4bcfea5，48065882799/48065882811 雙綠。新分支 feat/pptx-staging-acceptance，staging-only 預檢量測、五合成樣本 SHA256 artifact、匿名 endpoints 驗證、操作手冊 PPTX_STAGING_ACCEPTANCE.md。待 CI；無實際 staging JWT/CPU/記憶體/部署、production 仍 off。管理者需核准 staging check/deploy 與實測，正式啟用另 PR。
+
+C1c.4b：PR #69 合併前加入 Chromium mock API 量測/取消/報告與四尺寸、匿名 POST denial、off 部署人工零 PPTX 確認。C1c.4a 專項 48069318298 成功，合成包 artifact 16170748428。實際 Staging 未驗收，待 final CI、人工 merge/check/deploy；production off。
+
+C1c.4b.1：48069318372 Demo linked-create 舊逾時；Planner retained list loading 時 shortcut disabled，舊測試只等 visible。改等 active/enabled/non-inert 並驗證第二次 linked lesson；未改產品/門檻，待 final CI 證實。擴充專用 CI paths，PR #69 仍待人工合併。
+
+C1c.4b.2：5613da7 Verify 48070599142 失敗原因為測試 helper clickCourseCreate 未被插入，非產品或 PPTX 錯誤。按實際行補定義、保留兩呼叫點與驗收門檻；最新雙 CI 待確認。3f16624 完整 Verify 48070199558 已通過 146/146 及 staging probe。PR #69 不可在紅燈時 Merge。

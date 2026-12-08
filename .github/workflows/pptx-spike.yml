@@ -37,6 +37,9 @@ jobs:
           printf '%s\n' 'export { PptxViewer } from "@meshesha/pptxjs";' > entry.mjs
           ./node_modules/.bin/esbuild entry.mjs --bundle --format=esm --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js"
           cp node_modules/@meshesha/pptxjs/dist/pptxjs.css "$GITHUB_WORKSPACE/docs/spikes/vendor/"
+          cp "$GITHUB_WORKSPACE/docs/spikes/isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-opc.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-envelope.mjs" .
+          ./node_modules/.bin/esbuild isolated-child.mjs --bundle --format=iife --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/isolated-child.js"
+          node "$GITHUB_WORKSPACE/docs/spikes/build-isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/vendor"
           gzip -c "$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js" | wc -c
       - name: Envelope negative and positive regression
         run: node --test tests/pptx-envelope.test.mjs

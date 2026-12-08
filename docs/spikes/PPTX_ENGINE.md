@@ -33,3 +33,6 @@ B5.1a 專用 CI 48050199632 成功，上一版本 workspace 48049617409 成功�
 
 ## B5.2a 印表機設定相容性
 CI 48050500707：ZIP 4/4 通過，但四個 OPC 負向樣本均提前遭 active_part 拒絕，未實際到達各自目標檢查。本地以 python-pptx 產生正常 deck，確認預設模板含 ppt/printerSettings/printerSettings1.bin（9395 bytes）、標準 printerSettings MIME 與 presentation.xml 的 printerSettings 關聯；上一批一律拒絕 .bin 不相容。僅對精確路徑、單 part 64 KiB、標準 bin Default MIME、presentation.xml 專屬關聯建立例外，其他 .bin 仍拒絕；新增正常包先驗證及三個負向樣本（任意 bin、錯誤 MIME、錯誤關聯）。印表機設定與內嵌 xlsx 仍是未解析的資料，非安全承諾，僅合成原型。新 CI 待確認；渲染隔離及完整 lockfile 未開始。
+
+## B5.3a opaque sandbox 合成播放器
+B5.2a 專用 48051026096 與原站 48051025830 均成功，七種負向樣本及正常檔通過。新增獨立 iframe sandbox=allow-scripts（無 allow-same-origin）、合成檔由 parent 無憑證 fetch 後以 MessageChannel/transferable 傳入；child 自含 bundle、hash CSP、connect-src none、禁止 frame/worker/form，僅回報頁數及固定四項 probe。測試兩次開關、parent DOM/儲存/cookie 讀取受阻、網路探針未抵達伺服器，保留現有直接播放器驗收。iframe 初始 HTML 仍從同一測試 origin 取得，正式版需專用無 cookie/無 API origin、限制導航及訊息協議、檢查 sandbox fullscreen/鍵盤及跨裝置操作；opaque sandbox 不是完整資源用量隔離，不允許私人檔案。完整 lockfile 尚未產生，未變更主站。新 CI 待確認。

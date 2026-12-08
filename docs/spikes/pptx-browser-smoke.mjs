@@ -7,7 +7,8 @@ import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
-const server=createServer((req,res)=>{try{const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
+const requests=[];
+const server=createServer((req,res)=>{requests.push(req.url);try{const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 const evidence=join(root,'evidence');mkdirSync(evidence,{recursive:true});
@@ -85,5 +86,21 @@ try{
   await ev("document.querySelector('#reset').click()");
   console.log(JSON.stringify({fixture,width,height,loadNavigateClearMs:totalMs,reloadMs:Date.now()-reloadStart}));
  }
+ // Opaque sandbox regression, separate from the existing direct viewer tests.
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+ await cdp('Page.navigate',{url:origin+'/isolated-player.html'});
+ await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#open')&&location.pathname.endsWith('/isolated-player.html')"));
+ for(let cycle=0;cycle<2;cycle++){
+  await ev("document.querySelector('#open').click()");
+  await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'"),15000,'opaque sandbox playback and security probes');
+  assert.equal(await ev("document.querySelector('#frameHost').dataset.slideCount"),'3');
+  assert.equal(await ev("document.querySelector('iframe').getAttribute('sandbox')"),'allow-scripts');
+  assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true,'parent cannot read opaque frame');
+  if(cycle===0)await capture('isolated-synthetic-player');
+  await ev("document.querySelector('#close').click()");
+  assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+ }
+ assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
+ console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, two open/close cycles');
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
 }finally{ws?.close();chrome.kill();server.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

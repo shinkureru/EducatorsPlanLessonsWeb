@@ -1,0 +1,27 @@
+import {PptxViewer} from '@meshesha/pptxjs';
+import {verifySyntheticOpc} from './pptx-opc.mjs';
+const host=document.querySelector('#stage'),status=document.querySelector('#status');
+let started=false,viewer;
+const denied=fn=>{try{fn();return false;}catch(e){return e.name==='SecurityError';}};
+window.addEventListener('message',async e=>{
+ if(started||e.source!==window.parent||e.origin!==new URL(location.href).origin||e.data?.type!=='load-synthetic'||e.ports.length!==1||!(e.data.data instanceof ArrayBuffer)||e.data.data.byteLength>1024*1024)return;
+ started=true;const port=e.ports[0];
+ try{
+  const probes={parent:denied(()=>window.parent.document.body),storage:denied(()=>localStorage.getItem('synthetic-probe')),cookie:denied(()=>document.cookie),network:false};
+  try{await fetch(new URL('../synthetic-network-probe',location.href),{credentials:'omit'});}catch{probes.network=true;}
+  if(!Object.values(probes).every(Boolean))throw Error('isolation');
+  await verifySyntheticOpc(new Uint8Array(e.data.data));
+  viewer=new PptxViewer(host,{mode:'slideshow',scale:'contain',keyboard:false,mediaProcess:false,externalMedia:false,limits:{maxUncompressedSize:16*1024*1024,maxEntries:256},slideshow:{autoplay:false,loop:false,transition:'none',nav:true}});
+  await viewer.load(e.data.data);
+  host.focus();status.textContent='唯讀簡報';
+  host.addEventListener('keydown',event=>{
+   if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target.closest('button,input,textarea,select,a,[contenteditable]'))return;
+   const d=['ArrowRight','ArrowDown','PageDown',' '].includes(event.key)?1:['ArrowLeft','ArrowUp','PageUp'].includes(event.key)?-1:0;
+   if(d){event.preventDefault();viewer.goTo(Math.max(0,Math.min(viewer.slideCount-1,viewer.currentIndex+d)));}
+  });
+  let frame=0;const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>viewer?.setOptions({scale:'contain'}));});};
+  document.addEventListener('fullscreenchange',resize);window.addEventListener('resize',resize);
+  window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);viewer?.destroy();viewer=null;port.close();},{once:true});
+  port.postMessage({type:'loaded',count:viewer.slideCount,probes});
+ }catch{viewer?.destroy();status.textContent='無法安全載入合成簡報';port.postMessage({type:'error'});port.close();}
+});

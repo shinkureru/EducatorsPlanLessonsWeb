@@ -579,3 +579,5 @@ C2b.3：專項 48185461706/48185720901 通過，檢視真實 mobile screenshot �
 main 70ec2d4b501f68703688846e74d146ae299e970d，48186052891/48186052884 雙綠。新分支 feat/pptx-pdf-fallback，唯一同教材同名 ready PDF 下載提示、不自動轉檔/渲染；原檔及備份有界讀取、混合 v4 mock Chromium，待 CI。正式私人播放網域、雲端驗收及批准仍缺，不改 production 開關、schema、部署。
 
 C2c.2：依 server capability gate 原檔下載，PDF 獨立；新增傳輸錯誤、off fallback、還原副本配對 Chromium 回歸。PR #72 合併範圍為真實教材庫 PDF 下載備援（非線上 PDF viewer），正式私人播放、雲端驗收與獨立網域仍缺；待最終 CI。
+
+C2c.2a：前兩版 154/154 通過，build lazy CSS 12115 >12000。精簡本批 CSS，不提高預算。PR #72 仍須最新雙 CI 通過才 merge。

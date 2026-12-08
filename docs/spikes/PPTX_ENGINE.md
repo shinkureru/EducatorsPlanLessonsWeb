@@ -21,3 +21,6 @@ CI 48045212658 在 Chromium smoke 第39行等待第一次右鍵翻頁至 index=1
 
 ## B4 畫面證據與全螢幕驗收
 修正後 CI 48045861778 與 Verify 48045861970 均成功。實測合成三頁 1280×800 的載入/翻頁/清除 164ms、重新載入 109ms；390×844 為 118ms/104ms（含自動化操作，非獨立首屏或真機效能）。B4 擴為 16:9/4:3 各自桌機及手機，檢查可見投影片比例與容器幾何、桌面真實滑鼠全螢幕進出，保存每頁及全螢幕 PNG 至 CI artifact（僅合成資料、7 日保留）。固定已觀察 npm tarball integrity 與 fflate 版本，完整 lockfile、安全審核仍待完成。圖表仍僅為含圖表頁面可播放及截圖證據，需人工與 PowerPoint 比對，不能宣稱像素保真。B4 CI 尚待執行確認。
+
+## B5.1 ZIP 封裝預檢
+B4 專用 CI 48047352924 成功（截圖 artifact 16162605505）；原站 Verify 48047353050 首輪 Demo 關聯建立捷徑逾時、第二次同 SHA 通過，不能排除既有偶發問題。新增隔離 JS 封裝預檢：10 MiB 原檔、2048 parts、64 MiB 展開、16 MiB/part、200:1 展開比；只接受初始嚴格 ZIP32 profile，拒絕加密、descriptor、extra、comment、ZIP64、路徑穿越、大小寫重複名稱、重疊/間隙、缺必要 parts；逐 part 串流解壓核對長度及 CRC，合成播放器在 engine.load 前執行。拒絕部分合法 ZIP 變體屬刻意保守，不代表所有 PowerPoint 都能接受。未檢查 XML 語意/DTD/外部關聯/宏/OLE/嵌入 xlsx 或渲染器安全，不可用於接受不可信任 PPTX；尚未接入 Worker、備份或真實檔案。完整 lockfile、XML/OPC 驗證與隔離待下一批。新增 Node 測試及合成 browser regression，CI 尚待確認。

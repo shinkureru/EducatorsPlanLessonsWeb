@@ -37,3 +37,5 @@ C1a 專用 CI 48054863985 成功。C1b.1 共用 OPC policy、固定 saxes 解析
 C1b.1 專用 48055580016、workspace 48055580017 通過。C1b.2 加入受限內嵌圖表 XLSX 驗證、公式與外部關聯負向樣本、無正式 bindings 的本地 Workers runtime 驗收。新 CI 待確認。印表機設定仍 opaque；外層完整 MIME/關聯政策及實際資源驗收未完成。C1c 仍須同步 API/D1/R2/備份/UI，尚未開放私人檔案。
 
 C1b.2 專用 CI 48057361073 成功，local Workers 兩正常與三拒絕案例成功。C1b.3 新增外層 OPC 共用路徑/MIME/根節點/關聯白名單、覆蓋及可達性測試；待新 CI。下一批 C1c 開始附件 schema/資料契約與備份遷移（預設仍關閉 PPTX 上傳），圖片/印表機內容、實際資源與真實文件相容性仍待驗收。
+
+C1b.3 專用 48058157819 成功；C1c.1 實查 schema v7 已可存 PPTX MIME，不需重建或新增 migration，保留 schema gate 7。新增共用附件資料契約、候選/active MIME 分離、Worker/備份共用容量與檔名規則、SQLite 合成資料列及 owner/FK/舊資料保存測試，POST/GET 仍拒絕 PPTX，舊 ZIP v1-v3 拒絕 PPTX。新 CI 待確認。下一批 C1c.2 以 docs/PPTX_ATTACHMENT_CONTRACT.md 為準，設計 v4、同步 API/前端及安全門檻；未改正式資料庫。

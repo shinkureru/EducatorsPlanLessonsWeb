@@ -25,3 +25,13 @@ test('category restore preserves target names, deduplicates exact matches, handl
  assert.equal(planCategoryRestore(manifest,{names:['原有'],revision:2}),null);assert.equal(planCategoryRestore({version:2},{names:[],revision:0}),null);
  assert.throws(()=>planCategoryRestore(m,{names:Array.from({length:100},(_,i)=>String(i)),revision:1}),/restore_category_quota/);
 });
+
+test('v1/v2/v3 backups keep rejecting disabled PPTX candidates and unknown formats',async()=>{
+ const {PPTX_MEDIA_TYPE}=await import('../src/lib/attachmentPolicy.mjs');
+ const bytes=new Uint8Array([80,75,3,4,1,2,3,4]);
+ for(const version of [1,2,3]){
+  const m={...manifest,version,files:[{...manifest.files[0],filename:'簡報.pptx',media_type:PPTX_MEDIA_TYPE,size_bytes:bytes.length}],...(version>=2?{notes:[],history:[]}:{}),...(version===3?{categories:[]}: {})};
+  await assert.rejects(validateBackup(m,await openZip(await zip(m,bytes))),/invalid_backup_manifest/);
+ }
+ const m={...manifest,version:4,notes:[],history:[],categories:[]};await assert.rejects(validateBackup(m,await openZip(await zip(m))),/invalid_backup_manifest/);
+});

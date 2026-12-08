@@ -57,3 +57,6 @@ C1b.1 專用 48055580016 與 workspace 48055580017 均成功。C1b.2 將 ZIP 封
 
 ## C1b.3 外層 OPC 白名單
 C1b.2 專用 CI 48057361073 成功；本地 Worker 正常兩檔 30/16ms，外部關聯/內嵌外部關聯/公式拒絕 7/17/17ms（合成小檔端到端，非 CPU），各 46 parts、42 rels、1 workbook、1 opaque printer。workspace 48057360785 初查執行中。C1b.3 依本地 python-pptx 合成模板 manifest/relationships 建立共同精確 part path、MIME、XML root、source→target relationship allowlist、Default/Override 唯一及覆蓋、根關聯可達性。新增六項 Node 負向案例及三個生成/Worker 負向樣本；未解析媒體本體與印表機內容，不是完整 OOXML schema/防毒或真實檔案相容性。仍 eligibleForStorage:false，新 CI 待確認。下一批 C1c 可開始不啟用上傳的 schema/附件資料契約與備份遷移驗收，不必等待渲染全部完成；開放前仍需資源政策、安全評估及正式批准。
+
+## C1c.1 附件資料契約
+C1b.3 專用 48058157819 通過；workspace 48058157939 初查執行中。現有 schema v7 attachments.media_type TEXT、resource_id FK 及 state 已足夠，不新增 migration；共用 active MIME 與候選 MIME、限制和檔名規則，保留舊備份 v1-v3 拒絕 PPTX，Worker POST/GET 明確仍拒絕，SQLite 測試不碰正式資料。詳 docs/PPTX_ATTACHMENT_CONTRACT.md；下一批需備份 v4、入口前安全審查/資源及 API/UI 同步。新 CI 待確認。

@@ -2,7 +2,7 @@
 // No DOMParser, no renderer, no network, no Node-only APIs. Do not wire to POST
 // until strict OPC semantics, D1/backup parity and runtime budgets are verified.
 import {inspectPptxEnvelope,verifyPptxEnvelope,PPTX_LIMITS} from '../src/lib/pptxEnvelope.mjs';
-export const PPTX_MEDIA_TYPE='application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
 export const STORAGE_PREFLIGHT_LIMITS=Object.freeze({file:PPTX_LIMITS.file,entries:256,total:16*1024*1024,xml:2*1024*1024,opaque:2*1024*1024});
 const fail=()=>{throw Error('pptx_storage_preflight_rejected');};
 const decoder=new TextDecoder('utf-8',{fatal:true});

@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,readFileSync,rmSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,extname,resolve,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
+const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
+const requests=[];
+const server=createServer((req,res)=>{requests.push(req.url);try{const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
+const evidence=join(root,'evidence');mkdirSync(evidence,{recursive:true});
+const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+let ws,seq=0;const pending=new Map(),external=[],errors=[];
+const until=async(f,ms=30000,label='browser condition')=>{const end=Date.now()+ms;while(Date.now()<end){if(await f())return;await new Promise(r=>setTimeout(r,100));}throw Error('browser timeout: '+label);};
+try{
+ const portFile=join(profile,'DevToolsActivePort');await until(()=>existsSync(portFile));
+ const port=readFileSync(portFile,'utf8').split('\n')[0];
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
+ await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/'))external.push(url);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
+ const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
+ const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+ const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
+ const readGeometry=()=>ev("(()=>{const w=document.querySelector('#slides .pptxjs-slide-wrap:not([hidden])');if(!w)return null;const r=w.getBoundingClientRect(),h=(document.fullscreenElement||document.querySelector('#slides')).getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hostLeft:h.left,hostRight:h.right,hostTop:h.top,hostBottom:h.bottom};})()");
+ const fits=(r,expected)=>!!r&&r.width>0&&r.height>0&&Math.abs(r.width/r.height-expected)<0.02&&r.left>=r.hostLeft-2&&r.right<=r.hostRight+2&&r.top>=r.hostTop-2&&r.bottom<=r.hostBottom+2;
+ const geometry=async(expected,label='stage geometry')=>{let rect;try{await until(async()=>{rect=await readGeometry();return fits(rect,expected);},2000,label);}catch{throw Error(label+': '+JSON.stringify(rect));}assert.ok(fits(rect,expected),'slide fits stage');return rect;};
+ const clickAt=async(selector)=>{const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");assert.ok(point,'control exists: '+selector);await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});};
+ await cdp('Page.enable');await cdp('Network.enable');await cdp('Runtime.enable');
+ for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[1280,800,'zh-teaching-4x3'],[390,844,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
+  await cdp('Page.navigate',{url:origin+'/pptx-viewer.html?fixture='+fixture});
+  await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#load')&&location.search.includes("+JSON.stringify(fixture)+")"));
+  if(width===1280&&fixture==='zh-teaching'){
+   const normal=await ev("(async()=>{const {verifySyntheticOpc}=await import('./pptx-opc.mjs');const r=await fetch('./fixtures/zh-teaching.pptx');if(!r.ok)throw Error('missing positive fixture');return verifySyntheticOpc(new Uint8Array(await r.arrayBuffer()));})()");
+   assert.ok(normal.entries>0&&normal.relationships>0,'normal OPC with printer metadata accepted');
+   const results=await ev("(async()=>{const {verifySyntheticOpc}=await import('./pptx-opc.mjs');const results={};for(const name of ['reject-external','reject-dtd','reject-macro-type','reject-missing-target','reject-unrelated-bin','reject-printer-type','reject-printer-relationship']){const r=await fetch('./fixtures/'+name+'.pptx');if(!r.ok)throw Error('missing negative fixture '+name);try{await verifySyntheticOpc(new Uint8Array(await r.arrayBuffer()));results[name]='accepted';}catch(e){results[name]=e.message;}}return results;})()");
+   assert.deepEqual(results,{'reject-external':'pptx_opc_relationship_policy','reject-dtd':'pptx_opc_declaration','reject-macro-type':'pptx_opc_active_type','reject-missing-target':'pptx_opc_missing_target','reject-unrelated-bin':'pptx_opc_active_part','reject-printer-type':'pptx_opc_printer_type','reject-printer-relationship':'pptx_opc_printer_relationship'});
+   console.log('OPC negative fixtures rejected before renderer',JSON.stringify(results));
+  }
+  const start=Date.now();await ev("document.querySelector('#load').click()");
+  await until(()=>ev("document.querySelector('#status')?.textContent.startsWith('已載入 3 頁')"));
+  assert.equal(await ev("document.querySelector('#slides').textContent.includes('現代詩的意象')"),true,'Chinese title in renderer DOM');
+  assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,'no horizontal overflow');
+  assert.equal(await ev("document.querySelectorAll('input[type=file], [contenteditable=true]').length"),0);
+  assert.equal(await ev("document.querySelector('#slides').dataset.slideCount"),'3');
+  const expected=fixture.endsWith('4x3')?4/3:16/9, label=fixture+'-'+width+'x'+height;
+  await ev("document.fonts.ready.then(()=>true)");
+  const firstRect=await geometry(expected);await capture(label+'-slide1');writeFileSync(join(evidence,label+'-slide1.json'),JSON.stringify(firstRect));
+  if(width===1280&&fixture==='zh-teaching'){
+   for(let cycle=0;cycle<3;cycle++){
+    await clickAt('#slides .pptxjs-fs-btn');
+    await until(()=>ev("document.fullscreenElement?.classList.contains('pptxjs-viewer')===true"),10000,'native fullscreen entry');
+    await geometry(expected,'fullscreen geometry cycle '+cycle);
+    if(cycle===0)await capture(label+'-fullscreen');
+    await ev("document.exitFullscreen().then(()=>true)");
+    await until(()=>ev("document.fullscreenElement===null"),10000,'native fullscreen exit');
+    await geometry(expected,'restored geometry cycle '+cycle);
+    assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'0','exit preserves slide');
+   }
+   await capture(label+'-fullscreen-restored');
+  }
+  const key=async(key,code,n)=>{await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:n});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:n});};
+  await ev("document.querySelector('#slides').focus()");
+  assert.equal(await ev("document.activeElement.id"),'slides','keyboard host focus');
+  await key('ArrowRight','ArrowRight',39);
+  await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='1'"),30000,'navigate to second slide');
+  await until(()=>ev("Array.from(document.querySelectorAll('#slides img')).some(x=>x.complete&&x.naturalWidth>0&&x.getBoundingClientRect().width>0)"),30000,'embedded PNG decoded');
+  await geometry(expected);await capture(label+'-slide2');
+  await key('ArrowRight','ArrowRight',39);
+  await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='2'"),30000,'navigate to third slide');
+  await geometry(expected);await capture(label+'-slide3');
+  await key('ArrowRight','ArrowRight',39);
+  assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'2','last slide boundary');
+  await key('ArrowLeft','ArrowLeft',37);
+  await until(()=>ev("document.querySelector('#slides').dataset.slideIndex==='1'"),30000,'navigate to second slide');
+  await ev("document.querySelector('#reset').click()");assert.equal(await ev("document.querySelector('#slides').childElementCount"),0);
+  const totalMs=Date.now()-start;
+  const reloadStart=Date.now();
+  await ev("document.querySelector('#load').click()");
+  await until(()=>ev("document.querySelector('#status')?.textContent.startsWith('已載入 3 頁')"));
+  assert.equal(await ev("document.querySelector('#slides').dataset.slideIndex"),'0');
+  await ev("document.querySelector('#reset').click()");
+  console.log(JSON.stringify({fixture,width,height,loadNavigateClearMs:totalMs,reloadMs:Date.now()-reloadStart}));
+ }
+ // Opaque sandbox regression, separate from the existing direct viewer tests.
+ const isolatedGeometry=async(expected,label)=>{
+  let snapshot;await until(async()=>{
+   snapshot=await ev("(()=>{const h=document.querySelector('#frameHost'),f=h.querySelector('iframe');if(!f||!h.dataset.geometry)return null;const b=f.getBoundingClientRect();return {fits:h.dataset.fits==='true',frame:{width:b.width,height:b.height},...JSON.parse(h.dataset.geometry)};})()");
+   if(!snapshot||!snapshot.fits)return false;
+   const {frame,viewport,slide}=snapshot;
+   return Math.abs(frame.width-viewport.width)<=2&&Math.abs(frame.height-viewport.height)<=2&&Math.abs(slide.width/slide.height-expected)<.02&&slide.width<=frame.width+2&&slide.height<=frame.height+2;
+  },3000,label);
+  console.log('ISOLATED_GEOMETRY',label,JSON.stringify(snapshot));return snapshot;
+ };
+ const pressKey=async(key,code,n)=>{await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:n});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:n});};
+ const tapAt=async(selector)=>{const point=await ev("(()=>{const r=document.querySelector("+JSON.stringify(selector)+").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+ for(const [width,height,fixture] of [[1280,800,'zh-teaching'],[390,844,'zh-teaching-4x3']]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
+  await cdp('Page.navigate',{url:origin+'/isolated-player.html?fixture='+fixture});
+  await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#open')&&location.search.includes("+JSON.stringify(fixture)+")"));
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:width<600,maxTouchPoints:1});
+  const expected=fixture.endsWith('4x3')?4/3:16/9,activate=width<600?tapAt:clickAt;
+  for(let cycle=0;cycle<2;cycle++){
+   await activate('#open');
+   await until(()=>ev("document.querySelector('#frameHost').dataset.probes==='blocked'&&document.querySelector('#frameHost').dataset.fits==='true'"),15000,'opaque sandbox playback and security probes');
+   assert.equal(await ev("document.querySelector('#frameHost').dataset.slideCount"),'3');
+   assert.equal(await ev("document.querySelector('iframe').getAttribute('sandbox')"),'allow-scripts');
+   assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true,'parent cannot read opaque frame');
+   assert.equal(await ev("document.querySelector('#prev').disabled"),true,'starts at first page');
+   await isolatedGeometry(expected,'initial '+width);
+   if(width===1280){
+    await clickAt('iframe');
+    await until(()=>ev("document.activeElement===document.querySelector('iframe')"),3000,'child focus');
+    await pressKey('ArrowRight','ArrowRight',39);
+    await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'"),3000,'child keyboard next');
+    await pressKey('ArrowLeft','ArrowLeft',37);
+    await until(()=>ev("document.querySelector('#page').textContent==='1 / 3'"),3000,'child keyboard previous');
+   }
+   await activate('#next');
+   await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#next').disabled"),3000,'parent navigation acknowledged');
+   await activate('#next');
+   await until(()=>ev("document.querySelector('#page').textContent==='3 / 3'&&!document.querySelector('#prev').disabled"),3000,'last slide acknowledged');
+   assert.equal(await ev("document.querySelector('#next').disabled"),true);
+   await activate('#prev');
+   await until(()=>ev("document.querySelector('#page').textContent==='2 / 3'&&!document.querySelector('#prev').disabled"),3000,'previous slide acknowledged');
+   if(width===1280&&cycle===0){
+    await clickAt('#full');
+    await until(()=>ev("document.fullscreenElement?.id==='player'"),10000,'sandbox host fullscreen');
+    await isolatedGeometry(expected,'fullscreen');
+    await capture('isolated-fullscreen');
+    await clickAt('#full');
+    await until(()=>ev("document.fullscreenElement===null"),10000,'sandbox host fullscreen exit');
+    assert.equal(await ev("document.querySelector('#page').textContent"),'2 / 3');
+    await isolatedGeometry(expected,'restored');
+   }
+   assert.equal(await ev("document.documentElement.scrollWidth<=innerWidth+1"),true,'isolated parent no horizontal overflow');
+   await isolatedGeometry(expected,'second slide '+width);
+   if(cycle===0)await capture('isolated-synthetic-player-'+width);
+   await activate('#close');
+   assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+   assert.equal(await ev("document.querySelector('#page').textContent"),'—');
+  }
+ }
+ await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+ assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
+ console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, desktop/mobile navigation and repeated open/close');
+ assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+}finally{ws?.close();chrome.kill();server.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

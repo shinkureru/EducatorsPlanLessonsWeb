@@ -1,0 +1,113 @@
+name: PPTX engine spike
+on:
+  pull_request:
+    paths:
+      - 'docs/spikes/**'
+      - 'src/lib/pptxEnvelope.mjs'
+      - 'src/lib/backupValidation.mjs'
+      - 'src/lib/attachmentPolicy.mjs'
+      - 'tests/backup.test.mjs'
+      - 'src/lib/pptxOpcPolicy.mjs'
+      - 'worker/pptx*.mjs'
+      - 'worker/resources.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/pptx*.test.mjs'
+      - '.github/workflows/pptx-spike.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install CJK fallback for visual verification
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          fc-match 'Noto Sans CJK TC'
+          fc-match ':lang=zh-tw'
+      - name: Generate synthetic decks
+        run: |
+          python3 -m venv /tmp/pptx-fixture-venv
+          /tmp/pptx-fixture-venv/bin/pip install 'python-pptx==1.0.2'
+          /tmp/pptx-fixture-venv/bin/python docs/spikes/make-standard-fixtures.py
+      - name: Check exact package availability and bundle locally
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cd "$work"
+          npm view @meshesha/pptxjs@2.0.0-alpha.0 version dist.integrity --json
+          test "$(npm view @meshesha/pptxjs@2.0.0-alpha.0 dist.integrity)" = 'sha512-qgRh/0TRjXRmJxuPcSDVGJP6vkHcyZOi4TlpoqYEoPDRszSz53APWrTRW7qFtZmgtetMr2KTp+91vAhx07Serw=='
+          cp "$GITHUB_WORKSPACE/docs/spikes/deps/package.json" "$GITHUB_WORKSPACE/docs/spikes/deps/package-lock.json" .
+          npm ci --ignore-scripts
+          npm ls --all
+          mkdir -p "$GITHUB_WORKSPACE/docs/spikes/evidence"
+          cp package-lock.json "$GITHUB_WORKSPACE/docs/spikes/evidence/npm-package-lock.json"
+          npm audit --audit-level=high
+          mkdir -p "$GITHUB_WORKSPACE/docs/spikes/vendor"
+          printf '%s\n' 'export { PptxViewer } from "@meshesha/pptxjs";' > entry.mjs
+          ./node_modules/.bin/esbuild entry.mjs --bundle --format=esm --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js"
+          cp node_modules/@meshesha/pptxjs/dist/pptxjs.css "$GITHUB_WORKSPACE/docs/spikes/vendor/"
+          mkdir -p vendor
+          cp "$GITHUB_WORKSPACE/src/lib/pptxEnvelope.mjs" "$GITHUB_WORKSPACE/src/lib/pptxOpcPolicy.mjs" vendor/
+          cp vendor/pptxEnvelope.mjs vendor/pptxOpcPolicy.mjs "$GITHUB_WORKSPACE/docs/spikes/vendor/"
+          cp "$GITHUB_WORKSPACE/docs/spikes/isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-opc.mjs" "$GITHUB_WORKSPACE/docs/spikes/pptx-envelope.mjs" .
+          ./node_modules/.bin/esbuild isolated-child.mjs --bundle --format=iife --platform=browser --outfile="$GITHUB_WORKSPACE/docs/spikes/vendor/isolated-child.js"
+          node "$GITHUB_WORKSPACE/docs/spikes/build-isolated-child.mjs" "$GITHUB_WORKSPACE/docs/spikes/vendor"
+          gzip -c "$GITHUB_WORKSPACE/docs/spikes/vendor/pptxjs.js" | wc -c
+      - name: Install locked workspace XML parser
+        run: npm ci --ignore-scripts
+      - name: Envelope negative and positive regression
+        run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs
+      - name: Original file archive preflight on generated decks
+        run: node docs/spikes/check-storage-preflight.mjs
+      - name: Synthetic attachment lifecycle
+        run: node docs/spikes/check-attachment-lifecycle.mjs
+      - name: Offline ZIP v4 candidate integration
+        run: node docs/spikes/check-backup-v4-candidate.mjs
+      - name: Local Workers runtime (no cloud bindings)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          npx --no-install wrangler dev --local --ip 127.0.0.1 --port 8799 --config docs/spikes/pptx-runtime.jsonc > /tmp/pptx-worker.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/pptx-worker.log' EXIT
+          node docs/spikes/check-worker-runtime.mjs
+      - name: Local D1 and R2 attachment lifecycle (synthetic only)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          state=$(mktemp -d)
+          pid=''
+          trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; cat /tmp/pptx-attachment.log 2>/dev/null || true; rm -rf "$state"' EXIT
+          node docs/spikes/prepare-local-attachment.mjs
+          npx --no-install wrangler d1 migrations apply pptx-local-qa-db --local --persist-to "$state" --config docs/spikes/local-attachment.jsonc
+          npx --no-install wrangler dev --local --ip 127.0.0.1 --port 8800 --persist-to "$state" --config docs/spikes/local-attachment.jsonc > /tmp/pptx-attachment.log 2>&1 &
+          pid=$!
+          node docs/spikes/check-local-attachment.mjs
+      - name: Chromium synthetic PPTX playback
+        run: node docs/spikes/pptx-browser-smoke.mjs
+      - name: Verify actual slide text pixels
+        run: /tmp/pptx-fixture-venv/bin/python docs/spikes/check-render-pixels.py
+      - name: Preserve synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pptx-synthetic-render-evidence
+          path: |
+            docs/spikes/evidence/*.png
+            docs/spikes/evidence/npm-package-lock.json
+          if-no-files-found: warn
+          retention-days: 7

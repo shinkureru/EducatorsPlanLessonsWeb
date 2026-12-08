@@ -1,0 +1,154 @@
+"""Generate standards-based synthetic PPTX using the pinned python-pptx library.
+Install is isolated in the workflow; no real lesson material."""
+from pathlib import Path
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE
+from PIL import Image, ImageDraw
+from io import BytesIO
+out = Path(__file__).parent / 'fixtures'
+out.mkdir(exist_ok=True)
+for name, width in [('zh-teaching', 13.333333), ('zh-teaching-4x3', 10)]:
+    deck = Presentation()
+    deck.slide_width, deck.slide_height = Inches(width), Inches(7.5)
+    for title, body in [('現代詩的意象','從景物理解抽象情感'),('閱讀與討論','找出感官描寫'),('課堂練習','用三個意象描寫心情')]:
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        fill = slide.background.fill
+        fill.solid()
+        fill.fore_color.rgb = RGBColor(243,238,228)
+        for y, text, size in [(1.2,title,36),(3.0,body,22)]:
+            shape=slide.shapes.add_textbox(Inches(.8),Inches(y),Inches(width-1.6),Inches(1))
+            run=shape.text_frame.paragraphs[0].add_run()
+            run.text=text
+            run.font.name='Microsoft JhengHei'
+            run.font.size=Pt(size)
+            run.font.color.rgb=RGBColor(37,54,74)
+        shape=slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(.8), Inches(5), Inches(2), Inches(.2))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb=RGBColor(139,158,170)
+    slide = deck.slides[1]
+    image = Image.new('RGB', (240, 120), '#eef4f4')
+    ImageDraw.Draw(image).rectangle((30, 20, 210, 100), fill='#305878')
+    stream = BytesIO()
+    image.save(stream, format='PNG')
+    stream.seek(0)
+    slide.shapes.add_picture(stream, Inches(width-3.5), Inches(4.4), width=Inches(2.5))
+    slide = deck.slides[2]
+    data = CategoryChartData()
+    data.categories = ['甲', '乙', '丙']
+    data.add_series('合成數據', (2, 5, 3))
+    slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(width-5), Inches(3.8), Inches(4), Inches(2.8), data)
+    deck.save(out / (name+'.pptx'))
+
+# Inert negative fixtures: mutate known XML, never execute or render these decks.
+from zipfile import ZipFile, ZIP_DEFLATED
+from xml.etree import ElementTree as ET
+REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
+def mutate(name, transform):
+    with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / (name+'.pptx'),'w',ZIP_DEFLATED) as dest:
+        for part in source.namelist():
+            dest.writestr(part, transform(part,source.read(part)))
+def external(part,data):
+    if part != '_rels/.rels': return data
+    root=ET.fromstring(data)
+    ET.SubElement(root,'{'+REL+'}Relationship',Id='rIdNegative',Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',Target='https://example.invalid/',TargetMode='External')
+    return ET.tostring(root,encoding='utf-8')
+def dtd(part,data):
+    if part != 'ppt/presentation.xml': return data
+    return b'<!DOCTYPE p:presentation>'+data.split(b'?>',1)[-1]
+def macro(part,data):
+    if part != '[Content_Types].xml': return data
+    return data.replace(b'presentationml.presentation.main+xml',b'presentation.macroEnabled.main+xml')
+def missing(part,data):
+    if part != '_rels/.rels': return data
+    return data.replace(b'ppt/presentation.xml',b'ppt/missing.xml')
+for name,transform in [('reject-external',external),('reject-dtd',dtd),('reject-macro-type',macro),('reject-missing-target',missing)]:
+    mutate(name,transform)
+
+# Preserve normal printer metadata, but reject unrelated binary parts or misleading references.
+with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / 'reject-unrelated-bin.pptx','w',ZIP_DEFLATED) as dest:
+    for part in source.namelist():
+        dest.writestr(part,source.read(part))
+    dest.writestr('ppt/unrelated.bin',b'inert test data')
+def printer_type(part,data):
+    if part != '[Content_Types].xml': return data
+    return data.replace(b'application/vnd.openxmlformats-officedocument.presentationml.printerSettings',b'application/octet-stream')
+def printer_relationship(part,data):
+    if part != 'ppt/_rels/presentation.xml.rels': return data
+    return data.replace(b'/relationships/printerSettings"',b'/relationships/image"')
+mutate('reject-printer-type',printer_type)
+mutate('reject-printer-relationship',printer_relationship)
+
+# Mutate chart workbooks without executing them.
+def workbook_mutation(name, transform):
+    def replace(part,data):
+        if not part.endswith('.xlsx'): return data
+        buf=BytesIO()
+        with ZipFile(BytesIO(data)) as source, ZipFile(buf,'w',ZIP_DEFLATED) as dest:
+            for n in source.namelist(): dest.writestr(n,transform(n,source.read(n)))
+        return buf.getvalue()
+    mutate(name,replace)
+def nested_external(part,data):
+    if part!='xl/_rels/workbook.xml.rels': return data
+    root=ET.fromstring(data)
+    ET.SubElement(root,'{'+REL+'}Relationship',Id='rIdNegative',Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',Target='https://example.invalid/',TargetMode='External')
+    return ET.tostring(root,encoding='utf-8')
+def nested_formula(part,data):
+    if part!='xl/worksheets/sheet1.xml': return data
+    root=ET.fromstring(data)
+    ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    cell=root.find('.//{'+ns+'}c')
+    ET.SubElement(cell,'{'+ns+'}f').text='1+1'
+    return ET.tostring(root,encoding='utf-8')
+workbook_mutation('reject-nested-external',nested_external)
+workbook_mutation('reject-nested-formula',nested_formula)
+
+# Strict outer package regressions, inert XML mutations only.
+def wrong_slide_type(part,data):
+    if part!='[Content_Types].xml': return data
+    return data.replace(b'presentationml.slide+xml',b'presentationml.slideLayout+xml')
+def wrong_slide_rel(part,data):
+    if part!='ppt/_rels/presentation.xml.rels': return data
+    return data.replace(b'/relationships/slide"',b'/relationships/theme"')
+mutate('reject-outer-mime',wrong_slide_type)
+mutate('reject-outer-rel',wrong_slide_rel)
+with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / 'reject-outer-unknown.pptx','w',ZIP_DEFLATED) as dest:
+    for part in source.namelist():
+        dest.writestr(part,source.read(part))
+    dest.writestr('ppt/unknown.xml',b'<test/>')
+
+# Media screening cases; these never enter the renderer.
+from struct import pack
+from zlib import crc32
+def bad_png_signature(part,data):
+    return b'not a PNG' if part.startswith('ppt/media/') and part.endswith('.png') else data
+def bad_png_dimensions(part,data):
+    if not(part.startswith('ppt/media/') and part.endswith('.png')): return data
+    header=data[12:16]+pack('>II',5000,5000)+data[24:29]
+    return data[:12]+header+pack('>I',crc32(header)&0xffffffff)+data[33:]
+def bad_png_trailing(part,data):
+    return data+b'trailing' if part.startswith('ppt/media/') and part.endswith('.png') else data
+mutate('reject-media-signature',bad_png_signature)
+mutate('reject-media-dimensions',bad_png_dimensions)
+mutate('reject-media-trailing',bad_png_trailing)
+
+# Deterministic near-limit raster deck, never rendered. Five distinct RGB PNGs
+# at ~1.92 MB each stay below the 2 MiB media capture limit.
+from random import Random
+rng=Random(20261208)
+stress=Presentation(out/'zh-teaching.pptx')
+for i in range(5):
+    slide=stress.slides.add_slide(stress.slide_layouts[6])
+    image=Image.frombytes('RGB',(800,800),rng.randbytes(800*800*3))
+    buf=BytesIO()
+    image.save(buf,format='PNG')
+    assert buf.tell()<2*1024*1024
+    buf.seek(0)
+    slide.shapes.add_picture(buf,Inches(1),Inches(1),width=Inches(5))
+stress.save(out/'stress-raster.pptx')
+size=(out/'stress-raster.pptx').stat().st_size
+assert 9*1024*1024<size<10*1024*1024, size
+print('STRESS_RASTER_BYTES',size)

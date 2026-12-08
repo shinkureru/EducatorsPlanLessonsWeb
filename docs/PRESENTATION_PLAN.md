@@ -1,0 +1,49 @@
+# 簡報備課路線圖（Issue #66）
+2026-12-08 使用者確認：手機不提供 PPT 編輯。保留原 Markdown 教案與教材備註；PPTX 原檔是教材附件，並非替換全文。桌面編輯待引擎驗證；平板暫採閱讀／投影，日後依操作測試決定。
+## 批次 A：隔離播放器操作驗證
+本 PR 提供獨立 HTML 原型與純函式測試，不接入正式 UI、API、R2，不讀取真實 PPTX、不載入第三方引擎。以合成投影片驗證等比例顯示、鍵盤、觸控按鈕、全螢幕與退出；手機不顯示編輯入口。原型放 docs/spikes，非 Vite public 靜態資源。原生全螢幕受瀏覽器限制，失敗維持頁內播放。需以桌機及手機真機驗收。
+## 批次 B：PPTX 引擎驗證
+在獨立測試入口固定依賴版本，評估 PPTXjs（alpha 不視為正式可用）；使用合成及經同意的去識別化中文簡報驗證 16:9、4:3、字型、圖片、母片、圖表、動畫及影片。限制 ZIP 解壓、XML、外部關聯、資源用量；不得將私人檔案送至公共預覽服務。PDF 備援另驗證。
+## 批次 C：附件與正式閱讀器
+同時調整 Worker/前端 allowlist、OOXML 驗證、容量、ZIP 備份與還原、owner scope、CAS、CSP、下載、錯誤處理。Demo 合成資料，不更動正式資料或部署。先保留原 10 MiB 單檔上限，待備份與容量測試再決定是否提高。
+## 批次 D：桌面編輯
+評估 ONLYOFFICE Docs Connect/自架及授權成本、資料流、JWT、儲存 callback、版本衝突；獨立全視窗，手機不下載編輯器 chunk，不發出編輯服務請求。平板先唯讀。不得聲稱完整 PPT 相容。正式部署需人工批准。
+
+## 進度紀錄
+B2 合成簡報引擎 CI 成功（48043903449），原網站 CI 成功（48043903098）；B3 擴充含圖片與圖表的合成檔、鍵盤及生命週期回歸。B3 CI 待確認，尚無真機或 PowerPoint 原貌比對。手機不提供簡報編輯、平板暫唯讀不變。
+
+B3 修正 CI 48045861778、48045861970 均成功；B4 新增四組比例/視窗交叉驗證、全螢幕進出、合成 PNG 證據及固定引擎 tarball integrity/fflate 版本。尚待 B4 CI、截圖人工比對、完整 lockfile 與不可信檔案隔離安全驗證。不開放正式上傳。
+
+B4 專用 CI 48047352924 成功、原站 Verify 48047353050 第二次同 SHA 成功（首次 Demo 逾時仍記錄）。B5.1 新增隔離 ZIP 封裝預檢及負向測試，播放器僅固定合成檔先預檢再渲染。尚無 XML/OPC 安全審核與隔離、完整依賴 lockfile，不開放正式 PPTX 上傳；下一批補上語意檢查及安全邊界。
+
+B5.1 CI 48049617286：ZIP 單元測試 4/4 成功、瀏覽器在退出全螢幕後幾何溢位。B5.1a 修正佈局同步並增加三次進出回歸，待 CI；XML/OPC 語意安全仍未完成。
+
+B5.1a 專用 CI 48050199632 通過；B5.2 新增瀏覽器 OPC/XML 初步篩檢、四種負向合成包測試，仍只允許固定合成資料。CI 待確認；嵌套 XLSX、隔離、安全審核、依賴鎖定未完成。
+
+B5.2 CI 48050500707 的 ZIP 測試通過，OPC 負向斷言因預設印表機 .bin 過早被拒絕而失敗；B5.2a 受限例外及七種負向驗證、正常檔優先驗證已提交，待 CI。B5.1a 原站 Verify 48050199700 成功。不開放私人檔案。
+
+B5.2a 專用 48051026096、原站 48051025830 成功。B5.3a 加入獨立 opaque sandbox 合成播放器、hash CSP 與四項隔離 probe、兩次開關；CI 待確認。正式專用 origin、完整依賴 lockfile、嵌入物件與安全審核仍未完成；手機唯讀規格不變。
+
+B5.3a 專用 CI 48052448339 成功。B5.3b 加入隔離播放器主頁控制列、頁碼及有界命令確認、桌機全螢幕與手機尺寸閱讀測試、CI npm lockfile 證據及 npm ci/audit；待新 CI。仍需獨立幾何/鍵盤/觸控驗收、審查並提交 lock、正式隔離 origin 與內嵌物件安全。未開放私人檔案。
+
+B5.3b 專用 CI 48052857036 成功，實際截圖人工發現中文缺字與雙控制列。B5.4a 新增 CI CJK fallback 與文字像素驗收、隔離單一控制列、固定獨立 npm lock 並改 npm ci。CI 待確認；不宣稱字型保真，仍需隔離操作、安全與真機驗收。
+
+B5.4a 專用 CI 48053746415 成功：獨立 lockfile npm ci/audit 與四個文字像素檢查通過。B5.4b 新增隔離 iframe 實際鍵盤、手機 CDP 觸控、全螢幕前後新鮮幾何交叉驗收；待 CI。C 階段拆成 C1 原檔安全驗證與附件儲存（先不啟用渲染）、C2 閱讀器與 PDF 備援；正式開放仍需 server-side 驗證、嵌入物件政策、專用隔離 origin 及人工批准。
+
+B5.4b 專用 CI 48054325622 成功；C1a 開始主專案的共用 ZIP 與 Worker 原檔預檢，新增 Node/合成檔測試。僅 archive-only、eligibleForStorage:false；未接上 API 或儲存。C1b 需採用可審查的伺服器 XML parser、OPC/嵌入政策及本地 Workers runtime 資源驗收，C1c 再同步 D1 MIME、API、前端及備份/還原。正式部署依舊人工批准，C2 渲染仍需獨立 origin/相容性及安全驗收。
+
+C1a 專用 CI 48054863985 成功。C1b.1 共用 OPC policy、固定 saxes 解析器、Worker XML 限額及語意測試已提交；待 npm ci/CI。尚未完成 Workers runtime、嵌套 workbook、內容類型完整 allowlist 及安全審查；eligibleForStorage:false。下一批 C1b.2 本地 Workers 執行與嵌入物件政策，C1c 仍需同步附件 API/D1/R2/備份及 UI。手機唯讀、正式部署人工批准不變。
+
+C1b.1 專用 48055580016、workspace 48055580017 通過。C1b.2 加入受限內嵌圖表 XLSX 驗證、公式與外部關聯負向樣本、無正式 bindings 的本地 Workers runtime 驗收。新 CI 待確認。印表機設定仍 opaque；外層完整 MIME/關聯政策及實際資源驗收未完成。C1c 仍須同步 API/D1/R2/備份/UI，尚未開放私人檔案。
+
+C1b.2 專用 CI 48057361073 成功，local Workers 兩正常與三拒絕案例成功。C1b.3 新增外層 OPC 共用路徑/MIME/根節點/關聯白名單、覆蓋及可達性測試；待新 CI。下一批 C1c 開始附件 schema/資料契約與備份遷移（預設仍關閉 PPTX 上傳），圖片/印表機內容、實際資源與真實文件相容性仍待驗收。
+
+C1b.3 專用 48058157819 成功；C1c.1 實查 schema v7 已可存 PPTX MIME，不需重建或新增 migration，保留 schema gate 7。新增共用附件資料契約、候選/active MIME 分離、Worker/備份共用容量與檔名規則、SQLite 合成資料列及 owner/FK/舊資料保存測試，POST/GET 仍拒絕 PPTX，舊 ZIP v1-v3 拒絕 PPTX。新 CI 待確認。下一批 C1c.2 以 docs/PPTX_ATTACHMENT_CONTRACT.md 為準，設計 v4、同步 API/前端及安全門檻；未改正式資料庫。
+
+C1c.1 專用 48058692279 成功；workspace 48058692255 初查 staging 尚執行，單元/正式與 Demo build/smoke/遷移均成功。C1c.2a 新增離線 ZIP v4 候選驗證（原檔 round-trip + server OPC）、正式 restore 寫入前版本/MIME gate、Demo/client 上傳 active MIME gate 及正規化檔名限制。正式 export 仍 v3、PPTX API 未啟用、restoreAllowed:false。新 CI 待確認；下一批完成媒體與資源門檻、受限 API 整合驗收。
+
+C1c.2a 專用 48059508549、workspace 48059508562 通過。C1c.2b.1 新增受限 PNG/JPEG 媒體預檢、三種負向樣本及合成 SHA 白名單附件生命週期（SQLite v7 + memory R2、正式入口仍關閉）。待 CI；本地 D1/R2 bindings、最大檔案壓力、printer/JPEG 完整安全及備份實際還原尚待驗收。
+
+C1c.2b.2 新增獨立 local Wrangler D1/R2 bindings、schema v7 migrations、三合成 SHA 白名單、9–10 MiB raster 壓力檔、byte/count quota 與競態、put/delete failure retry；待 CI。正式入口仍關閉；本地時間非正式 CPU/記憶體，printer/JPEG 等安全審查及 v4 還原仍待完成。
+
+C1c.2b.3：本地 D1/R2 專項 48061172454 通過，加入實際原檔下載/ZIP v4/另一合成 owner 附件還原切片（非正式全工作區 restore），本 PR 以 foundation-only 為合併邊界。C1c 正式啟用、C2 renderer origin、D 編輯器皆留後續 PR；不將合成驗證解讀為一般私人檔案授權。合併前需 final head 全 CI 綠、確認 production route 不啟用。詳 PPTX_ATTACHMENT_CONTRACT.md 與 PROJECT_HANDOFF.md。

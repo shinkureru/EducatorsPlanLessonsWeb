@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>簡報投影操作原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141923;color:#fff;font:16px system-ui,sans-serif}main{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:16px}header,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header span{margin-left:auto}#stage{display:grid;place-items:center;min-height:0;container-type:size}article{width:min(100cqw,177.777cqh);aspect-ratio:16/9;background:#f3eee4;color:#25364a;padding:7%;display:flex;flex-direction:column;justify-content:center;overflow:hidden}article h1{font-size:clamp(20px,5cqw,64px);margin:0 0 12px}article p{font-size:clamp(14px,2.6cqw,34px);margin:0}button{min-height:44px;border:1px solid #8391a6;border-radius:8px;background:#232e40;color:white;padding:8px 15px;font:inherit}button:disabled{opacity:.45}button:focus-visible{outline:3px solid #fff}footer{justify-content:center}#status{font-size:14px}main:fullscreen{background:#080a0d}main:fullscreen header{display:none}@media(max-width:600px){main{padding:8px}header{font-size:13px}button{padding:8px 10px}}
+</style>
+<main id="player"><header>投影操作原型 · 合成教材<span>唯讀</span></header><div id="stage"><article aria-live="polite"><h1 id="title"></h1><p id="body"></p></article></div><footer><button id="prev">上一頁</button><span id="page"></span><button id="next">下一頁</button><button id="full">全螢幕</button><span id="status" role="status"></span></footer></main>
+<script type="module">
+import {stepSlide,keyboardDelta} from './presentation-controls.mjs';
+const slides=[['現代詩的意象','從具體景物理解抽象情感'],['閱讀與討論','找出詩中的感官描寫'],['課堂練習','用三個意象描寫今天的心情']];
+let index=0;
+const $=id=>document.getElementById(id);
+function render(){ $('title').textContent=slides[index][0];$('body').textContent=slides[index][1];$('page').textContent=(index+1)+' / '+slides.length;$('prev').disabled=index===0;$('next').disabled=index===slides.length-1; }
+function step(delta){index=stepSlide(index,delta,slides.length);render();}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('button,input,textarea,[contenteditable]'))return;const d=keyboardDelta(e.key);if(d){e.preventDefault();step(d);}});
+$('full').onclick=async()=>{try{if(document.fullscreenElement=== $('player'))await document.exitFullscreen();else if($('player').requestFullscreen)await $('player').requestFullscreen();else throw Error('unsupported');$('status').textContent='';}catch{$('status').textContent='此瀏覽器無法進入全螢幕，仍可在頁內播放。';}};
+document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement===$('player')?'退出全螢幕':'全螢幕';});render();
+</script></html>

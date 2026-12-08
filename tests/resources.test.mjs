@@ -16,3 +16,25 @@ test('cross-owner file access and upload denied',async()=>{const {db,bucket}=awa
 test('signature, type, filename, byte cap and quota checks',async()=>{const {db,bucket,sql}=await seeded();assert.equal(detectType(png),'image/png');assert.equal((await upload(db,bucket,'a',new Uint8Array([60,104,116,109,108]))).status,415);assert.equal((await upload(db,bucket,'a',png,{'content-type':'image/svg+xml','x-file-name':'x.svg'})).status,415);assert.equal((await upload(db,bucket,'a',png,{'content-type':'image/png','x-file-name':'..%2Fsecret.png'})).status,400);assert.equal((await upload(db,bucket,'a',new Uint8Array(10*1024*1024+1))).status,413);sql.prepare("INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) VALUES('quota','a','quota','quota.png','image/png',?,?,'pending')").run(250*1024*1024,id);assert.equal((await upload(db,bucket)).status,409);});
 test('failed upload reserved and retry deletion removes index only after R2',async()=>{const {db,bucket}=await seeded();const broken={...bucket,put:async()=>{throw Error('put');}};assert.equal((await upload(db,broken)).status,503);const {files}=await (await call(db,'/'+id,'GET')).json();assert.equal(files[0].state,'failed');await assert.rejects(handleFiles(fr(files[0].id,'DELETE'),db,{...bucket,delete:async()=>{throw Error('delete');}},'a'));const next=await (await call(db,'/'+id,'GET')).json();assert.equal(next.files[0].state,'deleting');assert.equal((await handleFiles(fr(files[0].id,'DELETE'),db,bucket,'a')).status,200);});
 test('worker integration auth, CSRF, no-store and download headers',async()=>{const {db,bucket}=await seeded();const origin='https://lesson.example',env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:db,FILES:bucket};const post=o=>fr(id,'POST',png,{'content-type':'image/png','x-file-name':'a.png',Origin:o});assert.equal((await createHandler(async()=>null)(post(origin),env)).status,401);const h=createHandler(async()=>({owner:'a'}));assert.equal((await h(post('https://evil.example'),env)).status,403);const {file}=await (await h(post(origin),env)).json();const d=await h(fr(file.id),env);assert.equal(d.headers.get('cache-control'),'private, no-store');assert.equal(d.headers.get('x-content-type-options'),'nosniff');assert.match(d.headers.get('content-disposition'),/^attachment;/);});
+
+test('PPTX candidate remains disabled for upload and download even with a manually seeded metadata row',async()=>{
+ const {PPTX_MEDIA_TYPE}=await import('../src/lib/attachmentPolicy.mjs');
+ const {db,bucket,sql,objects}=await seeded();
+ const bytes=new Uint8Array([80,75,3,4,1,2,3,4]);
+ assert.equal((await upload(db,bucket,'a',bytes,{'content-type':PPTX_MEDIA_TYPE,'x-file-name':encodeURIComponent('簡報.pptx')})).status,415);
+ assert.equal(sql.prepare('SELECT count(*) n FROM attachments').get().n,0);assert.equal(objects.size,0);
+ const fileId='00000000-0000-4000-8000-000000000088';
+ sql.prepare("INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) VALUES(?,?,?,?,?,?,?,'ready')").run(fileId,'a','synthetic-pptx','簡報.pptx',PPTX_MEDIA_TYPE,bytes.length,id);
+ objects.set('synthetic-pptx',bytes);
+ assert.equal((await handleFiles(fr(fileId),db,bucket,'a')).status,415);
+ assert.equal((await handleFiles(fr(fileId),db,bucket,'b')).status,404);
+ assert.equal((await handleFiles(fr(fileId,'DELETE'),db,bucket,'b')).status,404);
+ assert.equal((await handleFiles(fr(fileId,'DELETE'),db,bucket,'a')).status,200);assert.equal(objects.size,0);
+});
+
+test('normalized attachment filename still fits contract before reservation',async()=>{
+ const {db,bucket,objects}=await seeded();
+ const name='a'.repeat(199)+'.'; // 200-byte input, but normalized .png would exceed the cap.
+ const r=await upload(db,bucket,'a',png,{'content-type':'image/png','x-file-name':encodeURIComponent(name)});
+ assert.equal(r.status,400);assert.equal(objects.size,0);
+});

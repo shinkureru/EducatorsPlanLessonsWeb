@@ -1,0 +1,11 @@
+{
+  "name": "pptx-spike-deps",
+  "version": "1.0.0",
+  "private": true,
+  "license": "ISC",
+  "dependencies": {
+    "@meshesha/pptxjs": "2.0.0-alpha.0",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.4"
+  }
+}

@@ -55,3 +55,5 @@ C1c.3a 雙 CI 48063658398/48063658393 成功；C1c.3b/c 新增 JPEG baseline fra
 C1c.3d/e：依 server capability 接前端原檔上傳、下載提示及 ZIP v4，還原前逐檔 server preflight、v1-v3 兼容、read-only 禁 restore；JPEG EXIF/ICC 精確受限 opaque。預設 off、無部署 config，待 CI/路由實測。尚未正式允許私人資料。
 
 C1c.3f：修正 TS2345 明確 callback JSDoc；local QA 走真實 production router + local D1/R2（synthetic auth），加入 capability/CSRF/owner/preflight/v4。staging 人工開關 default off，production 仍 off；回退 read-only，不准有檔時 off。新 CI 待確認，正式 staging 真 JWT/資源與相容性仍待。
+
+PR #68 合併界線：staging-ready 原檔管理，off 預設、read-only 回退、enabled 人工 staging。增加 Chromium mock API 與 staging config 回歸；本地真正路由測試另行驗收。正式 production 仍 off，合併後需實際 staging 與安全/資源確認才能另 PR 啟用；C2/D 不在本 PR。

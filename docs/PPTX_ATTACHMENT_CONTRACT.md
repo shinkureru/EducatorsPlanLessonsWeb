@@ -29,3 +29,6 @@ JPEG 正常 python-pptx thumbnail 含 EXIF/ICC（本地查驗），修正 marker
 
 ## C1c.3f：真實路由、本地資料與 staging 開關
 C1c.3b/c 第一版專用 48064753911 因 template JPEG EXIF/ICC 未允許失敗；3d/e 修正後 48065065821 初查 archive/worker 項通過，workspace 48065065859 單元通過但 tsc TS2345（null 回呼推斷）；本批 JSDoc 明確 callback 型別，不放寬容量。新增 local QA wrapper 使用真實 worker/index router（僅替換 auth，無遠端）與 D1/R2 驗證 off/read-only/enabled、未認證、owner、CSRF、錯誤 MIME/檔名、preflight、近上限、下載 headers/bytes、v4 驗證。staging workflow 可人工選擇原檔模式，預設 off；bootstrap 禁用，正式 deploy config 不開放。回退使用 read-only 保留原檔下載/匯出，禁止設 off 若已有 PPTX。新 CI 待確認；正式啟用前需實際 staging、CPU/記憶體、真實文件相容與安全審查。v4 完整瀏覽器 restore、真 JWT staging 仍待，renderer 另 PR。
+
+## 合併 checkpoint：staging 原檔管理
+增加獨立 Chromium mock API 驗證 off/enable picker、空 MIME 原檔上傳正規化、read-only reader 不渲染、不自動下載、read-only v4 匯出與拒絕還原、enabled 客製確認後建立副本與逐檔預檢；真實伺服器驗證由 local D1/R2 production router 測試補足。增加 staging mode config/workflow 測試。PR #68 預定以 staging-ready 原檔管理為界線，正式 production config 仍 off；合併後需使用者確認獨立 staging 環境與人工 deploy（先 check，再 deploy；mode staging、pptx_originals enabled），使用合成/自製教材驗收，記錄實際 CPU/記憶體與相容性後另 PR 決定 production 啟用。若已有附件回退 read-only；不得 off 或降級舊 Worker。JPEG/EXIF/ICC/printer 非完整解碼/防毒，僅原檔下載。最終 CI 待確認。

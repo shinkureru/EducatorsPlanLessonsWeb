@@ -19,6 +19,8 @@ jobs:
       - run: npm run build
       - name: Chromium responsive and synthetic performance smoke
         run: node scripts/browser-smoke.mjs
+      - name: PPTX capability and ZIP v4 client smoke (mock API)
+        run: node scripts/pptx-client-smoke.mjs
       - run: npm run build:demo
       - name: Public demo isolation and reading/editing smoke
         run: node scripts/browser-smoke.mjs --demo

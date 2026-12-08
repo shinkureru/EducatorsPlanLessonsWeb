@@ -547,3 +547,5 @@ C1c.3b/c：C1c.3a 雙 CI 已綠。新增保守 JPEG framing 與原檔 admission�
 C1c.3d/e：前端 server capability、PPTX 原檔上傳/下載、無預覽、v4 依內容匯出及 server preflight 還原接線；預設 off，Demo 無網路。JPEG template EXIF/ICC 受限 opaque。待 CI、正式 route/local bindings 實測、部署安全批准；勿手動啟用 env。
 
 C1c.3f：3d/e workspace 單元通過但 TS2345，已補 JSDoc；JPEG 3b/c 負向初敗已修正常 EXIF/ICC profile。新增真實 router/local bindings QA 及 staging 人工模式 default off；正式仍 off，未部署，待 final CI 與實際 staging/安全驗收。
+
+PR #68 checkpoint：新增 Chromium mock API 的原檔選擇/上傳/下載-only/v4 read-only 匯出、拒絕還原、enabled 還原流程驗收，staging mode 測試。正式 production 不啟用；合併後先人工確認 staging check/deploy 與實際資源、安全及相容性，才另 PR 啟用 production。CI 待確認，無自動部署。

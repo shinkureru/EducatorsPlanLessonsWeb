@@ -43,3 +43,5 @@ C1b.3 專用 48058157819 成功；C1c.1 實查 schema v7 已可存 PPTX MIME，�
 C1c.1 專用 48058692279 成功；workspace 48058692255 初查 staging 尚執行，單元/正式與 Demo build/smoke/遷移均成功。C1c.2a 新增離線 ZIP v4 候選驗證（原檔 round-trip + server OPC）、正式 restore 寫入前版本/MIME gate、Demo/client 上傳 active MIME gate 及正規化檔名限制。正式 export 仍 v3、PPTX API 未啟用、restoreAllowed:false。新 CI 待確認；下一批完成媒體與資源門檻、受限 API 整合驗收。
 
 C1c.2a 專用 48059508549、workspace 48059508562 通過。C1c.2b.1 新增受限 PNG/JPEG 媒體預檢、三種負向樣本及合成 SHA 白名單附件生命週期（SQLite v7 + memory R2、正式入口仍關閉）。待 CI；本地 D1/R2 bindings、最大檔案壓力、printer/JPEG 完整安全及備份實際還原尚待驗收。
+
+C1c.2b.2 新增獨立 local Wrangler D1/R2 bindings、schema v7 migrations、三合成 SHA 白名單、9–10 MiB raster 壓力檔、byte/count quota 與競態、put/delete failure retry；待 CI。正式入口仍關閉；本地時間非正式 CPU/記憶體，printer/JPEG 等安全審查及 v4 還原仍待完成。

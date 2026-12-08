@@ -11,3 +11,6 @@ v4 沿用 v3 manifest 欄位（history/categories 必要），新增明確 PPTX 
 
 ## C1c.2b.1：媒體預檢與原檔生命週期
 C1c.2a 兩 CI 48059508549/48059508562 成功。伺服器 CRC 後捕捉 PNG/JPEG（單張 2 MiB、4096 edge、8MP、合計32MP、64張），PNG 限定 chunk/CRC/IEND/不許尾隨資料，JPEG 僅尺寸與 SOI/EOI，不是完整解碼；printer 仍 opaque。新增三種媒體負向。共用附件 handler 由獨立合成測試工廠注入 verifier，僅兩個 CI 合成檔 SHA-256 白名單，正式 handleFiles 永遠 null，沒有環境變數/請求開關。SQLite v7 + memory R2 驗證正常原檔上下載、跨 owner、正式入口仍 415、刪除及 put failure 清理。不是實際 D1/R2 雲端或本地 bindings 驗收，不代表 storage 已批准；待 CI。下一批本地 D1/R2 binding、quota/壓力與 printer/JPEG 政策，仍須正式安全審查及批准。
+
+## C1c.2b.2：本地 D1/R2 與接近上限合成檔
+B.1 專用 CI 48060733220 初查 media/生命週期/v4/local runtime 步驟均成功，瀏覽器仍執行；workspace 48060733035 單元與 build 已成功。新增獨立 local-only Wrangler config（fake D1 ID、獨立 R2、remote:false、127.0.0.1、暫存 persist），使用原 schema v7 migrations、生成三個合成檔 SHA 白名單；實際本地 bindings 驗證原檔上/下載、owner isolation、正式入口 415、>10 MiB 拒絕、byte quota、499+2 並發 count quota 僅一個成功、注入 put/delete failure 後重試。新增 5 張 800x800 deterministic 隨機 PNG 的 9–10 MiB 合成壓力檔，不渲染；記錄本地端到端時間，不是正式 CPU 或記憶體證明。合成 quota 索引不寫大 R2 物件；無正式資料與 deploy。CI 待確認；JPEG/PNG 完整解碼、printer opaque、安全批准及實際備份還原仍未完成。不得部署 local-attachment-worker 或將 SHA fixture handler 接到正式路由。

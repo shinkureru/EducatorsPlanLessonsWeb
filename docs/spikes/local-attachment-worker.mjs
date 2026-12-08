@@ -1,0 +1,50 @@
+// LOCAL CI ONLY. Never deploy this file. Uses fixed synthetic accounts and fixtures,
+// isolated fake bindings and no production route or configuration.
+import {fixtureHashes} from './vendor/qa-fixture-hashes.mjs';
+import {createSyntheticPptxFileHandler,handleFiles} from '../../worker/resources.mjs';
+import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
+const resource='00000000-0000-4000-8000-000000000001';
+const quotaResource='00000000-0000-4000-8000-000000000002';
+const allowed=new Set(fixtureHashes);
+const handle=createSyntheticPptxFileHandler(async bytes=>{
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(!allowed.has(hash))return false;
+ const report=await preflightPptxOpc(bytes);
+ return report.stage==='opc-screened'&&report.eligibleForStorage===false;
+});
+const q=(env,sql,...args)=>env.DB.prepare(sql).bind(...args);
+export default {async fetch(req,env){
+ const u=new URL(req.url);
+ if(u.hostname!=='127.0.0.1'&&u.hostname!=='localhost')return new Response(null,{status:403});
+ try{
+  if(req.method==='GET'&&u.pathname==='/health')return new Response('local-attachment-qa');
+  if(req.method==='POST'&&u.pathname==='/qa/init'){
+   for(const [id,owner] of [[resource,'a'],[quotaResource,'quota']]){
+    await q(env,"INSERT INTO resources(id,owner_id,kind,title_md) VALUES(?,?,'material','合成教材')",id,owner).run();
+   }
+   return Response.json({ok:true});
+  }
+  if(req.method==='GET'&&u.pathname==='/qa/state'){
+   const rows=(await q(env,'SELECT id,owner_id,state,size_bytes FROM attachments ORDER BY id').all()).results;
+   const objects=await env.FILES.list({limit:1000});
+   return Response.json({rows,objects:objects.objects.length,truncated:objects.truncated});
+  }
+  // Reserve a synthetic index only, no huge R2 writes; pending/failed count toward quota.
+  if(req.method==='POST'&&u.pathname==='/qa/byte-quota'){
+   await q(env,"INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) VALUES('qa-byte','quota','qa-byte','quota.pdf','application/pdf',?,?,'pending')",250*1024*1024,quotaResource).run();
+   return Response.json({ok:true});
+  }
+  if(req.method==='POST'&&u.pathname==='/qa/count-quota'){
+   await q(env,"DELETE FROM attachments WHERE owner_id='quota'").run();
+   await q(env,"WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<499) INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) SELECT 'qa-count-'||n,'quota','qa-count-'||n,'quota.pdf','application/pdf',1,?,'failed' FROM seq",quotaResource).run();
+   return Response.json({ok:true});
+  }
+  const m=u.pathname.match(/^\/qa\/(a|b|quota)\/(fixture|disabled|put-failure|delete-failure)\/files\/([0-9a-f-]+)$/);
+  if(!m)return new Response(null,{status:404});
+  const [,owner,mode,id]=m;
+  if((mode==='put-failure'&&req.method!=='POST')||(mode==='delete-failure'&&req.method!=='DELETE'))return new Response(null,{status:405});
+  const forwarded=new Request(new URL('/api/files/'+id,u),req);
+  const bucket=mode==='put-failure'?{put:async()=>{throw Error('synthetic_put_failure');}}:mode==='delete-failure'?{delete:async()=>{throw Error('synthetic_delete_failure');}}:env.FILES;
+  return await (mode==='disabled'?handleFiles:handle)(forwarded,env.DB,bucket,owner);
+ }catch{return Response.json({error:'local_qa_failure'},{status:500});}
+}};

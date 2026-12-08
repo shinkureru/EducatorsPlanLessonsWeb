@@ -66,3 +66,6 @@ C1c.1 專用 CI 48058692279 通過。新增離線 v4 manifest + 真實合成 PPT
 
 ## C1c.2b.1 媒體與合成附件 API
 C1c.2a 雙 CI 48059508549/48059508562 綠。新增 server raster bounds/PNG chunk CRC/JPEG signature、合成負向；獨立合成 SHA fixture handler 走原附件流程，SQLite+memory R2 驗證原檔、owner、刪除與 failure cleanup，正式 handleFiles 無 verifier。新 CI 待確認；不能視為完整圖片解碼/防毒、正式 D1/R2、最大檔案或 printer 安全驗收。eligibleForStorage:false 不變。
+
+## C1c.2b.2 本地附件 bindings
+新增 local-only D1/R2 Wrangler config、暫存資料庫、原 schema v7、三合成 SHA、近 10 MiB deterministic raster deck、容量/競態與失敗重試測試。CI 待確認。正式 API、備份 v3、eligibleForStorage:false 均不變；不宣稱正式資源或內容安全驗收。

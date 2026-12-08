@@ -134,3 +134,21 @@ def bad_png_trailing(part,data):
 mutate('reject-media-signature',bad_png_signature)
 mutate('reject-media-dimensions',bad_png_dimensions)
 mutate('reject-media-trailing',bad_png_trailing)
+
+# Deterministic near-limit raster deck, never rendered. Five distinct RGB PNGs
+# at ~1.92 MB each stay below the 2 MiB media capture limit.
+from random import Random
+rng=Random(20261208)
+stress=Presentation(out/'zh-teaching.pptx')
+for i in range(5):
+    slide=stress.slides.add_slide(stress.slide_layouts[6])
+    image=Image.frombytes('RGB',(800,800),rng.randbytes(800*800*3))
+    buf=BytesIO()
+    image.save(buf,format='PNG')
+    assert buf.tell()<2*1024*1024
+    buf.seek(0)
+    slide.shapes.add_picture(buf,Inches(1),Inches(1),width=Inches(5))
+stress.save(out/'stress-raster.pptx')
+size=(out/'stress-raster.pptx').stat().st_size
+assert 9*1024*1024<size<10*1024*1024, size
+print('STRESS_RASTER_BYTES',size)

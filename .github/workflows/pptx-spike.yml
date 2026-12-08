@@ -83,6 +83,20 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; cat /tmp/pptx-worker.log' EXIT
           node docs/spikes/check-worker-runtime.mjs
+      - name: Local D1 and R2 attachment lifecycle (synthetic only)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          state=$(mktemp -d)
+          pid=''
+          trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; cat /tmp/pptx-attachment.log 2>/dev/null || true; rm -rf "$state"' EXIT
+          node docs/spikes/prepare-local-attachment.mjs
+          npx --no-install wrangler d1 migrations apply pptx-local-qa-db --local --persist-to "$state" --config docs/spikes/local-attachment.jsonc
+          npx --no-install wrangler dev --local --ip 127.0.0.1 --port 8800 --persist-to "$state" --config docs/spikes/local-attachment.jsonc > /tmp/pptx-attachment.log 2>&1 &
+          pid=$!
+          node docs/spikes/check-local-attachment.mjs
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
       - name: Verify actual slide text pixels

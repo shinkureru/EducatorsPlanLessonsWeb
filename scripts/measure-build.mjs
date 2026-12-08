@@ -10,7 +10,16 @@ const bootSrc=dir==='dist-demo'?'/EducatorsPlanLessonsWeb/theme-init.js':'/theme
 if(!html.includes('<script src="'+bootSrc+'"></script>'))throw Error('Early theme bootstrap missing or incorrect base');
 js.add('theme-init.js'); // Include the extra blocking script in the existing initial JS budget.
 const sizes=xs=>[...xs].reduce((a,f)=>{const b=readFileSync(new URL(f,root));return {raw:a.raw+b.length,gzip:a.gzip+gzipSync(b).length};},{raw:0,gzip:0});
-const assets=readdirSync(new URL('assets/',root)),fonts=assets.filter(n=>/\.woff2?$/.test(n)).map(n=>'assets/'+n),fontCss=assets.filter(n=>n.startsWith('fonts-')&&n.endsWith('.css')).map(n=>'assets/'+n);const report={initialJS:sizes(js),initialCSS:sizes(css),fontFiles:fonts.length,woff2Bytes:sizes(fonts.filter(n=>n.endsWith('.woff2'))).raw,fontCSS:sizes(fontCss),initialFiles:[...js,...css]};
+// The local-only synthetic PPTX reader must not ship with production/demo/staging.
+for(const [key,chunk] of Object.entries(manifest)){
+ if(/SyntheticPresentationReader|syntheticReaderSession|react-reader-entry|renderer-protocol|isolated-child/.test(key)||/SyntheticPresentationReader|synthetic-reader|react-reader-entry|isolated-child/.test(chunk.file))throw Error('Synthetic renderer leaked into application build');
+}
+const assets=readdirSync(new URL('assets/',root));
+for(const file of assets.filter(n=>n.endsWith('.js'))){
+ const source=readFileSync(new URL('assets/'+file,root),'utf8');
+ if(source.includes('合成教學簡報')||source.includes('reader_fixture')||source.includes('synthetic_fixture_only'))throw Error('Synthetic renderer executable in application asset '+file);
+}
+const fonts=assets.filter(n=>/\.woff2?$/.test(n)).map(n=>'assets/'+n),fontCss=assets.filter(n=>n.startsWith('fonts-')&&n.endsWith('.css')).map(n=>'assets/'+n);const report={initialJS:sizes(js),initialCSS:sizes(css),fontFiles:fonts.length,woff2Bytes:sizes(fonts.filter(n=>n.endsWith('.woff2'))).raw,fontCSS:sizes(fontCss),initialFiles:[...js,...css]};
 const lazyJS=assets.filter(n=>n.endsWith('.js')&&!js.has('assets/'+n)).map(n=>'assets/'+n),lazyCSS=assets.filter(n=>n.endsWith('.css')&&!n.startsWith('fonts-')&&!css.has('assets/'+n)).map(n=>'assets/'+n);
 const lazyReport={lazyJS:sizes(lazyJS),lazyCSS:sizes(lazyCSS)};
 if(fontCss.length!==1)throw Error('Expected one independently budgeted Huninn stylesheet');

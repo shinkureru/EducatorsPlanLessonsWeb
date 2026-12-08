@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 import {crossOriginRenderer} from './cross-origin-renderer.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
-const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,corruptFixture=false;
+const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,corruptFixture=false,holdFixture=false,heldRequests=0,cancelledRequests=0;
 const server=createServer((req,res)=>{requests.push(req.url);try{
  if(req.url==='/react-reader.html'){
   const hashes=Object.fromEntries(['zh-teaching','zh-teaching-4x3'].map(n=>[n,createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex')]));
@@ -20,6 +20,10 @@ const server=createServer((req,res)=>{requests.push(req.url);try{
  if(req.url.split('?')[0]==='/cross-origin-player.html'){
   const html=readFileSync(join(root,'isolated-player.html'),'utf8').replace("frame-src 'self'","frame-src "+rendererOrigin).replace('id="frameHost"','id="frameHost" data-renderer-url="'+rendererOrigin+'/renderer.html"');
   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end(html);
+ }
+ if(holdFixture&&req.url==='/fixtures/zh-teaching.pptx'){
+  heldRequests++;const timer=setTimeout(()=>{if(!res.destroyed){res.writeHead(503);res.end();}},10000);
+  res.on('close',()=>{clearTimeout(timer);if(!res.writableEnded)cancelledRequests++;});return;
  }
  if(corruptFixture&&req.url==='/fixtures/zh-teaching.pptx'){const bytes=readFileSync(join(root,'fixtures/zh-teaching.pptx'));bytes[bytes.length-1]^=1;res.writeHead(200,{'Content-Type':types['.pptx']});return res.end(bytes);}
  const path=resolve(root, '.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(resolve(root)+sep)||!types[extname(path)])throw Error('not found');const bytes=readFileSync(path);res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
@@ -240,24 +244,46 @@ try{
  await cdp('Page.navigate',{url:origin+'/react-reader.html'});
  await until(()=>ev("location.pathname==='/react-reader.html'&&!!document.querySelector('#open-wide')"));
  const dialog='.synthetic-reader[open]',stage=dialog+' .synthetic-reader-stage';
+ const reactGeometry=async(expected,label)=>{
+  let r;await until(async()=>{
+   r=await ev("(()=>{const s=document.querySelector('.synthetic-reader-stage'),f=s?.querySelector('iframe');if(!f||!s.dataset.geometry)return null;const g=JSON.parse(s.dataset.geometry),b=f.getBoundingClientRect();return {fits:s.dataset.fits==='true',width:b.width,height:b.height,...g};})()");
+   return r&&r.fits&&Math.abs(r.width-r.viewport.width)<=2&&Math.abs(r.height-r.viewport.height)<=2&&Math.abs(r.slide.width/r.slide.height-expected)<.02&&r.slide.width<=r.width+2&&r.slide.height<=r.height+2;
+  },3000,label);console.log('REACT_READER_GEOMETRY',label,JSON.stringify(r));
+ };
  for(const [w,h,button] of [[1280,800,'#open-wide'],[390,844,'#open-classic'],[320,640,'#open-wide'],[768,1024,'#open-classic']]){
   await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
-  await clickAt(button);
+  const expected=button==='#open-wide'?16/9:4/3,activate=w<600?tapAt:clickAt;
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:w<600});
+  await activate(button);
   await until(()=>ev("document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'"),15000,'React player fit');
   assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true);
+  await reactGeometry(expected,'initial '+w);
   assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'1 / 3');
   assert.equal(await ev("document.querySelector('.synthetic-reader').scrollWidth<=document.querySelector('.synthetic-reader').clientWidth+1&&document.querySelector('.synthetic-reader').scrollHeight<=document.querySelector('.synthetic-reader').clientHeight+1"),true);
-  await clickAt(dialog+' [aria-label="下一頁"]');
+  await activate(dialog+' [aria-label="下一頁"]');
   await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='2 / 3'&&!document.querySelector('[aria-label=下一頁]').disabled"),3000,'React navigation');
   if(w===1280){
+   // Focus the parent stage, exercise real keys, then the embedded renderer's own key handler.
+   await ev("document.querySelector('.synthetic-reader-stage').focus()");
+   await pressKey('ArrowLeft','ArrowLeft',37);
+   await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='1 / 3'&&!document.querySelector('[aria-label=下一頁]').disabled"));
+   await clickAt(stage+' iframe');await until(()=>ev("document.activeElement?.tagName==='IFRAME'"));
+   await pressKey('ArrowRight','ArrowRight',39);
+   await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='2 / 3'"));
    await clickAt(dialog+' [aria-label="全螢幕"]');await until(()=>ev("document.fullscreenElement?.className==='synthetic-reader-surface'"),10000,'React fullscreen');
-   await capture('react-reader-fullscreen');await clickAt(dialog+' [aria-label="退出全螢幕"]');await until(()=>ev('document.fullscreenElement===null'));
+   await reactGeometry(expected,'fullscreen');await capture('react-reader-fullscreen');await clickAt(dialog+' [aria-label="退出全螢幕"]');await until(()=>ev('document.fullscreenElement===null'));
    assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'2 / 3');
+   await reactGeometry(expected,'restored');
   }
   await capture('react-reader-'+w);
-  await clickAt(dialog+' [aria-label="關閉簡報"]');
+  await activate(dialog+' [aria-label="關閉簡報"]');
   await until(()=>ev("!document.querySelector('.synthetic-reader')&&!document.querySelector('iframe')"));
  }
+ await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+ // Closing while a bounded fetch is pending must abort and never mount a late frame.
+ holdFixture=true;await clickAt('#open-wide');await until(()=>heldRequests===1);
+ await clickAt(dialog+' [aria-label="關閉簡報"]');await until(()=>cancelledRequests===1);
+ assert.equal(await ev("document.querySelectorAll('iframe').length"),0);holdFixture=false;
  // Parent-side hash rejects modified synthetic bytes before any frame is mounted.
  corruptFixture=true;await clickAt('#open-wide');
  await until(()=>ev("document.querySelector('.synthetic-reader [role=alert]')?.textContent.includes('無法安全載入')"));
@@ -267,7 +293,7 @@ try{
  await clickAt(dialog+' [aria-label="關閉簡報"]');
  await until(()=>ev("!document.querySelector('iframe')"));
  assert.equal(rendererRequests.length,11,'only five additional legitimate React frames');
- console.log('REACT_PPTX_READER passed: four viewports, navigation, fullscreen, parent-side hash, retry and dispose');
+ console.log('REACT_PPTX_READER passed: four viewports, touch/keyboard, geometry/fullscreen, abort, parent-side hash, retry and dispose');
  assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');

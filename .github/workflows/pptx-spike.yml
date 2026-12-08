@@ -14,6 +14,7 @@ on:
       - 'package-lock.json'
       - 'tests/pptx*.test.mjs'
       - 'src/features/presentation/**'
+      - 'scripts/measure-build.mjs'
       - 'src/StagingPptxProbe.tsx'
       - 'src/lib/stagingPptxProbe.mjs'
       - 'tests/staging-pptx-probe.test.mjs'
@@ -73,7 +74,7 @@ jobs:
       - name: Install locked workspace XML parser
         run: npm ci --ignore-scripts
       - name: Envelope negative and positive regression
-        run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs tests/pptx-media.test.mjs tests/pptx-renderer-origin.test.mjs tests/pptx-renderer-protocol.test.mjs
+        run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs tests/pptx-media.test.mjs tests/pptx-renderer-origin.test.mjs tests/pptx-renderer-protocol.test.mjs tests/pptx-react-reader.test.mjs
       - name: Original file archive preflight on generated decks
         run: node docs/spikes/check-storage-preflight.mjs
       - name: Synthetic attachment lifecycle

@@ -13,3 +13,5 @@ C2a.3a：d38fb97 專項 48075443001 實際通過 CROSS_ORIGIN_PROTOCOL（wrong v
 
 ## C2b.1 React 閱讀器介面（合成 QA）
 PR #70 main ac16243，48075791278/48075791427 雙綠，contract artifact 16174722963。新增 src/features/presentation/SyntheticPresentationReader.tsx 與 lifecycle adapter：native dialog、緊湊頁碼/前後頁、全螢幕、錯誤重試、取消與清理；父端串流 1 MiB/精確 MIME/長度/SHA256、固定兩 fixture、loopback origins；未掛正式 route 或附件，無私人 API。CI 以獨立 React entry 實際不同 origin 渲染，1280/390/320/768 尺寸、翻頁、fullscreen、父端 hash 拒絕及重試。待 CI。正式獨立網域、任意私人內容、真實 staging 仍未完成；不得將測試入口部署。
+
+C2b.2：React UI 驗收加實際 touch、父頁與 iframe 鍵盤、child geometry 與外部 iframe rect/比例交叉比對、fullscreen exit 保留頁碼、讀取中關閉 abort（無 late iframe）。正式/Demo/Staging build manifest + JS marker 禁止合成 reader/engine 進入應用產物。專項加入 bounded config/bytes 單元，待 CI；目前 geometry 仍 child self-report 交叉驗證，非安全證明。PR #71 合併界線為可重用 React UI 及本地 synthetic QA；真正教材庫路由須另 PR 待已核准 renderer origin/staging/私人渲染政策。無正式部署。

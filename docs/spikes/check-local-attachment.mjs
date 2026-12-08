@@ -52,3 +52,6 @@ s=await state();assert.equal(s.rows.length,500);assert.equal(s.objects,1);
 await expect(f('quota','fixture',winner.id,'DELETE'),200);
 s=await state();assert.equal(s.rows.length,499);assert.equal(s.objects,0);assert.equal(s.truncated,false);
 console.log('LOCAL_D1_R2 passed: byte/count quota, concurrent reservation, put/delete failure retry, owner isolation, near-limit original bytes');
+
+// The separate backup restore rehearsal uses this same isolated runtime after quota checks.
+await import('./check-local-backup-restore.mjs');

@@ -69,3 +69,6 @@ C1c.2a 雙 CI 48059508549/48059508562 綠。新增 server raster bounds/PNG chun
 
 ## C1c.2b.2 本地附件 bindings
 新增 local-only D1/R2 Wrangler config、暫存資料庫、原 schema v7、三合成 SHA、近 10 MiB deterministic raster deck、容量/競態與失敗重試測試。CI 待確認。正式 API、備份 v3、eligibleForStorage:false 均不變；不宣稱正式資源或內容安全驗收。
+
+## C1c.2b.3 合成還原與 foundation 合併邊界
+B.2 專項 48061172454 綠，near-limit 9,663,411 bytes 398ms（local upload）。新增 local D1/R2 v4 原檔還原切片，不等於正式 restore。PR #67 目標改為可獨立合併的安全/測試基礎，正式 PPTX 仍關閉、v3、schema 7，待 final CI。後續另 PR 完成圖片/印表機、正式資源與授權、v4 全流程、正式隔離播放器及桌面編輯。

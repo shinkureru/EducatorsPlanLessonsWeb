@@ -532,3 +532,9 @@ Node 22.12+；npm install；npm run test；npm run build；npm run dev。依賴�
 - 提交後容量預檢：前批 initial CSS raw 56309，距57000僅691B。本次把新增共用清單樣式移至四個 lazy collection 共用 CSS（不載入首頁），並移除已被備課分析取代的獨立 hero/quick-card 舊樣式宣告，保留共用 selector、現有 focus-card/動畫、所有容量上限。實際打包容量仍由 CI 確認。
 
 - PR #65 第一輪 Verify 47945193035/job147068730820：117/117 單元、Production build/Chromium、Demo build 皆成功；新增 COLLECTION_DENSITY 10頁×6尺寸全部通過，READER_DENSITY 六尺寸對齊亦通過。1440×900 Demo 首筆內容 top：筆記396、教案/教材/影片/四規劃356、行事曆395、設定400px；390px 寬首筆內容 top 341–463px。Production/Demo initial CSS 55705 raw/11979 gzip（較上一批 raw 減604B），lazy CSS 11649 raw/3824 gzip（距原上限僅351/176B）；Production lazy JS 284983/105098、Demo284316/106874。下一批新增樣式須優先合併/刪減既有 CSS，不調高門檻。Demo smoke 在 reader density 完成後的同路由教案 re-entry 等待逾時（scripts/browser-smoke.mjs:706），原因是新增測試停在教案閱讀器，原 reset 段落假設起始於其他路由。原 PR 修正測試收尾：恢復1440×900、先回首頁並確認reader離開，再執行原教案再進入及完整重整驗收；不修改產品、不延長timeout、不刪原斷言。資安/Migration/Staging 因前步失敗未跑，完整重驗及真機待確認，未 Merge/部署。
+
+## 2026-12-08｜PR #67 PPTX foundation 交接（尚未合併）
+- 依使用者指示連續開發到需要人工 merge。PR #67 `feat/pptx-projection-spike` 收斂為 foundation-only；不得將本 PR 合併等同上線完整簡報。原本 Markdown、首頁分析、Aurora Glass/Huninn、手機不編輯規格維持。
+- 合成播放、ZIP/OPC/SAX、內嵌 XLSX、媒體限制、候選 v4、schema v7 與本地 D1/R2 容量/競態/失敗重試已建置。上一批專用 48061172454 成功；新增 local v4 原檔還原切片待 final CI。永久細節：[PRESENTATION_PLAN.md](PRESENTATION_PLAN.md)、[PPTX_ATTACHMENT_CONTRACT.md](PPTX_ATTACHMENT_CONTRACT.md)、[spikes/PPTX_ENGINE.md](spikes/PPTX_ENGINE.md)。
+- 合併前必須兩 CI 同一最新 SHA 全綠，人工 Merge。正式部署另需人工確認；無 schema migration，正式 API PPTX 415、備份 v3、eligibleForStorage:false、QA worker 禁止部署。
+- 合併後：下一 PR C1c 正式附件啟用與 v4 完整還原（先審查 PNG/JPEG 完整內容、printer opaque 政策、正式 runtime CPU/記憶體及最大檔、owner 授權/備份），再 C2 專用隔離 origin、真機/保真、PDF 備援，最後 D 桌面完整編輯器。手機僅閱讀/投影/下載，平板暫唯讀。不得使用真實私人教材作公開 CI fixture。

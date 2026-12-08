@@ -14,3 +14,6 @@ C1c.2a 兩 CI 48059508549/48059508562 成功。伺服器 CRC 後捕捉 PNG/JPEG�
 
 ## C1c.2b.2：本地 D1/R2 與接近上限合成檔
 B.1 專用 CI 48060733220 初查 media/生命週期/v4/local runtime 步驟均成功，瀏覽器仍執行；workspace 48060733035 單元與 build 已成功。新增獨立 local-only Wrangler config（fake D1 ID、獨立 R2、remote:false、127.0.0.1、暫存 persist），使用原 schema v7 migrations、生成三個合成檔 SHA 白名單；實際本地 bindings 驗證原檔上/下載、owner isolation、正式入口 415、>10 MiB 拒絕、byte quota、499+2 並發 count quota 僅一個成功、注入 put/delete failure 後重試。新增 5 張 800x800 deterministic 隨機 PNG 的 9–10 MiB 合成壓力檔，不渲染；記錄本地端到端時間，不是正式 CPU 或記憶體證明。合成 quota 索引不寫大 R2 物件；無正式資料與 deploy。CI 待確認；JPEG/PNG 完整解碼、printer opaque、安全批准及實際備份還原仍未完成。不得部署 local-attachment-worker 或將 SHA fixture handler 接到正式路由。
+
+## C1c.2b.3：本地 ZIP v4 原檔還原切片與合併界線
+B.2 專項 48061172454 成功：37,830 bytes 45ms、9,663,411 bytes 398ms（本地 upload latency），容量競態、owner、失敗重試成功。新增同一 local-only D1/R2 runtime 的真實下載→ZIP→候選驗證→另一合成 owner 新教材與兩附件→原檔比對→清理；異常內容/關聯先拒絕，不呼叫正式 restoreBackup。只驗收教材原檔還原切片，不宣稱完整 v4 workspace restore 或交易原子性。PR #67 收斂為 foundation-only 合併：正式 API/備份 v3 不改、無 migration、無正式渲染/上傳或測試路由；下一 PR 才完成正式安全開放、v4 UI/還原與 renderer origin。仍需最終 CI、人工 review/merge；禁止 deploy QA worker。

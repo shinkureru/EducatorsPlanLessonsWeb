@@ -45,3 +45,5 @@ C1c.1 專用 48058692279 成功；workspace 48058692255 初查 staging 尚執行
 C1c.2a 專用 48059508549、workspace 48059508562 通過。C1c.2b.1 新增受限 PNG/JPEG 媒體預檢、三種負向樣本及合成 SHA 白名單附件生命週期（SQLite v7 + memory R2、正式入口仍關閉）。待 CI；本地 D1/R2 bindings、最大檔案壓力、printer/JPEG 完整安全及備份實際還原尚待驗收。
 
 C1c.2b.2 新增獨立 local Wrangler D1/R2 bindings、schema v7 migrations、三合成 SHA 白名單、9–10 MiB raster 壓力檔、byte/count quota 與競態、put/delete failure retry；待 CI。正式入口仍關閉；本地時間非正式 CPU/記憶體，printer/JPEG 等安全審查及 v4 還原仍待完成。
+
+C1c.2b.3：本地 D1/R2 專項 48061172454 通過，加入實際原檔下載/ZIP v4/另一合成 owner 附件還原切片（非正式全工作區 restore），本 PR 以 foundation-only 為合併邊界。C1c 正式啟用、C2 renderer origin、D 編輯器皆留後續 PR；不將合成驗證解讀為一般私人檔案授權。合併前需 final head 全 CI 綠、確認 production route 不啟用。詳 PPTX_ATTACHMENT_CONTRACT.md 與 PROJECT_HANDOFF.md。

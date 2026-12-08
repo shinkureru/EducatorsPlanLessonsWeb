@@ -1,7 +1,7 @@
 // LOCAL CI ONLY. Never deploy this file. Uses fixed synthetic accounts and fixtures,
 // isolated fake bindings and no production route or configuration.
 import {fixtureHashes} from './vendor/qa-fixture-hashes.mjs';
-import {createSyntheticPptxFileHandler,handleFiles} from '../../worker/resources.mjs';
+import {createSyntheticPptxFileHandler,handleFiles,handleResources} from '../../worker/resources.mjs';
 import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
 const resource='00000000-0000-4000-8000-000000000001';
 const quotaResource='00000000-0000-4000-8000-000000000002';
@@ -38,6 +38,12 @@ export default {async fetch(req,env){
    await q(env,"DELETE FROM attachments WHERE owner_id='quota'").run();
    await q(env,"WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<499) INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) SELECT 'qa-count-'||n,'quota','qa-count-'||n,'quota.pdf','application/pdf',1,?,'failed' FROM seq",quotaResource).run();
    return Response.json({ok:true});
+  }
+  const resourceRoute=u.pathname.match(/^\/qa\/(a|b)\/resources(?:\/([0-9a-f-]+))?$/);
+  if(resourceRoute){
+   const [,owner,id]=resourceRoute;
+   if(!['GET','POST','DELETE'].includes(req.method))return new Response(null,{status:405});
+   return handleResources(new Request(new URL('/api/resources'+(id?'/'+id:''),u),req),env.DB,owner);
   }
   const m=u.pathname.match(/^\/qa\/(a|b|quota)\/(fixture|disabled|put-failure|delete-failure)\/files\/([0-9a-f-]+)$/);
   if(!m)return new Response(null,{status:404});

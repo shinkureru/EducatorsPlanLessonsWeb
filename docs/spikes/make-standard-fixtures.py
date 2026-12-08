@@ -81,3 +81,27 @@ def printer_relationship(part,data):
     return data.replace(b'/relationships/printerSettings"',b'/relationships/image"')
 mutate('reject-printer-type',printer_type)
 mutate('reject-printer-relationship',printer_relationship)
+
+# Mutate chart workbooks without executing them.
+def workbook_mutation(name, transform):
+    def replace(part,data):
+        if not part.endswith('.xlsx'): return data
+        buf=BytesIO()
+        with ZipFile(BytesIO(data)) as source, ZipFile(buf,'w',ZIP_DEFLATED) as dest:
+            for n in source.namelist(): dest.writestr(n,transform(n,source.read(n)))
+        return buf.getvalue()
+    mutate(name,replace)
+def nested_external(part,data):
+    if part!='xl/_rels/workbook.xml.rels': return data
+    root=ET.fromstring(data)
+    ET.SubElement(root,'{'+REL+'}Relationship',Id='rIdNegative',Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',Target='https://example.invalid/',TargetMode='External')
+    return ET.tostring(root,encoding='utf-8')
+def nested_formula(part,data):
+    if part!='xl/worksheets/sheet1.xml': return data
+    root=ET.fromstring(data)
+    ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    cell=root.find('.//{'+ns+'}c')
+    ET.SubElement(cell,'{'+ns+'}f').text='1+1'
+    return ET.tostring(root,encoding='utf-8')
+workbook_mutation('reject-nested-external',nested_external)
+workbook_mutation('reject-nested-formula',nested_formula)

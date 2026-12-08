@@ -23,3 +23,9 @@ for(const [name,reason] of Object.entries({'reject-external':'relationship_polic
  await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_opc_'+reason));
 }
 await assert.rejects(preflightPptxOpc(fixture('reject-unrelated-bin')));
+
+for(const [name,reason] of [['reject-nested-external','relationship'],['reject-nested-formula','active_element']]){
+ await assert.rejects(preflightPptxOpc(fixture(name)),new RegExp('pptx_workbook_'+reason));
+}
+const chart=await preflightPptxOpc(fixture('zh-teaching'));
+assert.equal(chart.workbooks,1);assert.ok(chart.nestedExpandedBytes>0);assert.equal(chart.unparsedParts,1);

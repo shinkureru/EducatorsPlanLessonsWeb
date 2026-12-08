@@ -65,6 +65,16 @@ jobs:
         run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs
       - name: Original file archive preflight on generated decks
         run: node docs/spikes/check-storage-preflight.mjs
+      - name: Local Workers runtime (no cloud bindings)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          npx --no-install wrangler dev --local --ip 127.0.0.1 --port 8799 --config docs/spikes/pptx-runtime.jsonc > /tmp/pptx-worker.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/pptx-worker.log' EXIT
+          node docs/spikes/check-worker-runtime.mjs
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
       - name: Verify actual slide text pixels

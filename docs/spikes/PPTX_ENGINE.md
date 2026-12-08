@@ -51,3 +51,6 @@ B5.4b 專用 CI 48054325622 成功，workspace 48054325603 初查仍執行；B5.
 
 ## C1b.1 共用 OPC 與伺服器 SAX 解析
 C1a 專用 CI 48054863985 成功；workspace 48054864093 初查執行中。將原瀏覽器 OPC 政策抽至 src/lib/pptxOpcPolicy.mjs，由 browser DOMParser 或 Worker saxes adapter 提供 root/direct children；共同檢查主文件 MIME/namespace、外部/缺失/重複關聯與印表機政策。Worker namespace-aware SAX 全文解析、不建完整 DOM、拒絕 DTD/PI/非 UTF-8/不合法 XML；2 MiB/part、64 depth、50k elements/part、150k/archive、128 attrs、4096 direct children。固定 saxes 6.0.0 與 xmlchars 2.2.0 lock integrity 參照公開 lockfile，CI npm ci 尚待驗證（本地 npm registry DNS 無法連接）。Node 單元及正常合成/七種負向測試已加入，不是完整 OOXML schema 驗證；opaque xlsx/印表機內部資料未解析、Workers 實際 runtime/資源未驗證。回報 eligibleForStorage:false，未改 API/D1/R2/備份/UI。手動 spike build 複製 src/lib/pptxEnvelope.mjs 與 pptxOpcPolicy.mjs 至 vendor；仍不得開放私人檔案。新版 CI 待確認。
+
+## C1b.2 內嵌圖表資料與 Workers 本地驗收
+C1b.1 專用 48055580016 與 workspace 48055580017 均成功。C1b.2 將 ZIP 封裝支援明確 xlsx profile、CRC 後才交 server-only nested workbook 驗證；只允許基本 workbook/worksheet/sharedStrings/styles/theme/docProps 及必要 rels，精確 MIME、根節點、關聯目標及覆蓋；拒絕公式、外部關聯、部分主動元素及其他 part。最多 4 工作簿、各 64 parts、合計 4 MiB 展開；保留 printerSettings opaque，unparsedParts 明示。新增內嵌公式與外部關聯合成負向測試。新增 wrangler dev --local 專用測試 Worker（無正式 D1/R2、無 deploy）驗證兩個正向及三個負向，記錄本地端到端時間而非正式 CPU。新 CI 待確認；仍非完整 OOXML schema、惡意內容保證，未完成外層 MIME/關聯完整 allowlist、圖片安全、正式資源測試、附件備份/API 接線；eligibleForStorage:false。

@@ -26,7 +26,7 @@ export function resolveTarget(source,target){
  }
  return path.join('/');
 }
-export async function verifyPptxOpc(input,parsePart){
+export async function verifyPptxOpc(input,parsePart,{onEmbedded}={}){
  const {parts}=inspectPptxEnvelope(input);
  const names=new Set(parts.map(p=>p.name));let main=false,officeRoot=false,relationships=0,printerDefault=false;
  const printerParts=new Set(),printerRefs=new Set();
@@ -36,8 +36,9 @@ export async function verifyPptxOpc(input,parsePart){
   if(!/\.(?:xml|rels|png|jpe?g|xlsx)$/i.test(name))fail('unsupported_part');
   if(/\.xlsx$/i.test(name)&&!/^ppt\/embeddings\/[A-Za-z0-9_.-]+\.xlsx$/.test(name))fail('embedded_part');
  }
- const report=await verifyPptxEnvelope(input,{onPart(name,bytes){
+ const report=await verifyPptxEnvelope(input,{capturePart:name=>!!onEmbedded&&/\.xlsx$/i.test(name),async onPart(name,bytes){
   if(!bytes)return;
+  if(/\.xlsx$/i.test(name)){await onEmbedded(name,bytes);return;}
   const doc=parsePart(bytes),root=doc.documentElement;
   if(name==='[Content_Types].xml'){
    if(root.namespaceURI!==CT||root.localName!=='Types')fail('content_types');

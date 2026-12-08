@@ -5,7 +5,8 @@ const fail=()=>{throw Error('pptx_invalid_or_unsupported_envelope');};
 const table=Uint32Array.from({length:256},(_,i)=>{let x=i;for(let j=0;j<8;j++)x=x&1?0xedb88320^(x>>>1):x>>>1;return x>>>0;});
 const decoder=new TextDecoder('utf-8',{fatal:true});
 const nameOK=n=>n.length<=240&&/^[A-Za-z0-9_.\[\]/-]+$/.test(n)&&n.split('/').every(s=>s&&s!=='.'&&s!=='..');
-export function inspectPptxEnvelope(input){
+export function inspectPptxEnvelope(input,{kind='pptx'}={}){
+ if(!['pptx','xlsx'].includes(kind))fail();
  if(!(input instanceof Uint8Array)||input.length<22||input.length>PPTX_LIMITS.file)fail();
  const v=new DataView(input.buffer,input.byteOffset,input.byteLength),g16=o=>v.getUint16(o,true),g32=o=>v.getUint32(o,true);
  const e=input.length-22;
@@ -30,15 +31,17 @@ export function inspectPptxEnvelope(input){
  if(p!==e)fail();
  parts.sort((a,b)=>a.off-b.off);let expected=0;
  for(const part of parts){if(part.off!==expected)fail();expected=part.end;}
- if(expected!==start||!['[Content_Types].xml','_rels/.rels','ppt/presentation.xml','ppt/_rels/presentation.xml.rels'].every(n=>parts.some(p=>p.name===n))||!parts.some(p=>/^ppt\/slides\/slide[1-9][0-9]*\.xml$/.test(p.name)))fail();
+ const required=kind==='pptx'?['[Content_Types].xml','_rels/.rels','ppt/presentation.xml','ppt/_rels/presentation.xml.rels']:['[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels'];
+ const page=kind==='pptx'?/^ppt\/slides\/slide[1-9][0-9]*\.xml$/:/^xl\/worksheets\/sheet[1-9][0-9]*\.xml$/;
+ if(expected!==start||!required.every(n=>parts.some(p=>p.name===n))||!parts.some(p=>page.test(p.name)))fail();
  return {parts,total};
 }
-export async function verifyPptxEnvelope(input,{onPart}={}){
- const {parts,total}=inspectPptxEnvelope(input);
+export async function verifyPptxEnvelope(input,{onPart,kind='pptx',capturePart}={}){
+ const {parts,total}=inspectPptxEnvelope(input,{kind});
  for(const part of parts){
   const data=input.subarray(part.begin,part.end);
   let crc=0xffffffff,n=0;
-  const capture=onPart&&/\.(xml|rels)$/i.test(part.name);
+  const capture=onPart&&(/\.(xml|rels)$/i.test(part.name)||capturePart?.(part.name));
   if(capture&&part.expanded>2*1024*1024)fail();
   const bytes=capture?new Uint8Array(part.expanded):null;
   const consume=b=>{n+=b.length;if(n>part.expanded)fail();if(bytes)bytes.set(b,n-b.length);for(const x of b)crc=table[(crc^x)&255]^(crc>>>8);};

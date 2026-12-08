@@ -4,7 +4,7 @@ import {SaxesParser} from 'saxes';
 const fail=code=>{throw Error('pptx_opc_'+code);};
 const decoder=new TextDecoder('utf-8',{fatal:true});
 export const XML_LIMITS=Object.freeze({bytes:2*1024*1024,depth:64,elements:50000,archiveElements:150000,attributes:128,directChildren:4096});
-export function makeServerXmlParser(){
+export function makeServerXmlParser({onElement}={}){
  let archiveElements=0;
  return bytes=>{
   if(!(bytes instanceof Uint8Array)||bytes.length>XML_LIMITS.bytes)fail('xml_budget');
@@ -20,6 +20,7 @@ export function makeServerXmlParser(){
    depth++;elements++;archiveElements++;
    const attrs=Object.values(tag.attributes);
    if(depth>XML_LIMITS.depth||elements>XML_LIMITS.elements||archiveElements>XML_LIMITS.archiveElements||attrs.length>XML_LIMITS.attributes)fail('xml_budget');
+   onElement?.(tag);
    if(depth>2)return;
    const values=Object.create(null);
    for(const a of attrs)if(!a.uri)values[a.local]=a.value;

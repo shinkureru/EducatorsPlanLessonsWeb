@@ -60,3 +60,6 @@ C1b.2 專用 CI 48057361073 成功；本地 Worker 正常兩檔 30/16ms，外部
 
 ## C1c.1 附件資料契約
 C1b.3 專用 48058157819 通過；workspace 48058157939 初查執行中。現有 schema v7 attachments.media_type TEXT、resource_id FK 及 state 已足夠，不新增 migration；共用 active MIME 與候選 MIME、限制和檔名規則，保留舊備份 v1-v3 拒絕 PPTX，Worker POST/GET 明確仍拒絕，SQLite 測試不碰正式資料。詳 docs/PPTX_ATTACHMENT_CONTRACT.md；下一批需備份 v4、入口前安全審查/資源及 API/UI 同步。新 CI 待確認。
+
+## C1c.2a ZIP v4 候選驗收
+C1c.1 專用 CI 48058692279 通過。新增離線 v4 manifest + 真實合成 PPTX bytes round-trip、Worker OPC 驗證、三負向；正式 v1-v3 保留且還原前 fail closed，v4/私人 PPTX 不開放。前端/Demo active MIME gate 與正規化檔名邊界補強。新 CI 待確認；尚無正式 API/備份還原與媒體、最大容量資源驗收。

@@ -4,6 +4,9 @@ on:
     paths:
       - 'docs/spikes/**'
       - 'src/lib/pptxEnvelope.mjs'
+      - 'src/lib/backupValidation.mjs'
+      - 'src/lib/attachmentPolicy.mjs'
+      - 'tests/backup.test.mjs'
       - 'src/lib/pptxOpcPolicy.mjs'
       - 'worker/pptx*.mjs'
       - 'package.json'
@@ -65,6 +68,8 @@ jobs:
         run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs
       - name: Original file archive preflight on generated decks
         run: node docs/spikes/check-storage-preflight.mjs
+      - name: Offline ZIP v4 candidate integration
+        run: node docs/spikes/check-backup-v4-candidate.mjs
       - name: Local Workers runtime (no cloud bindings)
         env:
           WRANGLER_SEND_METRICS: 'false'

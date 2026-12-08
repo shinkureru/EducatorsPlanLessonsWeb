@@ -35,3 +35,23 @@ test('v1/v2/v3 backups keep rejecting disabled PPTX candidates and unknown forma
  }
  const m={...manifest,version:4,notes:[],history:[],categories:[]};await assert.rejects(validateBackup(m,await openZip(await zip(m))),/invalid_backup_manifest/);
 });
+
+test('v4 candidate rehearsal is separate from production restore and legacy validation',async()=>{
+ const {PPTX_MEDIA_TYPE}=await import('../src/lib/attachmentPolicy.mjs');
+ const {validateBackupV4Candidate,assertBackupRestoreEnabled}=await import('../src/lib/backupValidation.mjs');
+ const bytes=new Uint8Array([80,75,3,4,1,2,3,4]);
+ const m={...manifest,version:4,notes:[],history:[],categories:['國語'],files:[{...manifest.files[0],filename:'簡報.pptx',media_type:PPTX_MEDIA_TYPE,size_bytes:bytes.length}]};
+ const z=await openZip(await zip(m,bytes));let checks=0;
+ // Test the manifest adapter, not the fake PPTX content. Actual preflight uses generated decks in dedicated CI.
+ const result=await validateBackupV4Candidate(m,z,async b=>{assert.deepEqual(b,bytes);checks++;});
+ assert.equal(checks,1);assert.equal(result.restoreAllowed,false);assert.deepEqual(result.manifest,m);
+ await assert.rejects(validateBackup(m,z));assert.throws(()=>assertBackupRestoreEnabled(m));
+ await assert.rejects(validateBackupV4Candidate(m,z,undefined));
+ await assert.rejects(validateBackupV4Candidate(m,z,async()=>{throw Error('preflight_rejected');}),/preflight_rejected/);
+ for(const patch of [{filename:'簡報.zip'},{resource_id:id},{size_bytes:bytes.length+1},{state:'pending'},{media_type:'application/zip'}]){
+  await assert.rejects(validateBackupV4Candidate({...m,files:[{...m.files[0],...patch}]},z,async()=>{}));
+ }
+ await assert.rejects(validateBackupV4Candidate({...m,version:3},z,async()=>{}));
+ assert.throws(()=>assertBackupRestoreEnabled({...m,version:3}));
+ assert.doesNotThrow(()=>assertBackupRestoreEnabled(manifest));
+});

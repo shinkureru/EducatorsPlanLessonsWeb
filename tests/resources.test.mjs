@@ -31,3 +31,10 @@ test('PPTX candidate remains disabled for upload and download even with a manual
  assert.equal((await handleFiles(fr(fileId,'DELETE'),db,bucket,'b')).status,404);
  assert.equal((await handleFiles(fr(fileId,'DELETE'),db,bucket,'a')).status,200);assert.equal(objects.size,0);
 });
+
+test('normalized attachment filename still fits contract before reservation',async()=>{
+ const {db,bucket,objects}=await seeded();
+ const name='a'.repeat(199)+'.'; // 200-byte input, but normalized .png would exceed the cap.
+ const r=await upload(db,bucket,'a',png,{'content-type':'image/png','x-file-name':encodeURIComponent(name)});
+ assert.equal(r.status,400);assert.equal(objects.size,0);
+});

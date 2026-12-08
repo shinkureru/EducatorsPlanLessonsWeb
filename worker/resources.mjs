@@ -60,7 +60,7 @@ export function detectType(b){
  if(b.length>=8&&starts([37,80,68,70,45]))return 'application/pdf';
  return '';
 }
-function filename(raw,type){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();return (stem||'attachment')+'.'+activeAttachmentExtension(type);}
+function filename(raw,type){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();const normalized=(stem||'attachment')+'.'+activeAttachmentExtension(type);return validAttachmentName(normalized)?normalized:null;}
 export async function handleFiles(req,db,bucket,owner){
  const path=new URL(req.url).pathname,match=path.match(/^\/api\/files\/([^/]+)$/);
  if(!match||!ID.test(match[1]))return err(404,'not_found');

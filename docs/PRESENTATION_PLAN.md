@@ -39,3 +39,5 @@ C1b.1 專用 48055580016、workspace 48055580017 通過。C1b.2 加入受限內�
 C1b.2 專用 CI 48057361073 成功，local Workers 兩正常與三拒絕案例成功。C1b.3 新增外層 OPC 共用路徑/MIME/根節點/關聯白名單、覆蓋及可達性測試；待新 CI。下一批 C1c 開始附件 schema/資料契約與備份遷移（預設仍關閉 PPTX 上傳），圖片/印表機內容、實際資源與真實文件相容性仍待驗收。
 
 C1b.3 專用 48058157819 成功；C1c.1 實查 schema v7 已可存 PPTX MIME，不需重建或新增 migration，保留 schema gate 7。新增共用附件資料契約、候選/active MIME 分離、Worker/備份共用容量與檔名規則、SQLite 合成資料列及 owner/FK/舊資料保存測試，POST/GET 仍拒絕 PPTX，舊 ZIP v1-v3 拒絕 PPTX。新 CI 待確認。下一批 C1c.2 以 docs/PPTX_ATTACHMENT_CONTRACT.md 為準，設計 v4、同步 API/前端及安全門檻；未改正式資料庫。
+
+C1c.1 專用 48058692279 成功；workspace 48058692255 初查 staging 尚執行，單元/正式與 Demo build/smoke/遷移均成功。C1c.2a 新增離線 ZIP v4 候選驗證（原檔 round-trip + server OPC）、正式 restore 寫入前版本/MIME gate、Demo/client 上傳 active MIME gate 及正規化檔名限制。正式 export 仍 v3、PPTX API 未啟用、restoreAllowed:false。新 CI 待確認；下一批完成媒體與資源門檻、受限 API 整合驗收。

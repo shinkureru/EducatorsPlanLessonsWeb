@@ -8,7 +8,7 @@ import type {Entry} from './plannerApi';
 import {workspaceApi} from './workspaceApi';
 import type {Backup,Inventory} from './workspaceApi';
 import {makeZip,openZip,MANIFEST_LIMIT,ZIP_LIMIT} from './lib/zip.mjs';
-import {validateBackup,checkCapacity,planCategoryRestore} from './lib/backupValidation.mjs';
+import {validateBackup,checkCapacity,planCategoryRestore,assertBackupRestoreEnabled} from './lib/backupValidation.mjs';
 import {getCategories,saveCategories} from './features/settings/categoryCatalog';
 export {ZIP_LIMIT};
 type Progress=(s:string)=>void;
@@ -50,7 +50,7 @@ export async function inspectBackup(file:File,progress:Progress){
 }
 export type Checked=Awaited<ReturnType<typeof inspectBackup>>;
 export async function restoreBackup(checked:Checked,progress:Progress,completed:(s:string)=>void){
- const {manifest:m,zip}=checked;const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
+ const {manifest:m,zip}=checked;assertBackupRestoreEnabled(m);const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
  const categoryUpdate=m.version===3?planCategoryRestore(m,await getCategories()):null;
  const lessonIds=new Map<string,string>(),resourceIds=new Map<string,string>();
  for(const l of m.lessons)lessonIds.set(l.id.toLowerCase(),crypto.randomUUID());

@@ -556,3 +556,5 @@ main ed1b4a59cf978a84e2520ba4de4032c3c4bcfea5，48065882799/48065882811 雙綠�
 C1c.4b：PR #69 合併前加入 Chromium mock API 量測/取消/報告與四尺寸、匿名 POST denial、off 部署人工零 PPTX 確認。C1c.4a 專項 48069318298 成功，合成包 artifact 16170748428。實際 Staging 未驗收，待 final CI、人工 merge/check/deploy；production off。
 
 C1c.4b.1：48069318372 Demo linked-create 舊逾時；Planner retained list loading 時 shortcut disabled，舊測試只等 visible。改等 active/enabled/non-inert 並驗證第二次 linked lesson；未改產品/門檻，待 final CI 證實。擴充專用 CI paths，PR #69 仍待人工合併。
+
+C1c.4b.2：5613da7 Verify 48070599142 失敗原因為測試 helper clickCourseCreate 未被插入，非產品或 PPTX 錯誤。按實際行補定義、保留兩呼叫點與驗收門檻；最新雙 CI 待確認。3f16624 完整 Verify 48070199558 已通過 146/146 及 staging probe。PR #69 不可在紅燈時 Merge。

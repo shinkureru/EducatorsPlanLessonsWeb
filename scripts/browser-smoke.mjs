@@ -765,6 +765,14 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await until(()=>ev("Array.from(document.querySelectorAll('dialog.edit-dialog[open] select')).some(s=>!s.disabled&&Array.from(s.options).some(o=>o.value==='00000000-0000-4000-8000-000000000102'))"));
   await ev(`(()=>{const d=document.querySelector('dialog.edit-dialog[open] input[type=date]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(d,${JSON.stringify(courseRange().from)});d.dispatchEvent(new Event('input',{bubbles:true}));d.dispatchEvent(new Event('change',{bubbles:true}));const s=Array.from(document.querySelectorAll('dialog.edit-dialog[open] select')).find(s=>Array.from(s.options).some(o=>o.value===${JSON.stringify(linkedId)}));Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,${JSON.stringify(linkedId)});s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await until(async()=>await linkedValue()===linkedId);await textButton('儲存','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
+   // Retained rows can be visible while a new read temporarily disables the shortcut.
+   async function clickCourseCreate(path,label){
+    const selector='.course-action-row .course-create';
+    await until(()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});return document.querySelector('main')?.dataset.route==='/calendar'&&!!b?.getClientRects().length&&!b.disabled&&!b.closest('[inert]');})()`));
+    assert.equal(await ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(!b||!b.getClientRects().length||b.disabled||b.closest('[inert]'))return false;b.click();return true;})()`),true,'enabled course shortcut');
+    await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
+    await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));
+   }
   for(const [filter,path,label] of [['material','/resources','教材標題'],['worksheet','/worksheets','學習單／活動標題']]){
    await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));
    for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}

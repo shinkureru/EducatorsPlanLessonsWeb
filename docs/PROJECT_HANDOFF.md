@@ -554,3 +554,5 @@ PR #68 checkpoint：新增 Chromium mock API 的原檔選擇/上傳/下載-only/
 main ed1b4a59cf978a84e2520ba4de4032c3c4bcfea5，48065882799/48065882811 雙綠。新分支 feat/pptx-staging-acceptance，staging-only 預檢量測、五合成樣本 SHA256 artifact、匿名 endpoints 驗證、操作手冊 PPTX_STAGING_ACCEPTANCE.md。待 CI；無實際 staging JWT/CPU/記憶體/部署、production 仍 off。管理者需核准 staging check/deploy 與實測，正式啟用另 PR。
 
 C1c.4b：PR #69 合併前加入 Chromium mock API 量測/取消/報告與四尺寸、匿名 POST denial、off 部署人工零 PPTX 確認。C1c.4a 專項 48069318298 成功，合成包 artifact 16170748428。實際 Staging 未驗收，待 final CI、人工 merge/check/deploy；production off。
+
+C1c.4b.1：48069318372 Demo linked-create 舊逾時；Planner retained list loading 時 shortcut disabled，舊測試只等 visible。改等 active/enabled/non-inert 並驗證第二次 linked lesson；未改產品/門檻，待 final CI 證實。擴充專用 CI paths，PR #69 仍待人工合併。

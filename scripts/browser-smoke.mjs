@@ -756,7 +756,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await openSample();
   assert.equal(await titleText(),'高三專題閱讀與研究｜校園公共空間的多元觀點','demo refresh resets sample data');
   console.log('Demo reset verified after a new document: edited title discarded, original fixture restored');
-  await route('/settings');await until(()=>visible('.category-form input'));assert.equal(await hasCategory('跨領域研習'),false,'demo category changes reset on refresh');assert.equal(await hasCategory('高三國語文'),true,'demo category fixture restored');
+  await route('/settings');await until(()=>visible('.category-form input'));assert.equal(await visible('[aria-label="PPTX 原檔預檢量測"]'),false,'Demo never exposes staging diagnostics');assert.equal(await hasCategory('跨領域研習'),false,'demo category changes reset on refresh');assert.equal(await hasCategory('高三國語文'),true,'demo category fixture restored');
   // Fresh demo data: the second lesson has no linked material or worksheet. Create one planned occurrence in the Taiwan window.
   await route('/calendar');await until(()=>visible('.calendar-grid'));await textButton('新增課程');await until(()=>visible('dialog.edit-dialog[open]'));await setText('dialog[open] textarea[aria-label="課程標題"]','關聯捷徑測試課程');
   await click('dialog[open] .editor-meta summary');await until(()=>visible('dialog[open] input[type=date]'));
@@ -768,10 +768,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   for(const [filter,path,label] of [['material','/resources','教材標題'],['worksheet','/worksheets','學習單／活動標題']]){
    await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));
    for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-   await size(390,844);await click('.course-action-row .course-create');await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));
+   await size(390,844);await clickCourseCreate(path,label);
    assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] [role=status]')?.textContent.includes('尚未儲存')"),true);
    await click('dialog[open] .editor-meta summary');await until(async()=>await linkedValue()===linkedId);
-   if(filter==='material'){await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));await click('.course-action-row .course-create');await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));}
+   if(filter==='material'){await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await route('/');await until(async()=>await coverageCount(filter)===1);await click('[data-course="'+filter+'"]');await until(()=>visible('.course-action-row .course-create'));await clickCourseCreate(path,label);await click('dialog[open] .editor-meta summary');await until(async()=>await linkedValue()===linkedId);}
    await setText('dialog[open] textarea[aria-label="'+label+'"]','關聯捷徑測試'+filter);await textButton('儲存','dialog.edit-dialog[open]');await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));
    await route('/');await until(async()=>await coverageCount('total')>=1&&await coverageCount(filter)===0);assert.equal(await ev("location.hash==='#/'||location.hash==='#'"),true);
   }

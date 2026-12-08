@@ -13,6 +13,12 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tests/pptx*.test.mjs'
+      - 'src/StagingPptxProbe.tsx'
+      - 'src/lib/stagingPptxProbe.mjs'
+      - 'tests/staging-pptx-probe.test.mjs'
+      - 'scripts/staging-smoke.mjs'
+      - 'scripts/browser-smoke.mjs'
+      - '.github/workflows/staging.yml'
       - '.github/workflows/pptx-spike.yml'
   workflow_dispatch:
 permissions:

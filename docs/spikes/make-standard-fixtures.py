@@ -42,3 +42,28 @@ for name, width in [('zh-teaching', 13.333333), ('zh-teaching-4x3', 10)]:
     data.add_series('合成數據', (2, 5, 3))
     slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(width-5), Inches(3.8), Inches(4), Inches(2.8), data)
     deck.save(out / (name+'.pptx'))
+
+# Inert negative fixtures: mutate known XML, never execute or render these decks.
+from zipfile import ZipFile, ZIP_DEFLATED
+from xml.etree import ElementTree as ET
+REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
+def mutate(name, transform):
+    with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / (name+'.pptx'),'w',ZIP_DEFLATED) as dest:
+        for part in source.namelist():
+            dest.writestr(part, transform(part,source.read(part)))
+def external(part,data):
+    if part != '_rels/.rels': return data
+    root=ET.fromstring(data)
+    ET.SubElement(root,'{'+REL+'}Relationship',Id='rIdNegative',Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',Target='https://example.invalid/',TargetMode='External')
+    return ET.tostring(root,encoding='utf-8')
+def dtd(part,data):
+    if part != 'ppt/presentation.xml': return data
+    return b'<!DOCTYPE p:presentation>'+data.split(b'?>',1)[-1]
+def macro(part,data):
+    if part != '[Content_Types].xml': return data
+    return data.replace(b'presentationml.presentation.main+xml',b'presentation.macroEnabled.main+xml')
+def missing(part,data):
+    if part != '_rels/.rels': return data
+    return data.replace(b'ppt/presentation.xml',b'ppt/missing.xml')
+for name,transform in [('reject-external',external),('reject-dtd',dtd),('reject-macro-type',macro),('reject-missing-target',missing)]:
+    mutate(name,transform)

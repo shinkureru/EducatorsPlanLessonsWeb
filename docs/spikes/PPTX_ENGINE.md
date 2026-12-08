@@ -27,3 +27,6 @@ B4 專用 CI 48047352924 成功（截圖 artifact 16162605505）；原站 Verify
 
 ## B5.1a 全螢幕回歸修正
 CI 48049617286 的 ZIP 預檢 4/4 通過，正常合成檔已進入播放；Chromium 第57行（退出全螢幕後的第二頁）容器 576px 高、投影片 720.56px 高，溢位。懷疑 fullscreenchange 與視窗幾何更新不同步；在 fullscreenchange/resize 後以雙 rAF 重新套用公開 setOptions({scale:'contain'})，清除時取消 pending frame；不改上游。測試增加三次連續進出、全螢幕及退出後實際幾何、2 秒內恢復原容器、保留比例/邊界斷言及退出截圖。此為有界非同步佈局驗收，不是取消幾何檢查。修正尚未取得 CI。先不擴大 XML 安全範圍，待播放器穩定；不開放真實檔案。
+
+## B5.2 OPC/XML 初步篩檢
+B5.1a 專用 CI 48050199632 成功，上一版本 workspace 48049617409 成功；同 SHA workspace 48050199700 最初仍執行中。新增 browser-only OPC 篩檢：CRC/長度驗證後逐 XML part（2 MiB 上限）交 DOMParser，拒絕 DTD/entity/xml-stylesheet、非 UTF-8 或 malformed XML、外部 TargetMode、越界/不存在目標、重複 relationship Id、錯誤根節點、常見宏/ActiveX/OLE 類型與部分主動格式；要求標準 presentation content type 和根 officeDocument 關聯。允許合成圖表所需的 ppt/embeddings/*.xlsx，未遞迴解析，不能視為安全。四個負向合成包只送驗證器，不渲染；正常合成播放仍保留。尚未執行新 CI，未做完整 OPC schema/relationship allowlist、嵌套 workbook/媒體安全、獨立 origin sandbox、Worker 驗證或 lockfile。不得接受私人/不可信 PPTX。

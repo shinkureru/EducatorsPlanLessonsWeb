@@ -33,12 +33,15 @@ export function inspectPptxEnvelope(input){
  if(expected!==start||!['[Content_Types].xml','_rels/.rels','ppt/presentation.xml','ppt/_rels/presentation.xml.rels'].every(n=>parts.some(p=>p.name===n))||!parts.some(p=>/^ppt\/slides\/slide[1-9][0-9]*\.xml$/.test(p.name)))fail();
  return {parts,total};
 }
-export async function verifyPptxEnvelope(input){
+export async function verifyPptxEnvelope(input,{onPart}={}){
  const {parts,total}=inspectPptxEnvelope(input);
  for(const part of parts){
   const data=input.subarray(part.begin,part.end);
   let crc=0xffffffff,n=0;
-  const consume=b=>{n+=b.length;if(n>part.expanded)fail();for(const x of b)crc=table[(crc^x)&255]^(crc>>>8);};
+  const capture=onPart&&/\.(xml|rels)$/i.test(part.name);
+  if(capture&&part.expanded>2*1024*1024)fail();
+  const bytes=capture?new Uint8Array(part.expanded):null;
+  const consume=b=>{n+=b.length;if(n>part.expanded)fail();if(bytes)bytes.set(b,n-b.length);for(const x of b)crc=table[(crc^x)&255]^(crc>>>8);};
   if(part.method===0)consume(data);
   else {
    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
@@ -46,6 +49,7 @@ export async function verifyPptxEnvelope(input){
    catch{await reader.cancel().catch(()=>{});fail();}finally{reader.releaseLock();}
   }
   if(n!==part.expanded||((crc^0xffffffff)>>>0)!==part.crc)fail();
+  if(onPart)await onPart(part.name,bytes);
  }
  return {entries:parts.length,expandedBytes:total};
 }

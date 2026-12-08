@@ -33,6 +33,11 @@ try{
   await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
   await cdp('Page.navigate',{url:origin+'/pptx-viewer.html?fixture='+fixture});
   await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#load')&&location.search.includes("+JSON.stringify(fixture)+")"));
+  if(width===1280&&fixture==='zh-teaching'){
+   const results=await ev("(async()=>{const {verifySyntheticOpc}=await import('./pptx-opc.mjs');const results={};for(const name of ['reject-external','reject-dtd','reject-macro-type','reject-missing-target']){const r=await fetch('./fixtures/'+name+'.pptx');if(!r.ok)throw Error('missing negative fixture '+name);try{await verifySyntheticOpc(new Uint8Array(await r.arrayBuffer()));results[name]='accepted';}catch(e){results[name]=e.message;}}return results;})()");
+   assert.deepEqual(results,{'reject-external':'pptx_opc_relationship_policy','reject-dtd':'pptx_opc_declaration','reject-macro-type':'pptx_opc_active_type','reject-missing-target':'pptx_opc_missing_target'});
+   console.log('OPC negative fixtures rejected before renderer',JSON.stringify(results));
+  }
   const start=Date.now();await ev("document.querySelector('#load').click()");
   await until(()=>ev("document.querySelector('#status')?.textContent.startsWith('已載入 3 頁')"));
   assert.equal(await ev("document.querySelector('#slides').textContent.includes('現代詩的意象')"),true,'Chinese title in renderer DOM');

@@ -16,6 +16,7 @@ function validateRows(rows,fields,validator,max){
  for(const r of rows){if(!keys(r,fields)||!revision(r.revision)||typeof r.id!=='string'||ids.has(r.id.toLowerCase()))fail();const {revision:_,...create}=r;if(!validator(create))fail();ids.add(r.id.toLowerCase());}
  return ids;
 }
+/** @param {((bytes: Uint8Array) => Promise<void>) | null} [verifyPptx] */
 export async function validateBackup(m,zip,verifyPptx=null){return validateManifest(m,zip,m?.version===4?verifyPptx:null);}
 // Explicit offline v4 rehearsal only. Does not authorize restore or upload.
 export async function validateBackupV4Candidate(m,zip,validatePptx){

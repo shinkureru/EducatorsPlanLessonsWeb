@@ -3,7 +3,7 @@ import {handleWorkspace} from './workspace.mjs';
 import {handleAnalytics} from './analytics.mjs';
 import {handleCategories} from './categories.mjs';
 import {handlePlanner} from './planner.mjs';
-import {handleResources,handleFiles} from './resources.mjs';
+import {handleResources,handleFiles,read} from './resources.mjs';
 import {handleLessons} from './lessons.mjs';
 import {pptxCapabilities,validateOriginalPptx} from './pptx-admission.mjs';
 import {PPTX_MEDIA_TYPE,ATTACHMENT_LIMITS} from '../src/lib/attachmentPolicy.mjs';
@@ -50,13 +50,10 @@ export function createHandler(auth=authenticate){
     if(request.method!=='POST')return fail(405,'method_not_allowed');
     if(!pptx.pptxDownload)return fail(415,'unsupported_file');
     if(request.headers.get('content-type')!==PPTX_MEDIA_TYPE)return fail(415,'unsupported_file');
-    const reader=request.body?.getReader();if(!reader)return fail(400,'invalid_file');
-    const chunks=[];let size=0;
     try{
-     for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>ATTACHMENT_LIMITS.fileBytes){await reader.cancel();return fail(413,'file_too_large');}chunks.push(value);}
-     const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+     const bytes=await read(request,ATTACHMENT_LIMITS.fileBytes);if(!bytes)return fail(413,'file_too_large');
      await validateOriginalPptx(bytes);return json({valid:true});
-    }catch{return fail(415,'pptx_unsupported');}finally{reader.releaseLock();}
+    }catch{return fail(415,'pptx_unsupported');}
    }
    if(path==='/api/analytics'){
     if(!env.DB)return fail(503,'storage_not_configured');

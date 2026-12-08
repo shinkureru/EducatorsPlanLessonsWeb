@@ -1,5 +1,6 @@
 // LOCAL CI ONLY. Never deploy this file. Uses fixed synthetic accounts and fixtures,
 // isolated fake bindings and no production route or configuration.
+import {createHandler} from '../../worker/index.mjs';
 import {fixtureHashes} from './vendor/qa-fixture-hashes.mjs';
 import {createSyntheticPptxFileHandler,handleFiles,handleResources} from '../../worker/resources.mjs';
 import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
@@ -38,6 +39,13 @@ export default {async fetch(req,env){
    await q(env,"DELETE FROM attachments WHERE owner_id='quota'").run();
    await q(env,"WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<499) INSERT INTO attachments(id,owner_id,object_key,filename,media_type,size_bytes,resource_id,state) SELECT 'qa-count-'||n,'quota','qa-count-'||n,'quota.pdf','application/pdf',1,?,'failed' FROM seq",quotaResource).run();
    return Response.json({ok:true});
+  }
+  // Use actual production router with only auth identity substituted. Never expose this QA adapter.
+  const actual=u.pathname.match(/^\/qa\/actual\/(a|b|anonymous)\/(enabled|read-only|off)(\/api\/.*)$/);
+  if(actual){
+   const [,owner,mode,path]=actual,origin='https://lesson.example';
+   const handler=createHandler(async()=>owner==='anonymous'?null:{owner});
+   return handler(new Request(origin+path,req),{DB:env.DB,FILES:env.FILES,APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',PPTX_ORIGINALS:mode});
   }
   const resourceRoute=u.pathname.match(/^\/qa\/(a|b)\/resources(?:\/([0-9a-f-]+))?$/);
   if(resourceRoute){

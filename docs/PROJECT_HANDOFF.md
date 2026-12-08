@@ -545,3 +545,5 @@ main 108a5f216fcec3e04f2bbaf78ebe297c633fbc03，PR 最終專用 48061658951、Ve
 C1c.3b/c：C1c.3a 雙 CI 已綠。新增保守 JPEG framing 與原檔 admission、server-only PPTX_ORIGINALS off/read-only/enabled（預設 off，未接部署），authenticated capability/preflight，正式 API 可依 server policy；前端與 v4 未同步，不得啟用。新 CI 待確認。
 
 C1c.3d/e：前端 server capability、PPTX 原檔上傳/下載、無預覽、v4 依內容匯出及 server preflight 還原接線；預設 off，Demo 無網路。JPEG template EXIF/ICC 受限 opaque。待 CI、正式 route/local bindings 實測、部署安全批准；勿手動啟用 env。
+
+C1c.3f：3d/e workspace 單元通過但 TS2345，已補 JSDoc；JPEG 3b/c 負向初敗已修正常 EXIF/ICC profile。新增真實 router/local bindings QA 及 staging 人工模式 default off；正式仍 off，未部署，待 final CI 與實際 staging/安全驗收。

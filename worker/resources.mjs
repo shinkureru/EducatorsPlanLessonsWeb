@@ -10,7 +10,7 @@ const fileCols='id,filename,media_type,size_bytes,state,created_at';
 const json=(x,s=200)=>Response.json(x,{status:s}),err=(s,error)=>json({error},s);
 const first=(db,q,...v)=>db.prepare(q).bind(...v).first();
 const all=async(db,q,...v)=>(await db.prepare(q).bind(...v).all()).results;
-async function read(req,max){
+export async function read(req,max){
  if(Number(req.headers.get('content-length'))>max||!req.body)return null;
  const reader=req.body.getReader();let n=0;const parts=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>max){await reader.cancel();return null;}parts.push(value);}const out=new Uint8Array(n);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}catch{return null;}finally{reader.releaseLock();}

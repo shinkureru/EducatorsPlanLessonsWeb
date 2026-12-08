@@ -26,3 +26,6 @@ C1c.3a 專用 48063658398 / workspace 48063658393 成功。新增 baseline JPEG 
 
 ## C1c.3d/e：前端與 v4 同步接線（預設關閉）
 JPEG 正常 python-pptx thumbnail 含 EXIF/ICC（本地查驗），修正 marker allowlist，限精確前綴及合計64 KiB、opaque，不解析；未知 APP3 仍拒絕。新增 attachment-capabilities、client 上傳/準備依 server capability、Demo 永遠 false，PPTX 原檔不轉圖、不預覽，錯誤提示 PDF fallback。備份遇 PPTX 才匯出 v4，v1-v3 保持原 MIME，v4 inspect/restore 前完整 server preflight、restore 再驗證於任何寫入前，read-only 允許匯出但拒絕還原，分類與 v3 一致。尚未開啟部署 env，待 CI 與正式路由、本地端到端及安全審查；不宣稱完整 JPEG 解碼或防毒。
+
+## C1c.3f：真實路由、本地資料與 staging 開關
+C1c.3b/c 第一版專用 48064753911 因 template JPEG EXIF/ICC 未允許失敗；3d/e 修正後 48065065821 初查 archive/worker 項通過，workspace 48065065859 單元通過但 tsc TS2345（null 回呼推斷）；本批 JSDoc 明確 callback 型別，不放寬容量。新增 local QA wrapper 使用真實 worker/index router（僅替換 auth，無遠端）與 D1/R2 驗證 off/read-only/enabled、未認證、owner、CSRF、錯誤 MIME/檔名、preflight、近上限、下載 headers/bytes、v4 驗證。staging workflow 可人工選擇原檔模式，預設 off；bootstrap 禁用，正式 deploy config 不開放。回退使用 read-only 保留原檔下載/匯出，禁止設 off 若已有 PPTX。新 CI 待確認；正式啟用前需實際 staging、CPU/記憶體、真實文件相容與安全審查。v4 完整瀏覽器 restore、真 JWT staging 仍待，renderer 另 PR。

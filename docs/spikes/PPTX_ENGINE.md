@@ -30,3 +30,6 @@ CI 48049617286 的 ZIP 預檢 4/4 通過，正常合成檔已進入播放；Chro
 
 ## B5.2 OPC/XML 初步篩檢
 B5.1a 專用 CI 48050199632 成功，上一版本 workspace 48049617409 成功；同 SHA workspace 48050199700 最初仍執行中。新增 browser-only OPC 篩檢：CRC/長度驗證後逐 XML part（2 MiB 上限）交 DOMParser，拒絕 DTD/entity/xml-stylesheet、非 UTF-8 或 malformed XML、外部 TargetMode、越界/不存在目標、重複 relationship Id、錯誤根節點、常見宏/ActiveX/OLE 類型與部分主動格式；要求標準 presentation content type 和根 officeDocument 關聯。允許合成圖表所需的 ppt/embeddings/*.xlsx，未遞迴解析，不能視為安全。四個負向合成包只送驗證器，不渲染；正常合成播放仍保留。尚未執行新 CI，未做完整 OPC schema/relationship allowlist、嵌套 workbook/媒體安全、獨立 origin sandbox、Worker 驗證或 lockfile。不得接受私人/不可信 PPTX。
+
+## B5.2a 印表機設定相容性
+CI 48050500707：ZIP 4/4 通過，但四個 OPC 負向樣本均提前遭 active_part 拒絕，未實際到達各自目標檢查。本地以 python-pptx 產生正常 deck，確認預設模板含 ppt/printerSettings/printerSettings1.bin（9395 bytes）、標準 printerSettings MIME 與 presentation.xml 的 printerSettings 關聯；上一批一律拒絕 .bin 不相容。僅對精確路徑、單 part 64 KiB、標準 bin Default MIME、presentation.xml 專屬關聯建立例外，其他 .bin 仍拒絕；新增正常包先驗證及三個負向樣本（任意 bin、錯誤 MIME、錯誤關聯）。印表機設定與內嵌 xlsx 仍是未解析的資料，非安全承諾，僅合成原型。新 CI 待確認；渲染隔離及完整 lockfile 未開始。

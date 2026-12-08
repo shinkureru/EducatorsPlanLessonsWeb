@@ -67,3 +67,17 @@ def missing(part,data):
     return data.replace(b'ppt/presentation.xml',b'ppt/missing.xml')
 for name,transform in [('reject-external',external),('reject-dtd',dtd),('reject-macro-type',macro),('reject-missing-target',missing)]:
     mutate(name,transform)
+
+# Preserve normal printer metadata, but reject unrelated binary parts or misleading references.
+with ZipFile(out / 'zh-teaching.pptx') as source, ZipFile(out / 'reject-unrelated-bin.pptx','w',ZIP_DEFLATED) as dest:
+    for part in source.namelist():
+        dest.writestr(part,source.read(part))
+    dest.writestr('ppt/unrelated.bin',b'inert test data')
+def printer_type(part,data):
+    if part != '[Content_Types].xml': return data
+    return data.replace(b'application/vnd.openxmlformats-officedocument.presentationml.printerSettings',b'application/octet-stream')
+def printer_relationship(part,data):
+    if part != 'ppt/_rels/presentation.xml.rels': return data
+    return data.replace(b'/relationships/printerSettings"',b'/relationships/image"')
+mutate('reject-printer-type',printer_type)
+mutate('reject-printer-relationship',printer_relationship)

@@ -34,8 +34,10 @@ try{
   await cdp('Page.navigate',{url:origin+'/pptx-viewer.html?fixture='+fixture});
   await until(()=>ev("document.readyState==='complete'&&!!document.querySelector('#load')&&location.search.includes("+JSON.stringify(fixture)+")"));
   if(width===1280&&fixture==='zh-teaching'){
-   const results=await ev("(async()=>{const {verifySyntheticOpc}=await import('./pptx-opc.mjs');const results={};for(const name of ['reject-external','reject-dtd','reject-macro-type','reject-missing-target']){const r=await fetch('./fixtures/'+name+'.pptx');if(!r.ok)throw Error('missing negative fixture '+name);try{await verifySyntheticOpc(new Uint8Array(await r.arrayBuffer()));results[name]='accepted';}catch(e){results[name]=e.message;}}return results;})()");
-   assert.deepEqual(results,{'reject-external':'pptx_opc_relationship_policy','reject-dtd':'pptx_opc_declaration','reject-macro-type':'pptx_opc_active_type','reject-missing-target':'pptx_opc_missing_target'});
+   const normal=await ev("(async()=>{const {verifySyntheticOpc}=await import('./pptx-opc.mjs');const r=await fetch('./fixtures/zh-teaching.pptx');if(!r.ok)throw Error('missing positive fixture');return verifySyntheticOpc(new Uint8Array(await r.arrayBuffer()));})()");
+   assert.ok(normal.entries>0&&normal.relationships>0,'normal OPC with printer metadata accepted');
+   const results=await ev("(async()=>{const {verifySyntheticOpc}=await import('./pptx-opc.mjs');const results={};for(const name of ['reject-external','reject-dtd','reject-macro-type','reject-missing-target','reject-unrelated-bin','reject-printer-type','reject-printer-relationship']){const r=await fetch('./fixtures/'+name+'.pptx');if(!r.ok)throw Error('missing negative fixture '+name);try{await verifySyntheticOpc(new Uint8Array(await r.arrayBuffer()));results[name]='accepted';}catch(e){results[name]=e.message;}}return results;})()");
+   assert.deepEqual(results,{'reject-external':'pptx_opc_relationship_policy','reject-dtd':'pptx_opc_declaration','reject-macro-type':'pptx_opc_active_type','reject-missing-target':'pptx_opc_missing_target','reject-unrelated-bin':'pptx_opc_active_part','reject-printer-type':'pptx_opc_printer_type','reject-printer-relationship':'pptx_opc_printer_relationship'});
    console.log('OPC negative fixtures rejected before renderer',JSON.stringify(results));
   }
   const start=Date.now();await ev("document.querySelector('#load').click()");

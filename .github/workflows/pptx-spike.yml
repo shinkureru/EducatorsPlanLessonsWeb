@@ -13,6 +13,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tests/pptx*.test.mjs'
+      - 'src/features/presentation/**'
       - 'src/StagingPptxProbe.tsx'
       - 'src/lib/stagingPptxProbe.mjs'
       - 'tests/staging-pptx-probe.test.mjs'
@@ -103,6 +104,8 @@ jobs:
           npx --no-install wrangler dev --local --ip 127.0.0.1 --port 8800 --persist-to "$state" --config docs/spikes/local-attachment.jsonc > /tmp/pptx-attachment.log 2>&1 &
           pid=$!
           node docs/spikes/check-local-attachment.mjs
+      - name: Bundle synthetic React reader entry (not production)
+        run: ./node_modules/.bin/esbuild docs/spikes/react-reader-entry.tsx --bundle --format=esm --platform=browser --jsx=automatic --define:process.env.NODE_ENV='"production"' --outfile=docs/spikes/vendor/react-reader.js
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
       - name: Verify actual slide text pixels

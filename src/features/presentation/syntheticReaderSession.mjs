@@ -1,0 +1,63 @@
+// CI-only synthetic adapter. No private attachment API, arbitrary file, or deployment URL.
+import {message,validReport,MAX_BYTES} from '../../../docs/spikes/renderer-protocol.mjs';
+const mime='application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const allowed=['zh-teaching','zh-teaching-4x3'];
+export function checkSyntheticReaderConfig(config,origin){
+ const parent=new URL(origin),renderer=new URL(config?.rendererUrl);
+ if(parent.origin!==origin||parent.protocol!=='http:'||parent.hostname!=='127.0.0.1'||!parent.port||renderer.protocol!=='http:'||renderer.hostname!=='127.0.0.1'||!renderer.port||renderer.origin===origin||renderer.pathname!=='/renderer.html'||renderer.search||renderer.hash||renderer.username||renderer.password)throw Error('reader_origin');
+ if(!allowed.includes(config.fixture)||typeof config.sha256!=='string'||!/^[0-9a-f]{64}$/.test(config.sha256))throw Error('reader_fixture');
+ return {rendererUrl:renderer.href,fixture:config.fixture,sha256:config.sha256};
+}
+export async function readSyntheticBytes(response,sha256){
+ if(!response.ok||response.headers.get('content-type')!==mime||!response.body)throw Error('reader_fixture');
+ const declared=response.headers.get('content-length');
+ if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)<1||Number(declared)>MAX_BYTES))throw Error('reader_size');
+ const reader=response.body.getReader(),parts=[];let size=0;
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw Error('reader_size');}parts.push(value);}
+  if(!size||declared!==null&&size!==Number(declared))throw Error('reader_size');
+ }finally{reader.releaseLock();}
+ const data=new Uint8Array(size);let offset=0;for(const part of parts){data.set(part,offset);offset+=part.length;}
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==sha256)throw Error('reader_hash');
+ return data.buffer;
+}
+/** @param {HTMLElement} host @param {{rendererUrl:string,fixture:string,sha256:string}} config
+ * @param {(state:{phase:'loading'|'ready'|'error',index:number,count:number,pending:boolean,fits:boolean})=>void} publish */
+export function startSyntheticReader(host,config,publish){
+ let live=true,frame=null,port=null,ready=false,index=0,count=0,seq=0,pending=null,fits=false,timer=null,commandTimer=null;
+ const abort=new AbortController();
+ const emit=phase=>{if(live)publish({phase,index,count,pending:!!pending,fits});};
+ const dispose=()=>{if(!live)return;live=false;clearTimeout(timer);clearTimeout(commandTimer);abort.abort();port?.close();frame?.remove();window.removeEventListener('pagehide',dispose);};
+ const fail=()=>{if(!live)return;index=0;count=0;pending=null;fits=false;emit('error');dispose();};
+ const navigate=target=>{
+  if(!live||!ready||pending||!Number.isInteger(target)||target<0||target>=count||target===index)return;
+  pending={seq:++seq,index:target};emit('ready');commandTimer=setTimeout(fail,3000);
+  try{port.postMessage(message('navigate',pending));}catch{fail();}
+ };
+ window.addEventListener('pagehide',dispose);
+ emit('loading');timer=setTimeout(fail,15000);
+ void(async()=>{
+  try{
+   const c=checkSyntheticReaderConfig(config,location.origin);
+   const response=await fetch('/fixtures/'+c.fixture+'.pptx',{credentials:'omit',redirect:'error',cache:'no-store',signal:abort.signal});
+   const data=await readSyntheticBytes(response,c.sha256);if(!live)return;
+   frame=document.createElement('iframe');frame.title='唯讀隔離簡報';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
+   frame.addEventListener('load',()=>{
+    if(!live||port)return;
+    const channel=new MessageChannel();port=channel.port1;port.onmessageerror=fail;
+    port.onmessage=e=>{
+     if(!live)return;const m=e.data;
+     if(!validReport(m)){fail();return;}
+     if(!ready&&m.type==='loaded'){ready=true;count=m.count;clearTimeout(timer);emit('ready');}
+     else if(ready&&m.type==='state'){index=m.index;fits=m.fits;emit('ready');}
+     else if(ready&&pending&&m.type==='navigated'&&m.seq===pending.seq&&m.index===pending.index){clearTimeout(commandTimer);pending=null;index=m.index;emit('ready');}
+     else fail();
+    };
+    try{frame.contentWindow.postMessage(message('load-synthetic',{data}),'*',[channel.port2,data]);}catch{channel.port2.close();fail();}
+   },{once:true});
+   frame.src=c.rendererUrl;host.append(frame);
+  }catch{fail();}
+ })();
+ return {dispose,navigate};
+}

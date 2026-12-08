@@ -11,6 +11,12 @@ const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
 const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,corruptFixture=false;
 const server=createServer((req,res)=>{requests.push(req.url);try{
+ if(req.url==='/react-reader.html'){
+  const hashes=Object.fromEntries(['zh-teaching','zh-teaching-4x3'].map(n=>[n,createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex')]));
+  const policy="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src "+rendererOrigin+"; img-src data:; base-uri 'none'; form-action 'none'";
+  res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':policy,'Cache-Control':'no-store'});
+  return res.end('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>React reader QA</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/vendor/react-reader.css"></head><body><div id="root" data-renderer="'+rendererOrigin+'/renderer.html" data-fixtures=\''+JSON.stringify(hashes)+'\'></div><script type="module" src="/vendor/react-reader.js"></script></body></html>');
+ }
  if(req.url.split('?')[0]==='/cross-origin-player.html'){
   const html=readFileSync(join(root,'isolated-player.html'),'utf8').replace("frame-src 'self'","frame-src "+rendererOrigin).replace('id="frameHost"','id="frameHost" data-renderer-url="'+rendererOrigin+'/renderer.html"');
   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end(html);
@@ -230,7 +236,38 @@ try{
  assert.equal(await ev("window.__foreignReports.length"),0);
  await ev("(()=>{window.__foreignPort?.close();document.querySelector('iframe').remove();})()");
  console.log('CROSS_ORIGIN_PROTOCOL passed: wrong version ignored, sequence replay rejected, browser CSP denied third origin');
- assert.equal(rendererRequests.length,6,'only renderer document requests');
+ assert.equal(rendererRequests.length,6,'only renderer document requests before React reader');
+ await cdp('Page.navigate',{url:origin+'/react-reader.html'});
+ await until(()=>ev("location.pathname==='/react-reader.html'&&!!document.querySelector('#open-wide')"));
+ const dialog='.synthetic-reader[open]',stage=dialog+' .synthetic-reader-stage';
+ for(const [w,h,button] of [[1280,800,'#open-wide'],[390,844,'#open-classic'],[320,640,'#open-wide'],[768,1024,'#open-classic']]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
+  await clickAt(button);
+  await until(()=>ev("document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'"),15000,'React player fit');
+  assert.equal(await ev("document.querySelector('iframe').contentDocument===null"),true);
+  assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'1 / 3');
+  assert.equal(await ev("document.querySelector('.synthetic-reader').scrollWidth<=document.querySelector('.synthetic-reader').clientWidth+1&&document.querySelector('.synthetic-reader').scrollHeight<=document.querySelector('.synthetic-reader').clientHeight+1"),true);
+  await clickAt(dialog+' [aria-label="下一頁"]');
+  await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='2 / 3'&&!document.querySelector('[aria-label=下一頁]').disabled"),3000,'React navigation');
+  if(w===1280){
+   await clickAt(dialog+' [aria-label="全螢幕"]');await until(()=>ev("document.fullscreenElement?.className==='synthetic-reader-surface'"),10000,'React fullscreen');
+   await capture('react-reader-fullscreen');await clickAt(dialog+' [aria-label="退出全螢幕"]');await until(()=>ev('document.fullscreenElement===null'));
+   assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'2 / 3');
+  }
+  await capture('react-reader-'+w);
+  await clickAt(dialog+' [aria-label="關閉簡報"]');
+  await until(()=>ev("!document.querySelector('.synthetic-reader')&&!document.querySelector('iframe')"));
+ }
+ // Parent-side hash rejects modified synthetic bytes before any frame is mounted.
+ corruptFixture=true;await clickAt('#open-wide');
+ await until(()=>ev("document.querySelector('.synthetic-reader [role=alert]')?.textContent.includes('無法安全載入')"));
+ assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+ corruptFixture=false;await clickAt(dialog+' [role=alert] button');
+ await until(()=>ev("document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'"),15000,'React retry');
+ await clickAt(dialog+' [aria-label="關閉簡報"]');
+ await until(()=>ev("!document.querySelector('iframe')"));
+ assert.equal(rendererRequests.length,11,'only five additional legitimate React frames');
+ console.log('REACT_PPTX_READER passed: four viewports, navigation, fullscreen, parent-side hash, retry and dispose');
  assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');

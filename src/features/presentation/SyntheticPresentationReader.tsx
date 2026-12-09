@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState,useId} from 'react';
 import {ChevronLeft,ChevronRight,Maximize,Minimize,Presentation,X,RefreshCw} from 'lucide-react';
 import {startSyntheticReader} from './syntheticReaderSession.mjs';
 import './synthetic-reader.css';
-type Config={rendererUrl:string;fixture:'zh-teaching'|'zh-teaching-4x3';sha256:string};
+type Config={rendererUrl:string;fixture:'zh-teaching'|'zh-teaching-4x3'|'candidate-wide'|'candidate-classic';sha256:string};
 type View={phase:'loading'|'ready'|'error';index:number;count:number;pending:boolean;fits:boolean;geometry:{viewport:{width:number;height:number};slide:{width:number;height:number}}|null};
 const initial:View={phase:'loading',index:0,count:0,pending:false,fits:false,geometry:null};
 // Deliberately not imported by the production application. Only the local synthetic QA entry uses it.
@@ -22,7 +22,7 @@ export default function SyntheticPresentationReader({config,onClose}:{config:Con
  const navigate=(index:number)=>session.current?.navigate(index);
  const toggle=async()=>{const el=surface.current;if(!el)return;try{if(document.fullscreenElement===el)await document.exitFullscreen();else if(el.requestFullscreen)await el.requestFullscreen();else throw Error('unsupported');}catch{setHint('此瀏覽器不支援全螢幕，仍可在視窗內播放。');}};
  const ready=view.phase==='ready';
- return <dialog className="synthetic-reader" data-ratio={config.fixture==='zh-teaching'?'wide':'classic'} ref={dialog} aria-labelledby={title} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}} onKeyDown={e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(full)void toggle();else onClose();}else if(!((e.target as HTMLElement).closest('button,input,select,textarea,a,[contenteditable]'))&&['ArrowRight','ArrowLeft','PageDown','PageUp'].includes(e.key)){e.preventDefault();navigate(view.index+(['ArrowRight','PageDown'].includes(e.key)?1:-1));}}}>
+ return <dialog className="synthetic-reader" data-ratio={['zh-teaching','candidate-wide'].includes(config.fixture)?'wide':'classic'} ref={dialog} aria-labelledby={title} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}} onKeyDown={e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(full)void toggle();else onClose();}else if(!((e.target as HTMLElement).closest('button,input,select,textarea,a,[contenteditable]'))&&['ArrowRight','ArrowLeft','PageDown','PageUp'].includes(e.key)){e.preventDefault();navigate(view.index+(['ArrowRight','PageDown'].includes(e.key)?1:-1));}}}>
  <section ref={surface} className="synthetic-reader-surface" aria-label="簡報播放區">
  <header className="synthetic-reader-head"><Presentation size={20}/><div><h2 id={title}>合成教學簡報</h2><small>唯讀預覽 · 安全驗收</small></div><button type="button" autoFocus aria-label="關閉簡報" onClick={onClose}><X size={20}/></button></header>
  <div className="synthetic-reader-stage" data-phase={view.phase} data-fits={String(view.fits)} data-geometry={view.geometry?JSON.stringify(view.geometry):undefined} ref={host} tabIndex={0} aria-busy={view.phase==='loading'}/>

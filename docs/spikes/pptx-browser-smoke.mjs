@@ -7,15 +7,50 @@ import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {crossOriginRenderer} from './cross-origin-renderer.mjs';
+import {screenRenderCandidate} from './render-candidate.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
-const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,corruptFixture=false,holdFixture=false,heldRequests=0,cancelledRequests=0;
-const server=createServer((req,res)=>{requests.push(req.url);try{
- if(req.url==='/react-reader.html'){
-  const hashes=Object.fromEntries(['zh-teaching','zh-teaching-4x3'].map(n=>[n,createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex')]));
+const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,candidateDoc,corruptFixture=false,holdFixture=false,heldRequests=0,cancelledRequests=0;
+const candidateNames=['candidate-wide','candidate-classic'];
+const candidateBytes=new Map(candidateNames.map(n=>[n,readFileSync(join(root,'fixtures',n+'.pptx'))]));
+const candidateHashes=Object.fromEntries(candidateNames.map(n=>[n,createHash('sha256').update(candidateBytes.get(n)).digest('hex')]));
+let candidateMode='normal',candidateScreened=0,candidateDenied=0,candidateCancelled=0,candidateHeld=0;
+const candidateRoute=/^\/fixtures\/(candidate-wide|candidate-classic)\.pptx$/;
+const server=createServer(async(req,res)=>{requests.push(req.url);try{
+ const candidateMatch=req.url.match(candidateRoute);
+ if(candidateMatch){
+  if(req.method!=='GET'){res.writeHead(405);return res.end();}
+  const controller=new AbortController(),closed=()=>{if(!res.writableEnded)controller.abort();};
+  res.once('close',closed);
+  try{
+   const name=candidateMatch[1],bytes=new Uint8Array(candidateBytes.get(name)),mode=candidateMode;
+   if(mode==='hold'){
+    candidateHeld++;
+    await new Promise(resolve=>{if(controller.signal.aborted)return resolve();controller.signal.addEventListener('abort',resolve,{once:true});});
+    controller.signal.throwIfAborted();
+   }
+   // Deliberately test a policy rejection without passing the rejected bytes to the client.
+   const input=mode==='reject'?new Uint8Array(readFileSync(join(root,'fixtures','zh-teaching.pptx'))):bytes;
+   const report=await screenRenderCandidate(input,{signal:controller.signal});
+   if(report.sha256!==candidateHashes[name]||report.slides!==3||report.aspect!==(name==='candidate-wide'?'16:9':'4:3')||report.renderingAuthorized!==false)throw Error('candidate contract');
+   controller.signal.throwIfAborted();candidateScreened++;
+   console.log('CANDIDATE_QA_SCREENED',name,mode,report.bytes,report.aspect,report.slides);
+   // Only the transport-negative test mutates the already screened bytes.
+   if(mode==='corrupt')bytes[bytes.length-1]^=1;
+   res.writeHead(200,{'Content-Type':types['.pptx'],'Content-Length':bytes.length,'Cache-Control':'no-store'});res.end(bytes);
+  }catch(e){
+   if(controller.signal.aborted){candidateCancelled++;return;}
+   console.log('CANDIDATE_QA_REJECT',candidateMatch[1],candidateMode,typeof e?.message==='string'&&/^render_candidate_[a-z_]+$/.test(e.message)?e.message:'screen_or_contract');
+   candidateDenied++;res.writeHead(415,{'Cache-Control':'no-store'});res.end();
+  }finally{res.removeListener('close',closed);}
+  return;
+ }
+ if(req.url==='/react-reader.html'||req.url==='/candidate-reader.html'){
+  const candidate=req.url==='/candidate-reader.html';
+  const hashes=candidate?candidateHashes:Object.fromEntries(['zh-teaching','zh-teaching-4x3'].map(n=>[n,createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex')]));
   const policy="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src "+rendererOrigin+"; img-src data:; base-uri 'none'; form-action 'none'";
   res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':policy,'Cache-Control':'no-store'});
-  return res.end('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>React reader QA</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/vendor/react-reader.css"></head><body><div id="root" data-renderer="'+rendererOrigin+'/renderer.html" data-fixtures=\''+JSON.stringify(hashes)+'\'></div><script type="module" src="/vendor/react-reader.js"></script></body></html>');
+  return res.end('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>React reader QA</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/vendor/react-reader.css"></head><body><div id="root" data-renderer="'+rendererOrigin+'/renderer.html" data-candidate="'+String(candidate)+'" data-fixtures=\''+JSON.stringify(hashes)+'\'></div><script type="module" src="/vendor/react-reader.js"></script></body></html>');
  }
  if(req.url.split('?')[0]==='/cross-origin-player.html'){
   const html=readFileSync(join(root,'isolated-player.html'),'utf8').replace("frame-src 'self'","frame-src "+rendererOrigin).replace('id="frameHost"','id="frameHost" data-renderer-url="'+rendererOrigin+'/renderer.html"');
@@ -32,7 +67,7 @@ const origin='http://127.0.0.1:'+server.address().port;
 const renderer=createServer((req,res)=>{
  rendererRequests.push({path:req.url,cookie:!!req.headers.cookie,referer:!!req.headers.referer});
  if(req.url!=='/renderer.html'){res.writeHead(404);return res.end();}
- res.writeHead(200,rendererDoc.headers);res.end(rendererDoc.html);
+ const doc=candidateDoc||rendererDoc;res.writeHead(200,doc.headers);res.end(doc.html);
 });
 await new Promise(r=>renderer.listen(0,'127.0.0.1',r));
 rendererOrigin='http://127.0.0.1:'+renderer.address().port;
@@ -54,7 +89,7 @@ try{
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html'&&url!==untrustedOrigin+'/wrong-parent.html')external.push(url);}if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')securityLogs.push(m.params.entry.text);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html'&&url!==untrustedOrigin+'/wrong-parent.html')external.push(url);}if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')securityLogs.push(m.params.entry.text);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='warning'&&['SYNTHETIC_CHILD_FAILURE','SYNTHETIC_READER_FAILURE'].includes(m.params.args[0]?.value))console.log('READER_PHASE',m.params.args[0].value,m.params.args[1]?.value);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
  const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
@@ -295,6 +330,49 @@ try{
  await until(()=>ev("!document.querySelector('iframe')"));
  assert.equal(rendererRequests.length,11,'only five additional legitimate React frames');
  console.log('REACT_PPTX_READER passed: four viewports, touch/keyboard, geometry/fullscreen, abort, parent-side hash, retry and dispose');
+ // A separate local-only phase binds the renderer to exactly the two screened candidate hashes.
+ // The packaged example artifact and TLS QA keep the original pair; no runtime user file selection.
+ candidateDoc=crossOriginRenderer({script:readFileSync(join(root,'vendor/isolated-child.js'),'utf8'),css:readFileSync(join(root,'vendor/pptxjs.css'),'utf8'),parentOrigin:origin,rendererOrigin,local:true,hashes:candidateNames.map(n=>candidateHashes[n])});
+ await cdp('Page.navigate',{url:origin+'/candidate-reader.html'});
+ await until(()=>ev("location.pathname==='/candidate-reader.html'&&!!document.querySelector('#open-wide')"));
+ const beforeCandidates=rendererRequests.length;
+ for(const [w,h,button,ratio] of [[1280,800,'#open-wide',16/9],[390,844,'#open-classic',4/3]]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:w<600});
+  const activate=w<600?tapAt:clickAt;
+  await activate(button);
+  await until(async()=>{
+   const result=await ev("({phase:document.querySelector('.synthetic-reader-stage')?.dataset.phase,fits:document.querySelector('.synthetic-reader-stage')?.dataset.fits})");
+   if(result.phase==='error')throw Error('screened candidate failed: '+JSON.stringify({width:w,screened:candidateScreened,denied:candidateDenied,frames:rendererRequests.length-beforeCandidates}));
+   return result.fits==='true';
+  },15000,'screened candidate rendered');
+  await reactGeometry(ratio,'candidate '+w);
+  assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'1 / 3');
+  await activate(dialog+' [aria-label="下一頁"]');
+  await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='2 / 3'&&!document.querySelector('[aria-label=下一頁]').disabled"));
+  await capture('candidate-reader-'+w);
+  await activate(dialog+' [aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')&&!document.querySelector('.synthetic-reader')"));
+ }
+ assert.equal(candidateScreened,2);assert.equal(rendererRequests.length,beforeCandidates+2);
+ await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+ candidateMode='hold';await clickAt('#open-wide');await until(()=>candidateHeld===1);
+ await clickAt(dialog+' [aria-label="關閉簡報"]');await until(()=>candidateCancelled===1);
+ assert.equal(await ev("document.querySelectorAll('iframe').length"),0);assert.equal(rendererRequests.length,beforeCandidates+2);
+ candidateMode='reject';await clickAt('#open-wide');
+ await until(()=>ev("document.querySelector('.synthetic-reader [role=alert]')?.textContent.includes('無法安全載入')"));
+ assert.equal(candidateDenied,1);assert.equal(rendererRequests.length,beforeCandidates+2);
+ assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+ candidateMode='corrupt';await clickAt(dialog+' [role=alert] button');
+ await until(()=>candidateScreened===3);
+ await until(()=>ev("document.querySelector('.synthetic-reader [role=alert]')?.textContent.includes('無法安全載入')"));
+ assert.equal(rendererRequests.length,beforeCandidates+2);assert.equal(await ev("document.querySelectorAll('iframe').length"),0);
+ candidateMode='normal';await clickAt(dialog+' [role=alert] button');
+ await until(()=>ev("document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'"),15000,'candidate retry');
+ assert.equal(candidateScreened,4);assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'1 / 3');
+ await clickAt(dialog+' [aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')"));
+ assert.equal(rendererRequests.length,beforeCandidates+3);
+ console.log('CANDIDATE_READER_QA passed '+JSON.stringify({screenedResponses:candidateScreened,denied:candidateDenied,cancelled:candidateCancelled,frames:3,viewports:[1280,390],productionActivationAuthorized:false}));
  assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');

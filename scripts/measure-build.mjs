@@ -1,5 +1,6 @@
 import {readFileSync,readdirSync,rmSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
+import {FIGURE_KEYS} from '../src/lib/demoFigureKey.mjs';
 const dir=process.argv[2]||'dist';if(!['dist','dist-demo'].includes(dir))throw Error('invalid build directory');
 const root=new URL('../'+dir+'/',import.meta.url),manifestUrl=new URL('.vite/manifest.json',root);
 const manifest=JSON.parse(readFileSync(manifestUrl,'utf8')),visited=new Set(),js=new Set(),css=new Set();
@@ -16,6 +17,8 @@ for(const [key,chunk] of Object.entries(manifest)){
 }
 const assets=readdirSync(new URL('assets/',root));
 let demoPresentationAssets=0;
+const figures=assets.filter(n=>n.startsWith('demo-figure-')).sort(),expectedFigures=dir==='dist-demo'?FIGURE_KEYS.map(k=>'demo-figure-'+k+'.svg').sort():[];
+if(JSON.stringify(figures)!==JSON.stringify(expectedFigures))throw Error('Demo figure asset isolation mismatch');
 for(const file of assets.filter(n=>n.endsWith('.js'))){
  const source=readFileSync(new URL('assets/'+file,root),'utf8');
  if(source.includes('demo-presentation-v1')){if(dir!=='dist-demo'||js.has('assets/'+file))throw Error('Demo presentation leaked into private or initial bundle');demoPresentationAssets++;}
@@ -44,6 +47,9 @@ console.log('FEATURE_BUILD_METRICS '+JSON.stringify(featureReport));
 // cannot masquerade as a size reduction. Report only build asset names/sizes.
 const totalJS=sizes(new Set([...js,...lazyJS])),totalCSS=sizes(new Set([...css,...lazyCSS]));
 const largestLazyJS=lazyJS.map(file=>({file,...sizes([file])})).sort((a,b)=>b.gzip-a.gzip||a.file.localeCompare(b.file)).slice(0,12);
+const figureSizes=sizes(figures.map(n=>'assets/'+n));
+if(figureSizes.raw>8192||figureSizes.gzip>4096)throw Error('Static demo figure budget exceeded');
+console.log('DEMO_STATIC_ASSET_DETAIL '+JSON.stringify({figures:figureSizes,count:figures.length,totalJSAndFigures:{raw:totalJS.raw+figureSizes.raw,gzip:totalJS.gzip+figureSizes.gzip}}));
 console.log('BUNDLE_CAPACITY_DETAIL '+JSON.stringify({totalJS,totalCSS,lazyJsHeadroom:110000-lazyReport.lazyJS.gzip,lazyCssHeadroom:4000-lazyReport.lazyCSS.gzip,largestLazyJS}));
 if(lazyReport.lazyJS.raw>320000||lazyReport.lazyJS.gzip>110000||lazyReport.lazyCSS.raw>12000||lazyReport.lazyCSS.gzip>4000)throw Error('Lazy bundle budget exceeded');
 if(report.initialJS.raw>400000||report.initialJS.gzip>125000||report.initialCSS.raw>57000||report.initialCSS.gzip>18000||report.fontFiles>250||report.woff2Bytes>4500000||report.fontCSS.raw>135000||report.fontCSS.gzip>55000)throw Error('Initial bundle budget exceeded');

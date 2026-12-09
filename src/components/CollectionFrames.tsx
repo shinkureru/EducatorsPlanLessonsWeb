@@ -1,11 +1,8 @@
 import {Suspense} from 'react';
-import type {ComponentProps,ReactNode} from 'react';
+import type {ReactNode} from 'react';
 import CollectionState from '../CollectionState';
 import ChunkBoundary from '../ChunkBoundary';
-import {Skeleton,PendingStatus} from '../LoadingFeedback';
-import ReadDocument from '../ReadDocument';
-import {ReaderToolbar,ReaderEnd} from '../ReadingNavigation';
-type Doc=ComponentProps<typeof ReadDocument>['doc'];
+import {Skeleton} from '../LoadingFeedback';
 
 // Keep the existing DOM, lazy boundaries and feature-owned state. Render rows only
 // after the same loading/error checks, including retained lists during refresh.
@@ -17,18 +14,6 @@ export function CollectionResults({loading,retaining,count,error,retry,renderRow
 
 export function CollectionRow({id,selected,busy,onOpen,icon,title,detail,children,tail}:{id:string;selected:boolean;busy:boolean;onOpen:(id:string)=>void;icon:ReactNode;title:string;detail:ReactNode;children?:ReactNode;tail?:ReactNode}){
  return <button className={'lesson-row '+(selected?'selected':'')} aria-pressed={selected} data-record-id={id} disabled={busy} onClick={()=>onOpen(id)}>{icon}<span className="lesson-row-text"><span className="row-title">{title}</span><small>{detail}</small>{children}</span>{tail}</button>;
-}
-
-export function DocumentReaderStatus({opening,active,editing,hasDraft,error}:{opening:boolean;active:boolean;editing:boolean;hasDraft:boolean;error:string}){
- return <>{opening&&active&&!editing&&<div className="glass-section reader-panel"><Skeleton variant="document" label="載入詳細內容…"/></div>}{error&&!hasDraft&&!opening&&<p role="alert" className="lesson-error">{error}</p>}</>;
-}
-
-export function DocumentReaderFrame({doc,busy,onBack,more,error,actions,children,lesson=false}:{doc:Doc;busy:boolean;onBack:()=>void;more:ReactNode;error:string;actions:ReactNode;children?:ReactNode;lesson?:boolean}){
- return <div className={(lesson?'lesson-detail ':'')+'glass-section reader-panel'}><ReaderToolbar onBack={onBack} busy={busy} more={more}>{busy&&<PendingStatus/>}{actions}</ReaderToolbar>{error&&<p role="alert" className="lesson-error">{error}</p>}<ReadDocument doc={doc}>{children}</ReadDocument><ReaderEnd onBack={onBack} busy={busy}/></div>;
-}
-
-export function DocumentReaderBehind({doc}:{doc:Doc}){
- return <div className="glass-section reader-panel reader-behind" aria-hidden="true"><ReadDocument doc={doc}/></div>;
 }
 
 // Suspense stays inside the error boundary; cancellation remains owned by the feature.

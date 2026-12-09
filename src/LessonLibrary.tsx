@@ -1,7 +1,9 @@
 import './collection-density.css';
 import CategoryScope from './components/CategoryScope';
 import {useReadingNavigation} from './ReadingNavigation';
-import {CollectionResults,CollectionRow,DocumentReaderStatus,DocumentReaderFrame,DocumentReaderBehind,CollectionEditorBoundary} from './components/CollectionFrames';
+import {CollectionResults,CollectionRow,CollectionEditorBoundary} from './components/CollectionFrames';
+import {DocumentReaderStatus,DocumentReaderFrame,DocumentReaderBehind} from './components/DocumentReaderFrames';
+import {useDocumentState} from './lib/useDocumentState';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard} from './lib/useCollectionRead';
@@ -18,12 +20,9 @@ const emptyFilters:Filters={q:'',category:'',tag:'',page:1};
 const blank=():Draft=>({id:crypto.randomUUID(),title_md:'',body_md:'## 教學目標\n\n## 教材準備\n\n## 課堂流程\n\n## 成果檢核\n\n## 課後反思',category_md:'',tags_md:'',revision:0});
 function describe(e:unknown){if(e instanceof ApiError){if(e.status===409)return '版本衝突或容量限制，原稿仍保留；請重新載入雲端版本或另存副本。';if(e.status===401||e.status===403)return '登入或授權已失效，請重新登入；先匯出未儲存內容。';if(e.status===404)return '教案可能已刪除或不存在。';if(e.status===400||e.status===413)return '內容不符合格式或容量限制。';}return '連線或服務未確認，請勿視為已儲存；可重試或匯出。';}
 export default function LessonLibrary({active,notify,scope,tagScope,clearScope}:{active:boolean;scope:string|null;tagScope:boolean;clearScope:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
- const ask=useConfirm();const [opening,setOpening]=useState(false);
+ const ask=useConfirm();const {draft,setDraft,dirty,setDirty,editing,setEditing,busy,setBusy,error,setError,opening,setOpening,original,lock,accept,beginEdit,restore,clearReader}=useDocumentState<Draft>();
  const [filters,setFilters]=useState(emptyFilters),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[tag,setTag]=useState('');
- const [draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);
- const [editing,setEditing]=useState(false);const original=useRef<Draft|null>(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
- const lock=useRef(false),[refresh,setRefresh]=useState(0);
+ const [saved,setSaved]=useState(''),[refresh,setRefresh]=useState(0);
  const scopeKey=JSON.stringify([scope,tagScope]),[previousScope,setPreviousScope]=useState(scopeKey);
  if(scopeKey!==previousScope){setPreviousScope(scopeKey);setSearch('');setCategory('');setTag('');setFilters(emptyFilters);}
  useEffect(()=>{if(!active)return;const t=setTimeout(()=>setFilters(f=>applyLessonFilters(f,search,category,tag)),350);return()=>clearTimeout(t);},[active,search,category,tag]);
@@ -33,18 +32,18 @@ export default function LessonLibrary({active,notify,scope,tagScope,clearScope}:
  const canLeave=async()=>!dirty||await ask(discard());
  function change(k:keyof Pick<Draft,'title_md'|'body_md'|'category_md'|'tags_md'>,v:string){if(lock.current)return;setDraft(d=>d?{...d,[k]:v}:d);setDirty(true);setSaved('');}
  async function create(){rememberList();if(lock.current||!await canLeave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft({...blank(),category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':''});setDirty(true);setSaved('');setError('');}
- function edit(){if(!draft||lock.current)return;original.current={...draft};setEditing(true);setError('');}
- async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');setSaved('已儲存');}
+ function edit(){beginEdit();}
+ async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;restore();setSaved('已儲存');}
  const run=(fn:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,describe,fn);
- async function open(id:string){if(lock.current||!await canLeave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const l=await lessonApi.get(id);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式':'已儲存');});}finally{setOpening(false);}}
- async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
- async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setDirty(false);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}
+ async function open(id:string){if(lock.current||!await canLeave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const l=await lessonApi.get(id);accept(l);setSaved(demo?'展示模式':'已儲存');});}finally{setOpening(false);}}
+ async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);accept(l);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
+ async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);accept(null);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}
  // Reset the reader on departure, but preserve in-progress modal drafts and filters.
  const leftCollection=useRef(false);
- useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setDraft(null);original.current=null;setError('');leftCollection.current=false;},[active,editing,busy,opening]);
+ useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;clearReader();leftCollection.current=false;},[active,editing,busy,opening]);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
- function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}
+ function backToList(){if(lock.current||editing)return;clearReader();}
  return <section data-reading={reading} className="lesson-library" aria-label="教案庫">
  {!demo&&<p className="workspace-privacy">教案僅供你的帳號使用。請勿輸入學生個資。</p>}
  {/* Keep parent state and editor mounted; inactive collection DOM does not need to exist. */}

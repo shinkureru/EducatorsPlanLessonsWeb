@@ -40,3 +40,10 @@ test('all planner routes keep their common editor out of the static collection g
 });
 
 test('analytics loads demo records only through a dynamic boundary',()=>{const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['analytics.js']),'analytics.js':chunk(module('/repo/src/features/analytics/AnalyticsHome.tsx'),[],false,['demo.js']),'demo.js':chunk(module('/repo/src/features/analytics/demoAnalytics.ts'),['records.js']),'records.js':chunk(module('/repo/src/lessonApi.ts'))};assert.doesNotThrow(()=>assertEntryBoundaries(bundle));bundle['analytics.js'].imports=['demo.js'];assert.throws(()=>assertEntryBoundaries(bundle),/analytics static graph/);});
+
+
+test('notes cannot acquire document-only reader frames through shared collection components',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['note.js','lesson.js']),'note.js':chunk(module('/repo/src/CloudNote.tsx'),['shared.js']),'lesson.js':chunk(module('/repo/src/LessonLibrary.tsx'),['shared.js','reader.js']),'shared.js':chunk(module('/repo/src/components/CollectionFrames.tsx')),'reader.js':chunk(module('/repo/src/components/DocumentReaderFrames.tsx'),['doc.js']),'doc.js':chunk(module('/repo/src/ReadDocument.tsx'))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['shared.js'].imports=['reader.js'];assert.throws(()=>assertEntryBoundaries(bundle),/note list/);
+});

@@ -3,7 +3,9 @@ import CategoryScope from './components/CategoryScope';
 import {useLinkedCreate,LinkedCreatePending} from './components/LinkedCreate';
 import type {LinkedCreate} from './components/LinkedCreate';
 import {useReadingNavigation} from './ReadingNavigation';
-import {CollectionResults,CollectionRow,DocumentReaderStatus,DocumentReaderFrame,DocumentReaderBehind,CollectionEditorBoundary} from './components/CollectionFrames';
+import {CollectionResults,CollectionRow,CollectionEditorBoundary} from './components/CollectionFrames';
+import {DocumentReaderStatus,DocumentReaderFrame,DocumentReaderBehind} from './components/DocumentReaderFrames';
+import {useDocumentState} from './lib/useDocumentState';
 import './features/planner/calendar-layout.css';
 import CollectionState from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
@@ -24,15 +26,13 @@ const detail=(e:unknown)=>e instanceof ApiError&&e.status===409?'版本衝突或
 const PlannerEditor=lazy(()=>import('./features/planner/PlannerEditor'));
 const weekday=['一','二','三','四','五','六','日'];
 export default function Planner({kind,active,notify,scope,tagScope,clearScope,courseScope,clearCourse,linkedCreate,clearLinkedCreate,onLinkedCreate}:{kind:Kind;active:boolean;scope:string|null;tagScope:boolean;clearScope:()=>void;courseScope:CourseScope|null;clearCourse:()=>void;linkedCreate:LinkedCreate|null;clearLinkedCreate:()=>void;onLinkedCreate:(path:LinkedCreate['path'],lessonId:string)=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
- const ask=useConfirm();const [opening,setOpening]=useState(false);
+ const ask=useConfirm();const {draft,setDraft,dirty,setDirty,editing,setEditing,busy,setBusy,error,setError,opening,setOpening,original,lock,accept,beginEdit,restore,clearReader}=useDocumentState<Entry>();
  const meta=plannerPages.find(p=>p.kind===kind)!;
  const calendar=kind==='calendar';
  const [anchor,setAnchor]=useState(todayLocal),[mode,setMode]=useState<'month'|'week'>(()=>window.matchMedia('(max-width: 600px)').matches?'week':'month'),[selected,setSelected]=useState(todayLocal);
- const [draft,setDraft]=useState<Entry|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [editing,setEditing]=useState(false);const original=useRef<Entry|null>(null);
  const [search,setSearch]=useState(''),[q,setQ]=useState(''),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
  const [lp,setLp]=useState(1);
- const lock=useRef(false),templateCopy=useRef<{source:string;id:string}|null>(null);
+ const templateCopy=useRef<{source:string;id:string}|null>(null);
  // A selected date is not a new list query if its visible period is unchanged.
  const periodAnchor=calendar?calendarPeriodAnchor(anchor,mode):null;
  const range=useMemo(()=>periodAnchor?calendarRange(periodAnchor,mode):null,[periodAnchor,mode]);
@@ -49,18 +49,18 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  function change(v:Partial<Entry>){if(lock.current)return;setDraft(d=>d?{...d,...v}:d);setDirty(true);}
  function startDraft(lessonId:string|null=null){original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft({id:crypto.randomUUID(),kind,title_md:'',body_md:meta.starter,category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':'',scheduled_date:calendar?selected:null,start_time:null,end_time:null,status:'planned',lesson_id:lessonId,revision:0});setDirty(true);setError('');}
  async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;startDraft();}
- function edit(){if(!draft||lock.current)return;original.current={...draft};setEditing(true);setError('');}
- async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');}
+ function edit(){beginEdit();}
+ async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;restore();}
  const run=(f:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,detail,f);
- async function open(id:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const e=await plannerApi.get(id);if(e.kind!==kind)throw new Error('kind');setDraft(e);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
+ async function open(id:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const e=await plannerApi.get(id);if(e.kind!==kind)throw new Error('kind');accept(e);});}finally{setOpening(false);}}
  async function save(copy=false){
   if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先填寫標題');return;}
   if(calendar&&(!validDate(draft.scheduled_date)||!((!draft.start_time&&!draft.end_time)||(draft.start_time&&draft.end_time&&draft.start_time<draft.end_time)))){setError('日期不正確，時間須同時填寫且結束晚於開始；或兩者留空。');return;}
   const e=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;
   if(copy&&editing){setDraft(e);setDirty(true);}
-  await run(async()=>{const next=await plannerApi.save(e);setDraft(next);setDirty(false);original.current=null;setEditing(false);if(next.scheduled_date){setAnchor(next.scheduled_date);setSelected(next.scheduled_date);}setRefresh(x=>x+1);notify('已儲存');});
+  await run(async()=>{const next=await plannerApi.save(e);accept(next);if(next.scheduled_date){setAnchor(next.scheduled_date);setSelected(next.scheduled_date);}setRefresh(x=>x+1);notify('已儲存');});
  }
- async function remove(){if(!draft?.revision||!await ask(deletion('這筆內容將永久刪除，無法復原。')))return;await run(async()=>{await plannerApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setDirty(false);setRefresh(x=>x+1);notify('已刪除');});}
+ async function remove(){if(!draft?.revision||!await ask(deletion('這筆內容將永久刪除，無法復原。')))return;await run(async()=>{await plannerApi.remove(draft);accept(null);setRefresh(x=>x+1);notify('已刪除');});}
  async function useTemplate(){if(!draft||dirty||!draft.revision||!await ask({title:'建立新教案？',message:'將此範本複製為一份獨立教案，原範本不會變更。',confirmLabel:'建立教案'}))return;const key=draft.id+':'+draft.revision;if(templateCopy.current?.source!==key)templateCopy.current={source:key,id:crypto.randomUUID()};await run(async()=>{await lessonApi.save({id:templateCopy.current!.id,title_md:draft.title_md,body_md:draft.body_md,category_md:draft.category_md,tags_md:draft.tags_md,revision:0});templateCopy.current=null;notify('已建立獨立教案，請前往教案規劃查看');});}
  async function copyPrompt(){if(!draft)return;try{await navigator.clipboard.writeText(draft.body_md);notify('已複製 Markdown，可貼至 GPT');}catch{setError('無法存取剪貼簿，請使用 Markdown 匯出或手動複製。');}}
  function shift(n:number){const next=shiftPeriod(anchor,mode,n);if(validDate(next)){setAnchor(next);setSelected(next);}}
@@ -77,13 +77,13 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  const chooseMode=(next:'month'|'week')=>{setAnchor(selected);setMode(next);};
  // Reset the reader on departure, but preserve in-progress modal drafts and filters.
  const leftCollection=useRef(false);
- useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setDraft(null);original.current=null;setError('');leftCollection.current=false;},[active,editing,busy,opening]);
+ useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;clearReader();leftCollection.current=false;},[active,editing,busy,opening]);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  const linkedBlocked=editing||dirty||busy||opening;
  function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;rememberList();startDraft(linkedCreate.lessonId);clearLinkedCreate();}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
- function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}
+ function backToList(){if(lock.current||editing)return;clearReader();}
  const shortcut=course?.filter==='material'?'/resources':course?.filter==='worksheet'?'/worksheets':null;
  const results=active?<CollectionResults loading={loading} retaining={retaining} count={shown.length} error={listError} retry={()=>setRefresh(n=>n+1)} renderRows={()=><div className="lesson-rows" aria-busy={loading}>{shown.map(e=>{const row=<CollectionRow key={e.id} id={e.id} selected={draft?.id===e.id} busy={busy} onOpen={open} icon={e.status==='done'?<CheckCircle2 size={18}/>:<BookOpen size={18}/>} title={e.title_md} detail={(calendar?(course?e.scheduled_date+' · ':'')+(e.start_time?e.start_time+' – '+e.end_time:'未指定時間'):e.category_md||'未分類')+' · '+(e.status==='done'?'完成':'待處理')}/>;return shortcut&&e.lesson_id?<div key={e.id} className="course-action-row">{row}<button type="button" className="secondary course-create" disabled={busy||loading||editing} aria-label={(shortcut==='/resources'?'新增關聯教材：':'新增關聯學習單：')+e.title_md} onClick={()=>{if(e.lesson_id)onLinkedCreate(shortcut,e.lesson_id);}}><Plus size={16}/>{shortcut==='/resources'?'新增教材':'新增學習單'}</button></div>:row;})}</div>} renderEmpty={()=><CollectionState kind={course||(scope!==null||q)&&!calendar?'search':'empty'} title={course?'目前沒有符合條件的課程':calendar?'這一天尚無課程':(scope!==null||q)?'沒有符合條件的資料':'尚未建立'+meta.label} detail={course?'可清除篩選回到一般行事曆。':calendar?'可以直接為選取日期安排新課程。':(scope!==null||q)?'清除關鍵字，回到完整清單。':'從一份新的教學文件開始。'} actionLabel={course?'清除課程篩選':(scope!==null||q)&&!calendar?'清除篩選':calendar?'安排課程':'建立'+meta.label} disabled={busy} onAction={()=>{if(course){clearCourse();}else if((scope!==null||q)&&!calendar){setSearch('');setQ('');setPage(1);clearScope();}else void create();}}/>}/>:null;
  return <section data-reading={reading} className="lesson-library" aria-label={meta.label}>

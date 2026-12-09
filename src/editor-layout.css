@@ -1,6 +1,5 @@
 /* Lazy editor-only layout; initial shell stylesheet and its budget remain intact. */
 .edit-dialog{width:min(1180px,calc(100vw - 32px))}
-.edit-dialog-head{padding-block:9px}
 .edit-dialog-scroll{padding-block:12px 20px}
 .edit-dialog-content>.section-heading{margin:0 0 6px;justify-content:flex-end}
 .edit-dialog .lesson-fields{gap:8px}

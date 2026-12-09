@@ -11,13 +11,14 @@ const root=resolve('dist'),rid='00000000-0000-4000-8000-000000000001',fid='00000
 const bytes=Uint8Array.of(80,75,3,4,12,34,56,78),pdfBytes=new TextEncoder().encode('%PDF-1.4\n%%EOF\n'),account='a'.repeat(64);
 let mode='off',files=[],uploadCount=0,verifyCount=0,createdCount=0,downloads=0,badPdfLength=false;
 const original={id:rid,kind:'material',title_md:'合成簡報教材',body_md:'## 使用說明',category_md:'國語',tags_md:'',url:'',favorite:0,lesson_id:null,revision:1};
-const resources=new Map([[rid,original]]),category={names:['國語'],revision:1};
+const resources=new Map([[rid,original]]),category={names:['國語'],revision:1},mutations=[];
 const response=(res,value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
 const read=async req=>{const parts=[];for await(const c of req)parts.push(c);return Buffer.concat(parts);};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname,m=req.method;
   if(path.startsWith('/api/')){
+   if(m!=='GET'&&m!=='HEAD')mutations.push([m,path]);
    if(path==='/api/session')return response(res,{authenticated:true,accountKey:account});
    if(req.headers['x-lesson-account']!==account)return response(res,{error:'account_changed'},409);
    if(path==='/api/attachment-capabilities')return response(res,{pptxUpload:mode==='enabled',pptxDownload:mode!=='off'});
@@ -120,8 +121,13 @@ try{
  const manifest=JSON.parse(new TextDecoder().decode(await z.get('manifest.json').read()));
  assert.equal(manifest.version,4);assert.equal(manifest.files.length,2);assert.deepEqual(await z.get('files/'+fid).read(),bytes);assert.deepEqual(await z.get('files/'+files.find(f=>f.media_type==='application/pdf').id).read(),pdfBytes);assert.equal(verifyCount,1);
  const pickBackup=()=>ev('(()=>{const p=document.querySelector(".backup-panel input[type=file]"),t=new DataTransfer();t.items.add(new File([new Uint8Array('+JSON.stringify([...exported])+')],"test.zip",{type:"application/zip"}));p.files=t.files;p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ const beforeRefusedRestore=mutations.slice();
  await pickBackup();await until(()=>ev('document.querySelector(".backup-panel [role=alert]")?.textContent.includes("尚未啟用")'),'read-only restore refused');
- assert.equal(createdCount,0);assert.equal(uploadCount,2);
+ assert.match(await ev('document.querySelector(".backup-panel [role=alert]").textContent'),/未寫入/);
+ assert.equal(await visible('.backup-panel .focus-card'),false,'no restore confirmation offered');
+ assert.equal(await visible('dialog.confirm-dialog[open]'),false);
+ assert.deepEqual(mutations,beforeRefusedRestore,'read-only restore sends no mutation or preflight POST');
+ assert.equal(verifyCount,1);assert.equal(createdCount,0);assert.equal(uploadCount,2);
  mode='enabled';await pickBackup();await until(()=>visible('.backup-panel .focus-card'),'v4 preflight');
  await click('.backup-panel .focus-card .primary');await until(()=>visible('dialog.confirm-dialog[open]'),'restore confirmation');
  await click('dialog.confirm-dialog[open] .confirm-actions button:last-child');

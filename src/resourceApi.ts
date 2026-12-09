@@ -3,7 +3,7 @@ import {boundedOriginal,canDownloadOriginal} from './lib/attachmentDownload.mjs'
 import {getConnection} from './connection';
 import {downloadBlob} from './lib/download';
 import {splitTags} from './lib/tags.mjs';
-import {jsonRequest,authenticatedFetch} from './apiClient';
+import {jsonRequest,jsonBodyRequest,authenticatedFetch} from './apiClient';
 import {boundedImage,canPreview,dimensions} from './lib/imagePreview.mjs';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
@@ -25,7 +25,7 @@ async function seedAttachment(r:Resource){
 const max=ATTACHMENT_LIMITS.fileBytes;
 function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/'+path,method,body,headers,45000,signal);}
 
-const j=<T>(p:string,m:string,b:unknown)=>request<T>(p,m,JSON.stringify(b),{'Content-Type':'application/json'});
+const j=<T>(p:string,m:string,b:unknown)=>jsonBodyRequest<T>('/api/'+p,m,b,45000);
 export type AttachmentCapabilities={pptxUpload:boolean;pptxDownload:boolean};
 export async function attachmentCapabilities():Promise<AttachmentCapabilities>{
  if(import.meta.env.DEV||import.meta.env.MODE==='demo')return {pptxUpload:false,pptxDownload:false};

@@ -348,9 +348,25 @@ try{
   },15000,'screened candidate rendered');
   await reactGeometry(ratio,'candidate '+w);
   assert.equal(await ev("document.querySelector('.synthetic-reader-page').textContent"),'1 / 3');
-  await activate(dialog+' [aria-label="下一頁"]');
-  await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='2 / 3'&&!document.querySelector('[aria-label=下一頁]').disabled"));
-  await capture('candidate-reader-'+w);
+  for(let page=1;page<=3;page++){
+   await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==="+JSON.stringify(page+' / 3')+"&&document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'"),3000,'candidate page '+page);
+   await reactGeometry(ratio,'candidate '+w+' page '+page);
+   // Wait for two paint frames and give the local PNG decode a bounded settling window.
+   await ev('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+   await new Promise(r=>setTimeout(r,200));
+   const rect=await ev("(()=>{const r=document.querySelector('.synthetic-reader-stage iframe').getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height,devicePixelRatio:devicePixelRatio};})()");
+   assert.equal(rect.devicePixelRatio,1);
+   const label='candidate-reader-'+w+'-page'+page;
+   writeFileSync(join(evidence,label+'.json'),JSON.stringify({left:rect.left,top:rect.top,iframeWidth:rect.width,height:rect.height,devicePixelRatio:rect.devicePixelRatio,page,viewportWidth:w}));
+   await capture(label);
+   if(page<3){
+    await activate(dialog+' [aria-label="下一頁"]');
+    await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==="+JSON.stringify((page+1)+' / 3')+"&&!document.querySelector('[aria-label=上一頁]').disabled"),3000,'candidate navigation');
+   }
+  }
+  assert.equal(await ev("document.querySelector('[aria-label=下一頁]').disabled"),true,'candidate last page boundary');
+  await activate(dialog+' [aria-label="上一頁"]');
+  await until(()=>ev("document.querySelector('.synthetic-reader-page')?.textContent==='2 / 3'&&!document.querySelector('[aria-label=下一頁]').disabled"),3000,'candidate previous');
   await activate(dialog+' [aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')&&!document.querySelector('.synthetic-reader')"));
  }
  assert.equal(candidateScreened,2);assert.equal(rendererRequests.length,beforeCandidates+2);

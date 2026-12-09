@@ -31,11 +31,11 @@ export async function readSyntheticBytes(response,sha256,signal){
 /** @param {HTMLElement} host @param {{rendererUrl:string,fixture:string,sha256:string}} config
  * @param {(state:{phase:'loading'|'ready'|'error',index:number,count:number,pending:boolean,fits:boolean,geometry:{viewport:{width:number,height:number},slide:{width:number,height:number}}|null})=>void} publish */
 export function startSyntheticReader(host,config,publish){
- let live=true,frame=null,port=null,ready=false,index=0,count=0,seq=0,pending=null,fits=false,geometry=null,timer=null,commandTimer=null;
+ let live=true,frame=null,port=null,ready=false,index=0,count=0,seq=0,pending=null,fits=false,geometry=null,timer=null,commandTimer=null,phase='config';
  const abort=new AbortController();
  const emit=phase=>{if(live)publish({phase,index,count,pending:!!pending,fits,geometry});};
  const dispose=()=>{if(!live)return;live=false;clearTimeout(timer);clearTimeout(commandTimer);abort.abort();port?.close();frame?.remove();window.removeEventListener('pagehide',dispose);};
- const fail=()=>{if(!live)return;index=0;count=0;pending=null;fits=false;geometry=null;emit('error');dispose();};
+ const fail=()=>{if(!live)return;console.warn('SYNTHETIC_READER_FAILURE',phase);index=0;count=0;pending=null;fits=false;geometry=null;emit('error');dispose();};
  const navigate=target=>{
   if(!live||!ready||pending||!Number.isInteger(target)||target<0||target>=count||target===index)return;
   pending={seq:++seq,index:target};emit('ready');commandTimer=setTimeout(fail,3000);
@@ -46,16 +46,17 @@ export function startSyntheticReader(host,config,publish){
  void(async()=>{
   try{
    const c=checkSyntheticReaderConfig(config,location.origin);
-   const response=await fetch('/fixtures/'+c.fixture+'.pptx',{credentials:'omit',redirect:'error',cache:'no-store',signal:abort.signal});
-   const data=await readSyntheticBytes(response,c.sha256,abort.signal);if(!live)return;
+   phase='fetch';const response=await fetch('/fixtures/'+c.fixture+'.pptx',{credentials:'omit',redirect:'error',cache:'no-store',signal:abort.signal});
+   phase='bytes';const data=await readSyntheticBytes(response,c.sha256,abort.signal);if(!live)return;
+   phase='frame';
    frame=document.createElement('iframe');frame.title='唯讀隔離簡報';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
    frame.addEventListener('load',()=>{
     if(!live||port)return;
-    const channel=new MessageChannel();port=channel.port1;port.onmessageerror=fail;
+    phase='child';const channel=new MessageChannel();port=channel.port1;port.onmessageerror=fail;
     port.onmessage=e=>{
      if(!live)return;const m=e.data;
      if(!validReport(m)){fail();return;}
-     if(!ready&&m.type==='loaded'){ready=true;count=m.count;clearTimeout(timer);emit('ready');}
+     if(!ready&&m.type==='loaded'){phase='ready';ready=true;count=m.count;clearTimeout(timer);emit('ready');}
      else if(ready&&m.type==='state'){index=m.index;fits=m.fits;geometry={viewport:m.viewport,slide:m.slide};emit('ready');}
      else if(ready&&pending&&m.type==='navigated'&&m.seq===pending.seq&&m.index===pending.index){clearTimeout(commandTimer);pending=null;index=m.index;emit('ready');}
      else fail();

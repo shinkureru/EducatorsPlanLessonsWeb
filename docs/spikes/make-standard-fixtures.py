@@ -181,6 +181,7 @@ mutate('reject-jpeg-marker',jpeg_bad_marker)
 # A separate narrow render-candidate fixture: text, shapes and PNG only.
 # Remove default printer/thumbnail package parts and their relationships from the generated
 # synthetic presentation; do not alter the existing storage/playback fixtures.
+from lxml import etree as candidate_xml
 for candidate_name, candidate_width in [('candidate-wide', 13.333333), ('candidate-classic', 10)]:
     deck = Presentation()
     deck.slide_width, deck.slide_height = Inches(candidate_width), Inches(7.5)
@@ -200,16 +201,18 @@ for candidate_name, candidate_width in [('candidate-wide', 13.333333), ('candida
                 continue
             data = source.read(part)
             if part in ('_rels/.rels', 'ppt/_rels/presentation.xml.rels'):
-                root = ET.fromstring(data)
+                root = candidate_xml.fromstring(data)
                 for el in list(root):
                     if el.get('Type','').endswith(('/printerSettings','/thumbnail')):
                         root.remove(el)
-                data = ET.tostring(root, encoding='utf-8')
+                data = candidate_xml.tostring(root, encoding='UTF-8', xml_declaration=True, standalone=True)
+                assert root.prefix is None and root.nsmap.get(None) == root.tag.split('}')[0][1:]
             elif part == '[Content_Types].xml':
-                root = ET.fromstring(data)
+                root = candidate_xml.fromstring(data)
                 for el in list(root):
                     name = el.get('PartName','')
                     if name.startswith('/ppt/printerSettings/') or name.startswith('/docProps/thumbnail.'):
                         root.remove(el)
-                data = ET.tostring(root, encoding='utf-8')
+                data = candidate_xml.tostring(root, encoding='UTF-8', xml_declaration=True, standalone=True)
+                assert root.prefix is None and root.nsmap.get(None) == root.tag.split('}')[0][1:]
             dest.writestr(part, data)

@@ -16,16 +16,14 @@ for(const [key,chunk] of Object.entries(manifest)){
  if(/SyntheticPresentationReader|syntheticReaderSession|react-reader-entry|renderer-protocol|isolated-child/.test(key)||/SyntheticPresentationReader|synthetic-reader|react-reader-entry|isolated-child/.test(chunk.file))throw Error('Synthetic renderer leaked into application build');
 }
 const assets=readdirSync(new URL('assets/',root));
-let demoPresentationAssets=0;
 const figures=assets.filter(n=>n.startsWith('demo-figure-')).sort(),expectedFigures=dir==='dist-demo'?FIGURE_KEYS.map(k=>'demo-figure-'+k+'.svg').sort():[];
 if(JSON.stringify(figures)!==JSON.stringify(expectedFigures))throw Error('Demo figure asset isolation mismatch');
 for(const file of assets.filter(n=>n.endsWith('.js'))){
  const source=readFileSync(new URL('assets/'+file,root),'utf8');
- if(source.includes('demo-presentation-v1')){if(dir!=='dist-demo'||js.has('assets/'+file))throw Error('Demo presentation leaked into private or initial bundle');demoPresentationAssets++;}
+ if(source.includes('demo-presentation-v1')||source.includes('桌面投影片編輯'))throw Error('Retired native slide editor leaked into build');
  if(dir==='dist-demo'&&(source.includes('下載同名 PDF')||source.includes('原檔下載目前未開放')))throw Error('Private PPTX fallback leaked into Demo '+file);
  if(source.includes('合成教學簡報')||source.includes('reader_fixture')||source.includes('synthetic_fixture_only')||source.includes('render-candidate-v1')||source.includes('candidate-wide')||source.includes('candidate-long-')||source.includes('render-candidate-long-qa-v1'))throw Error('Synthetic renderer executable in application asset '+file);
 }
-if(dir==='dist-demo'&&demoPresentationAssets!==1)throw Error('Expected one lazy native Demo presentation asset');
 const fonts=assets.filter(n=>/\.woff2?$/.test(n)).map(n=>'assets/'+n),fontCss=assets.filter(n=>n.startsWith('fonts-')&&n.endsWith('.css')).map(n=>'assets/'+n);const report={initialJS:sizes(js),initialCSS:sizes(css),fontFiles:fonts.length,woff2Bytes:sizes(fonts.filter(n=>n.endsWith('.woff2'))).raw,fontCSS:sizes(fontCss),initialFiles:[...js,...css]};
 const lazyJS=assets.filter(n=>n.endsWith('.js')&&!js.has('assets/'+n)).map(n=>'assets/'+n),lazyCSS=assets.filter(n=>n.endsWith('.css')&&!n.startsWith('fonts-')&&!css.has('assets/'+n)).map(n=>'assets/'+n);
 const lazyReport={lazyJS:sizes(lazyJS),lazyCSS:sizes(lazyCSS)};

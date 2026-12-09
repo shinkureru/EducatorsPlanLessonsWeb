@@ -18,7 +18,7 @@ let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
 const isFontRequest=path=>/\/assets\/(?:fonts-[^/]+\.(?:css|js)|[^/]+\.woff2?)$/i.test(path);
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
+const types={'.svg':'image/svg+xml','.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
  const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(parsed.searchParams.has('coverage'))courseQueries.push({path:fullPath,filter:parsed.searchParams.get('coverage'),from:parsed.searchParams.get('from'),to:parsed.searchParams.get('to')});if(parsed.searchParams.has('exactCategory'))categoryQueries.push({path:fullPath,category:parsed.searchParams.get('exactCategory'),page:parsed.searchParams.get('page')});if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
@@ -201,6 +201,7 @@ try{
   }
   console.log('NOTE_INTENT_WARM passed: saveData/2g/slow-2g skip, 4g focus once, no navigation, note mount or API; native network '+JSON.stringify(nativeNetwork));
   await until(()=>visible('main .analytics-counts'));
+  assert.equal(requests.some(p=>p.includes('/assets/demo-figure-')),false,'no figure traffic before reader');
   assert.equal(await ev("!document.querySelector('main .hero,main .quick-grid,main img.demo-figure')&&document.querySelector('main h1').textContent==='備課分析'"),true,'old overview replaced');
   const analyticsCount=kind=>ev(`Number(document.querySelector(${JSON.stringify('.analytics-count[data-kind="'+kind+'"] strong')})?.textContent)`);
   assert.equal(await analyticsCount('lesson'),2);assert.equal(await analyticsCount('note'),2);assert.equal(await analyticsCount('calendar'),1);
@@ -307,7 +308,9 @@ try{
   const reader=()=>visible('main .reader-panel:not(.reader-behind) .reader-body .markdown');
   const openSample=async()=>{await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(x=>x.getClientRects().length)"));const ok=await ev("(()=>{const x=Array.from(document.querySelectorAll('main .lesson-row')).find(x=>x.getClientRects().length);if(!x)return false;x.click();return true;})()");assert.equal(ok,true);await until(reader);};
   await click('[aria-label="前往筆記庫"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/notes'"));await until(()=>visible('main .note-history-head'));
-  await until(()=>visible('main .note-rows .lesson-row'));await click('main .note-rows .lesson-row');await until(()=>ev("Array.from(document.querySelectorAll('main .note-reader img.demo-figure')).some(x=>x.complete&&x.naturalWidth===800)"));await route('/');await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await visible('main .note-reader'),false,'note re-entry shows list');
+  await until(()=>visible('main .note-rows .lesson-row'));await click('main .note-rows .lesson-row');await until(()=>ev("Array.from(document.querySelectorAll('main .note-reader img.demo-figure')).some(x=>x.complete&&x.naturalWidth===800)"));
+  assert.ok(requests.some(p=>p===prefix+'/assets/demo-figure-space.svg'||p===prefix+'/assets/demo-figure-timeline.svg'),'fixed illustration requested only with reader');
+  assert.equal(await ev("Array.from(document.querySelectorAll('main .note-reader img.demo-figure')).every(x=>x.src.startsWith(location.origin+"+JSON.stringify(prefix+'/assets/demo-figure-')+"))"),true,'same origin fixed illustration URLs');await route('/');await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await visible('main .note-reader'),false,'note re-entry shows list');
   assert.equal(await ev("(()=>{const h=document.querySelector('.note-history-head').getBoundingClientRect(),s=document.querySelector('.note-collection .section-heading').getBoundingClientRect();return s.top-h.bottom>=12})()"),true,'note heading breathing room');
   // Count actual formatting work, not just unchanged DOM, on input-only updates.
   await until(()=>ev("document.querySelector('main .note-rows')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('main .note-rows .lesson-row').length===2"));
@@ -830,6 +833,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});await size(1440,900);await until(()=>visible(demoSlides+' [aria-label="桌面投影片編輯"]'));await textButton('刪除投影片',demoSlides);await confirmChoice();await until(async()=>await countOptions()===3);
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(demoSlides));assert.equal(await countOptions(),3);assert.equal(await ev("document.querySelector('[aria-label=投影片標題]').value"),'校園公共空間');
   assert.equal(await ev("document.querySelector('[aria-label=投影片版型]').value"),'points');
+  console.log('DEMO_STATIC_FIGURE_QA passed: no eager requests, same-origin fixed SVG, original reader and PNG attachment regressions');
   console.log('DEMO_PRESENTATION_LAYOUT_QA passed: live thumbnails, active identity, two layouts shared with projection, three desktop widths, touch read-only, route retention and reload reset');
   console.log('DEMO_PRESENTATION_QA passed: Pages hash route, desktop add/edit/reorder/delete/cancel, route retention/reset, fullscreen keyboard, mobile read-only and no API');
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');assert.deepEqual(nativeDialogs,[],'all app confirmations must be custom');assert.equal(await visible('.jelly-overlay'),false);console.log('Custom feedback verified: delete cancel/confirm, nested Escape, import cancel/confirm, nonblocking save toast');

@@ -101,3 +101,7 @@ main `49685ac6fabe4abcbd79f23d3937661cadf425b1`；PR 97e176c Verify 48301500450/
 
 ## 2026-12-09｜PR #87 合併發布；C2e.5 編輯歷史
 main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/PPTX 48303706216 雙綠（182/182、23/23、5/5、4/4+4/4；DEMO_PRESENTATION_STYLE_QA）；main Verify 48309277489/Pages 48309277414 deploy job148323142018 成功。基線 lazy gzip105011/109194/108124，total203625/207600/206846，Demo餘806B、Staging餘1876B、CSS3885。Demo五SVG gzip2672、JS+圖資210272。新分支 feat/demo-presentation-history：最近30步不可變快照，涵蓋文字輸入變更、樣式、版型、增刪排序；選頁不計入歷史、不清redo，無效/相同值不計，新的有效修改清redo，ID高水位保留避免重用，歷史僅記憶體、刷新重置。桌面復原/重做按鈕及步數、工作區焦點內 Ctrl/Meta+Z、Ctrl/Meta+Shift+Z、Ctrl/Meta+Y；跳過原生輸入/IME、對話框、投影、觸控及非活躍頁。文字逐次有效輸入事件記步，未做語意合併或可點選歷史時間線。共用樣式選單產生方式減少重複 JSX，不改選項/標籤/行為。新增模型30步/分支/ID/唯讀與瀏覽器回歸；保留容量門檻及安全契約。待同SHA雙CI及實際容量，不自行merge/deploy。正式私人渲染仍缺真實Staging/核准獨立網域/安全授權，Issue #66保持open。
+
+
+## 2026-12-09｜PR #88 合併發布；C2e.6 容量及固定文字槽架構
+main `41ebb63727ba6176c87ff7f06bb9996072caaae8`；PR 3f6adb3 Verify 48315321272/PPTX 48315321255 雙綠（183/183、23/23、5/5、4/4+4/4；DEMO_PRESENTATION_HISTORY_QA）；main Verify 48317474688/Pages 48317474725 deploy job148352061827 成功。基線 lazy gzip105011/109608/108124，total203625/208011/206846，Demo餘392B、Staging餘1876B、CSS3885，Demo五SVG gzip2672、JS+圖資210683。新分支 refactor/demo-capacity-object-foundation：共用教案、教材、行事曆、筆記清單載入/錯誤呈現及前三者記錄列（保留原請求、資料、選取、篩選、讀者及編輯器邊界）；固定文字槽的 field ID、文字、座標、字級、字重、色彩及條列計算由純函式派生，共用SVG渲染，無新持久化或自由物件資料；準備下一批獨立物件選取/移動。新增固定幾何與槽身份測試，保留原瀏覽器回歸、容量預算及安全契約，實際容量改善待CI量測，不宣稱已節省或實測速度提升。正式私人渲染仍缺真實Staging/核准獨立網域/安全授權。Issue #66保持open，不自行merge/deploy。

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createDemoDeck,changeDemoDeck,createDemoHistory,changeDemoHistory,HISTORY_LIMIT,MAX_SLIDES,TITLE_LIMIT,POINT_LIMIT} from '../src/features/presentation/demoDeck.mjs';
+import {createDemoDeck,changeDemoDeck,createDemoHistory,changeDemoHistory,HISTORY_LIMIT,slideTextSlots,MAX_SLIDES,TITLE_LIMIT,POINT_LIMIT} from '../src/features/presentation/demoDeck.mjs';
 test('native demo deck preserves stable selection, immutable updates and bounded reorder/delete',()=>{
  const original=createDemoDeck();let d=changeDemoDeck(original,{type:'add'},true);assert.equal(d.slides.length,4);assert.equal(d.selected,4);assert.deepEqual(d.slides.map(s=>s.id),[1,4,2,3]);assert.equal(original.slides.length,3);
  d=changeDemoDeck(d,{type:'text',id:4,field:0,value:'新課程'},true);assert.equal(d.slides[1].title,'新課程');d=changeDemoDeck(d,{type:'move',id:4,direction:1},true);assert.deepEqual(d.slides.map(s=>s.id),[1,2,4,3]);assert.equal(d.selected,4);
@@ -71,4 +71,16 @@ test('bounded deck history restores edits and stable identities, selection does 
  for(let i=0;i<HISTORY_LIMIT;i++)apply({type:'redo'});
  assert.equal(h.past.length,HISTORY_LIMIT);assert.equal(h.future.length,0);assert.equal(h.deck.slides[1].title,'歷史'+(HISTORY_LIMIT+4));
  assert.equal(original.past.length,0);assert.equal(original.deck.slides.length,3);
+});
+
+test('derived text slots keep fixed field identity and original geometry across layout and style',()=>{
+ const d=createDemoDeck(),s=d.slides[0],base=slideTextSlots(s);
+ assert.equal(base.anchor,'start');assert.equal(base.accentX,64);
+ assert.deepEqual(base.items.map(o=>[o.field,o.x,o.y,o.size,o.weight,o.bullet]),[[0,64,157,46,600,false],[1,108,266,36,400,true],[2,108,371,36,400,true],[3,108,476,36,400,true]]);
+ let next=changeDemoDeck(d,{type:'layout',id:1,value:'center'},true);
+ const centered=slideTextSlots(next.slides[0]);assert.equal(centered.anchor,'middle');assert.equal(centered.accentX,585);assert.ok(centered.items.every(o=>o.x===640&&!o.bullet));
+ for(const [key,value] of Object.entries({titleSize:48,pointSize:38,bold:true,color:'#62477b',align:'right'}))next=changeDemoDeck(next,{type:'style',id:1,key,value},true);
+ const right=slideTextSlots(next.slides[0]);assert.equal(right.anchor,'end');assert.ok(right.items.every(o=>o.x===1216&&o.color==='#62477b'&&!o.bullet));assert.equal(right.items[1].weight,700);
+ assert.deepEqual(right.items.map(o=>[o.field,o.text]),base.items.map(o=>[o.field,o.text]));assert.deepEqual(slideTextSlots(s),base);
+ const blank=slideTextSlots(changeDemoDeck(d,{type:'add'},true).slides[1]);assert.equal(blank.items.length,4);assert.deepEqual(blank.items.slice(1).map(o=>o.text),['','','']);
 });

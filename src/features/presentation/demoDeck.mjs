@@ -73,7 +73,8 @@ export function changeDemoHistory(h,command,editable){
 }
 
 /** Fixed text slots are a derived view, not persisted objects. Slot identity survives edits and layout changes.
- * @param {Slide} slide */
+ * @param {Slide} slide
+ * @returns {{anchor:'start'|'middle'|'end',accentX:number,items:{field:number,text:string,x:number,y:number,size:number,weight:number,color:string,bullet:boolean}[]}} */
 export function slideTextSlots(slide){
  const center=slide.layout==='center',s=slide.style,align=s.align==='auto'?(center?'center':'left'):s.align,bullet=!center&&align==='left',anchor=align==='center'?'middle':align==='right'?'end':'start',x=align==='center'?640:align==='right'?1216:64;
  return {anchor,accentX:center?585:64,items:[slide.title||'未命名投影片',...slide.points].map((text,field)=>({field,text,x:field&&bullet?108:x,y:field?161+field*105:157,size:field?s.pointSize:s.titleSize,weight:field?(s.bold?700:400):600,color:s.color==='default'?(field?'#364957':'#203641'):s.color,bullet:!!field&&bullet}))};

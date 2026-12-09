@@ -121,6 +121,16 @@ jobs:
         run: /tmp/pptx-fixture-venv/bin/python docs/spikes/check-render-pixels.py
       - name: Package synthetic renderer origin contract
         run: node docs/spikes/package-renderer-contract.mjs
+      - name: Prepare approved synthetic staging fixtures
+        run: node docs/spikes/package-staging-fixtures.mjs
+      - name: Verify staging fixture pack and offline evidence regression
+        run: |
+          node scripts/pptx-staging-evidence.mjs --fixtures-only docs/spikes/evidence/staging-fixtures
+          node --test tests/pptx-staging-evidence.test.mjs
+      - name: Rebuild and verify synthetic renderer release contract
+        run: |
+          node docs/spikes/renderer-release-check.mjs docs/spikes/evidence/renderer-contract docs/spikes docs/spikes/evidence/staging-fixtures
+          node --test tests/pptx-renderer-release.test.mjs
       - name: Preserve synthetic renderer contract
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -128,12 +138,6 @@ jobs:
           path: docs/spikes/evidence/renderer-contract/
           if-no-files-found: error
           retention-days: 14
-      - name: Prepare approved synthetic staging fixtures
-        run: node docs/spikes/package-staging-fixtures.mjs
-      - name: Verify staging fixture pack and offline evidence regression
-        run: |
-          node scripts/pptx-staging-evidence.mjs --fixtures-only docs/spikes/evidence/staging-fixtures
-          node --test tests/pptx-staging-evidence.test.mjs
       - name: Preserve staging fixture pack
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

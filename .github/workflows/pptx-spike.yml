@@ -85,6 +85,10 @@ jobs:
         run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs tests/pptx-media.test.mjs tests/pptx-renderer-origin.test.mjs tests/pptx-renderer-protocol.test.mjs tests/pptx-react-reader.test.mjs tests/pptx-pdf-fallback.test.mjs
       - name: Original file archive preflight on generated decks
         run: node docs/spikes/check-storage-preflight.mjs
+      - name: Offline render candidate policy (no renderer authorization)
+        run: |
+          node --test tests/pptx-render-candidate.test.mjs
+          node docs/spikes/check-render-candidate.mjs
       - name: Synthetic attachment lifecycle
         run: node docs/spikes/check-attachment-lifecycle.mjs
       - name: Offline ZIP v4 candidate integration

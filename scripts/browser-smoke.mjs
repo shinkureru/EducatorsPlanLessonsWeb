@@ -768,8 +768,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    // Retained rows can be visible while a new read temporarily disables the shortcut.
    async function clickCourseCreate(path,label){
     const selector='.course-action-row .course-create';
-    await until(()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});return document.querySelector('main')?.dataset.route==='/calendar'&&!!b?.getClientRects().length&&!b.disabled&&!b.closest('[inert]');})()`));
-    assert.equal(await ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(!b||!b.getClientRects().length||b.disabled||b.closest('[inert]'))return false;b.click();return true;})()`),true,'enabled course shortcut');
+    // Guard and dispatch in one browser task: a retained row may become disabled
+    // between two CDP calls when a route read begins. Retry readiness only,
+    // never a dispatched click or the resulting draft/save assertions.
+    await until(()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(document.querySelector('main')?.dataset.route!=='/calendar'||!b||!b.getClientRects().length||b.disabled||b.closest('[inert]'))return false;b.click();return true;})()`));
     await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
     await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label="'+label+'"]'));
    }

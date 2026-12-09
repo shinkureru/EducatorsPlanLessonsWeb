@@ -43,7 +43,7 @@ test('analytics loads demo records only through a dynamic boundary',()=>{const b
 
 
 test('notes cannot acquire document-only reader frames through shared collection components',()=>{
- const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['note.js','lesson.js']),'note.js':chunk(module('/repo/src/CloudNote.tsx'),['shared.js']),'lesson.js':chunk(module('/repo/src/LessonLibrary.tsx'),['shared.js','reader.js']),'shared.js':chunk(module('/repo/src/components/CollectionFrames.tsx')),'reader.js':chunk(module('/repo/src/components/DocumentReaderFrames.tsx'),['doc.js']),'doc.js':chunk(module('/repo/src/ReadDocument.tsx'))};
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['note.js','lesson.js']),'note.js':chunk(module('/repo/src/CloudNote.tsx'),['shared.js']),'lesson.js':chunk(module('/repo/src/LessonLibrary.tsx'),['shared.js','reader.js']),'shared.js':chunk(module('/repo/src/LoadingFeedback.tsx')),'reader.js':chunk(module('/repo/src/DocumentActions.tsx'),['doc.js']),'doc.js':chunk(module('/repo/src/ReadDocument.tsx'))};
  assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
  bundle['shared.js'].imports=['reader.js'];assert.throws(()=>assertEntryBoundaries(bundle),/note list/);
 });

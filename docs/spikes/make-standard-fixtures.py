@@ -185,14 +185,42 @@ from lxml import etree as candidate_xml
 for candidate_name, candidate_width in [('candidate-wide', 13.333333), ('candidate-classic', 10)]:
     deck = Presentation()
     deck.slide_width, deck.slide_height = Inches(candidate_width), Inches(7.5)
+    # Distinct, non-theme colors let the screenshot check distinguish each slide
+    # from the reader chrome and detect stale/blank pages, not just DOM geometry.
+    candidate_text = [(93,31,144), (32,92,139), (105,44,86)]
     for i in range(3):
         slide = deck.slides.add_slide(deck.slide_layouts[6])
-        slide.shapes.add_textbox(Inches(.8), Inches(1), Inches(6), Inches(1)).text = '合成候選 ' + str(i+1)
-    image = Image.new('RGB', (80, 40), '#305878')
+        slide.background.fill.solid()
+        slide.background.fill.fore_color.rgb = RGBColor(250,250,246)
+        box = slide.shapes.add_textbox(Inches(.8), Inches(.65), Inches(candidate_width-1.6), Inches(1.1))
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = ['閱讀理解：尋找線索','觀察圖片：描述細節','整理重點：課堂練習'][i]
+        run.font.name = 'Microsoft JhengHei'
+        run.font.size = Pt(36)
+        run.font.bold = True
+        run.font.color.rgb = RGBColor(*candidate_text[i])
+    shape = deck.slides[0].shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(.9), Inches(3), Inches(3), Inches(1.2))
+    shape.fill.solid()
+    shape.fill.fore_color.rgb = RGBColor(218,106,38)
+    shape.line.fill.background()
+    image = Image.new('RGB', (80, 40), '#167f83')
     buf = BytesIO()
     image.save(buf, format='PNG')
     buf.seek(0)
-    deck.slides[1].shapes.add_picture(buf, Inches(1), Inches(3), width=Inches(2))
+    deck.slides[1].shapes.add_picture(buf, Inches(1), Inches(3), width=Inches(4))
+    # A static native OOXML table, not a chart or embedded workbook.
+    table = deck.slides[2].shapes.add_table(2, 2, Inches(1), Inches(2.6), Inches(6), Inches(2.6)).table
+    for row in range(2):
+        for col in range(2):
+            cell = table.cell(row,col)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = RGBColor(*( (222,187,103) if row == 0 else (171,209,176) ))
+            run = cell.text_frame.paragraphs[0].add_run()
+            run.text = [['意象','感官'],['山林','視覺']][row][col]
+            run.font.name = 'Microsoft JhengHei'
+            run.font.size = Pt(28)
+            run.font.bold = True
+            run.font.color.rgb = RGBColor(24,86,42)
     raw = BytesIO()
     deck.save(raw)
     with ZipFile(raw) as source, ZipFile(out / (candidate_name+'.pptx'), 'w', ZIP_DEFLATED) as dest:

@@ -786,6 +786,26 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    await route('/');await until(async()=>await coverageCount('total')>=1&&await coverageCount(filter)===0);assert.equal(await ev("location.hash==='#/'||location.hash==='#'"),true);
   }
   console.log('LINKED_CREATE_DEMO passed: direct drafts, lesson selection, cancel without write, save clears gap and four viewport sizes');
+  // Native Demo-only presentation uses the Pages hash route, no private or PPTX engine.
+  await size(1440,900);await route('/presentations');const demoSlides='[data-demo-presentation="demo-presentation-v1"]';await until(()=>visible(demoSlides));await until(()=>visible(demoSlides+' [aria-label="桌面投影片編輯"]'));
+  const countOptions=()=>ev("document.querySelector('[aria-label=選擇投影片]').options.length");
+  assert.equal(await countOptions(),3);await textButton('新增投影片',demoSlides);await until(async()=>await countOptions()===4);
+  await ev("(()=>{const e=document.querySelector('[aria-label=投影片標題]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'示範投影片修改');e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await until(()=>ev("document.querySelector('[data-demo-presentation] svg').textContent.includes('示範投影片修改')"));
+  await textButton('後移',demoSlides);await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===2"));
+  await textButton('刪除投影片',demoSlides);await confirmChoice(false);assert.equal(await countOptions(),4);
+  await route('/');await route('/presentations');await until(()=>visible(demoSlides));assert.equal(await countOptions(),4);assert.equal(await ev("document.querySelector('[aria-label=投影片標題]').value"),'示範投影片修改');
+  await textButton('開始投影',demoSlides);const projection='dialog[aria-label="簡報投影"][open]';await until(()=>visible(projection));await textButton('下一頁',projection);await until(()=>ev("document.querySelector('[aria-label=投影頁碼]').value==='3'"));
+  // Real user gesture is required for fullscreen.
+  const fullPoint=await ev("(()=>{const b=[...document.querySelectorAll('dialog[open] button')].find(x=>x.textContent==='全螢幕');const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+  await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...fullPoint});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...fullPoint});
+  await until(()=>ev("document.fullscreenElement?.hasAttribute('data-presentation-stage')"));
+  await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Home',code:'Home',windowsVirtualKeyCode:36,nativeVirtualKeyCode:36});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Home',code:'Home',windowsVirtualKeyCode:36,nativeVirtualKeyCode:36});
+  await until(()=>ev("document.querySelector('[aria-label=投影頁碼]').value==='0'"));await ev('document.exitFullscreen()');await until(()=>ev('document.fullscreenElement===null'));await textButton('關閉投影',projection);await until(()=>ev("!document.querySelector('dialog[aria-label=簡報投影]')"));
+  for(const [w,h] of [[320,640],[390,844],[768,1024]]){await size(w,h);await until(()=>ev("!document.querySelector('[aria-label=桌面投影片編輯]')"));await overflow();await textButton('開始投影',demoSlides);await until(()=>visible(projection));await overflow();await textButton('關閉投影',projection);await until(()=>ev("!document.querySelector('dialog[aria-label=簡報投影]')"));}
+  await size(1440,900);await until(()=>visible(demoSlides+' [aria-label="桌面投影片編輯"]'));await textButton('刪除投影片',demoSlides);await confirmChoice();await until(async()=>await countOptions()===3);
+  await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(demoSlides));assert.equal(await countOptions(),3);assert.equal(await ev("document.querySelector('[aria-label=投影片標題]').value"),'校園公共空間');
+  console.log('DEMO_PRESENTATION_QA passed: Pages hash route, desktop add/edit/reorder/delete/cancel, route retention/reset, fullscreen keyboard, mobile read-only and no API');
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');assert.deepEqual(nativeDialogs,[],'all app confirmations must be custom');assert.equal(await visible('.jelly-overlay'),false);console.log('Custom feedback verified: delete cancel/confirm, nested Escape, import cancel/confirm, nonblocking save toast');
   assert.match(readFileSync(join(root,'index.html'),'utf8'),/connect-src 'none'/);
   console.log('LESSON_DEMO_SMOKE passed: independent Pages base and hash routes, all eight readers, edit cancel/save, demo reset, no API requests, mobile/tablet/desktop');

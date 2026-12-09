@@ -32,7 +32,7 @@ window.addEventListener('message',async e=>{
   host.addEventListener('keydown',event=>{
    if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target.closest('button,input,textarea,select,a,[contenteditable]'))return;
    const d=['ArrowRight','ArrowDown','PageDown',' '].includes(event.key)?1:['ArrowLeft','ArrowUp','PageUp'].includes(event.key)?-1:0;
-   if(d){event.preventDefault();viewer.goTo(Math.max(0,Math.min(viewer.slideCount-1,viewer.currentIndex+d)));report();}
+   if(d||event.key==='Home'||event.key==='End'){event.preventDefault();const target=event.key==='Home'?0:event.key==='End'?viewer.slideCount-1:Math.max(0,Math.min(viewer.slideCount-1,viewer.currentIndex+d));viewer.goTo(target);report();}
   });
   let frame=0;const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{viewer?.setOptions({scale:'contain'});report();});});};
   viewer.on('slidechange',report);

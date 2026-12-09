@@ -421,6 +421,44 @@ try{
   assert.equal(samples.length,22);
   const sorted=[...samples].sort((a,b)=>a-b);
   console.log('LONG_READER_QA',JSON.stringify({width:w,pages:12,loadMs,transitions:samples.length,medianMs:Math.round((sorted[10]+sorted[11])/2),maxMs:sorted.at(-1),productionActivationAuthorized:false}));
+  // The page counter opens a bounded numbered navigator; no extra frames, downloads,
+  // thumbnail export, or raw slide DOM crosses the isolation boundary.
+  const picker=dialog+' [role="group"][aria-label="選擇投影片頁面"]',trigger=dialog+' [aria-label="跳至指定頁面"]';
+  const target=page=>picker+' [aria-label="跳至第 '+page+' 頁"]';
+  const openPicker=async page=>{
+   await activate(trigger);
+   await until(()=>ev("document.querySelector('[aria-label=跳至指定頁面]')?.getAttribute('aria-expanded')==='true'"));
+   assert.equal(await ev("document.querySelectorAll('.synthetic-reader-picker-grid button').length"),12);
+   assert.equal(await ev("document.activeElement?.getAttribute('aria-label')"),'跳至第 '+page+' 頁');
+   assert.equal(await ev("document.querySelector('.synthetic-reader-picker-grid [aria-current=page]')?.textContent"),String(page));
+   assert.equal(await ev("(()=>{const d=document.querySelector('.synthetic-reader'),p=document.querySelector('.synthetic-reader-picker'),r=p.getBoundingClientRect(),b=d.getBoundingClientRect();return r.left>=b.left&&r.right<=b.right&&r.top>=b.top&&r.bottom<=b.bottom&&p.scrollWidth<=p.clientWidth+1&&p.scrollHeight<=p.clientHeight+1;})()"),true,'compact navigator fits');
+  };
+  await openPicker(1);await capture('page-navigator-'+w);
+  await activate(target(12));await until(()=>pageReady(12),3000,'jump last');
+  assert.equal(await ev("!document.querySelector('.synthetic-reader-picker')&&document.querySelector('[aria-label=下一頁]').disabled"),true);
+  await openPicker(12);await activate(target(5));await until(()=>pageReady(5),3000,'jump middle');
+  await openPicker(5);await activate(target(1));await until(()=>pageReady(1),3000,'jump first');
+  await openPicker(1);await activate(picker+' [aria-label="關閉頁碼導覽"]');
+  await until(()=>ev("!document.querySelector('.synthetic-reader-picker')&&!!document.querySelector('.synthetic-reader[open]')"));
+  assert.equal(await ev("document.activeElement?.getAttribute('aria-label')"),'跳至指定頁面');
+  if(w===1280){
+   await openPicker(1);await pressKey('Escape','Escape',27);
+   await until(()=>ev("!document.querySelector('.synthetic-reader-picker')&&!!document.querySelector('.synthetic-reader[open]')"));
+   assert.equal(await ev("document.activeElement?.getAttribute('aria-label')"),'跳至指定頁面');
+   await ev("document.querySelector('.synthetic-reader-stage').focus()");
+   await pressKey('End','End',35);await until(()=>pageReady(12),3000,'parent End');
+   await pressKey('Home','Home',36);await until(()=>pageReady(1),3000,'parent Home');
+   await clickAt(stage+' iframe');await until(()=>ev("document.activeElement?.tagName==='IFRAME'"));
+   await pressKey('End','End',35);await until(()=>pageReady(12),3000,'child End');
+   await pressKey('Home','Home',36);await until(()=>pageReady(1),3000,'child Home');
+   await clickAt(dialog+' [aria-label="全螢幕"]');await until(()=>ev("document.fullscreenElement?.className==='synthetic-reader-surface'"));
+   await openPicker(1);await clickAt(target(8));await until(()=>pageReady(8),3000,'fullscreen jump');
+   await reactGeometry(ratio,'long fullscreen jump');
+   await clickAt(dialog+' [aria-label="退出全螢幕"]');await until(()=>ev('document.fullscreenElement===null'));
+   await until(()=>pageReady(8),3000,'fullscreen restored page');
+  }
+  assert.equal(rendererRequests.length,frameCount,'all quick jumps reuse the original frame');
+  console.log('PAGE_NAVIGATOR_QA passed '+JSON.stringify({width:w,pages:12,directJumps:3,keyboard:w===1280,fullscreen:w===1280,frameReuse:true,productionActivationAuthorized:false}));
   await activate(dialog+' [aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')&&!document.querySelector('.synthetic-reader')"));
  }
  assert.equal(rendererRequests.length,beforeLong+2);assert.equal(candidateScreened,screenBeforeLong+2);

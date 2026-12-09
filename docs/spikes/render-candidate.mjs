@@ -14,7 +14,7 @@ const check=(ok,code)=>{if(!ok)fail(code);};
 const slidePath=/^ppt\/slides\/slide[1-9][0-9]*\.xml$/;
 const decoder=new TextDecoder('utf-8',{fatal:true});
 const integer=(s,min,max)=>typeof s==='string'&&/^[1-9]\d*$/.test(s)&&Number.isSafeInteger(Number(s))&&Number(s)>=min&&Number(s)<=max;
-function presentation(bytes){
+function presentation(bytes,maxSlides){
  const p=new SaxesParser({xmlns:true}),stack=[],ids=[],relationships=new Set();
  let listCount=0,size=null;
  p.on('error',()=>fail('presentation'));
@@ -26,7 +26,7 @@ function presentation(bytes){
    check(depth===3&&parent?.uri===P&&parent.local==='sldIdLst','slide_list');
    const id=attr('','id'),rid=attr(R,'id');
    check(integer(id,256,2147483647)&&typeof rid==='string'&&rid.length<=128&&!ids.some(x=>x.id===id)&&!relationships.has(rid),'slide_id');
-   ids.push({id,rid});relationships.add(rid);check(ids.length<=RENDER_CANDIDATE_LIMITS.slides,'slide_count');
+   ids.push({id,rid});relationships.add(rid);check(ids.length<=maxSlides,'slide_count');
   }
   if(tag.uri===P&&tag.local==='sldSz'){
    check(depth===2&&size===null,'slide_size');
@@ -43,16 +43,17 @@ function presentation(bytes){
  check(listCount===1&&ids.length>0&&size!==null,'presentation');
  return {ids,size};
 }
-export async function screenRenderCandidate(input,{signal}={}){
+export async function screenRenderCandidate(input,{signal,longSynthetic=false}={}){
  signal?.throwIfAborted();
- const L=RENDER_CANDIDATE_LIMITS;
+ check(typeof longSynthetic==='boolean','profile');
+ const L=RENDER_CANDIDATE_LIMITS,maxSlides=longSynthetic?12:L.slides;
  check(input instanceof Uint8Array&&input.length>0&&input.length<=L.file,'file_size');
  // Own a snapshot so a caller cannot swap bytes between asynchronous passes.
  const bytes=new Uint8Array(input);
  const {parts,total}=inspectPptxEnvelope(bytes);
  const slides=parts.filter(p=>slidePath.test(p.name)).map(p=>p.name);
  check(parts.length<=L.entries&&total<=L.expanded,'archive_budget');
- check(slides.length>0&&slides.length<=L.slides,'slide_count');
+ check(slides.length>0&&slides.length<=maxSlides&&(!longSynthetic||slides.length===12),'slide_count');
  // No opaque printer data, nested workbook, chart, or JPEG (including thumbnail).
  // The narrow first profile is text, shapes and screened PNG, not arbitrary Office content.
  check(!parts.some(p=>/\.bin$|\.xlsx$|\.jpe?g$|^ppt\/charts\//i.test(p.name)),'unsupported_part');
@@ -62,7 +63,7 @@ export async function screenRenderCandidate(input,{signal}={}){
  const parse=makeServerXmlParser();
  await verifyPptxEnvelope(bytes,{onPart(name,b){
   signal?.throwIfAborted();
-  if(name==='ppt/presentation.xml')pres=presentation(b);
+  if(name==='ppt/presentation.xml')pres=presentation(b,maxSlides);
   if(name==='ppt/_rels/presentation.xml.rels')rels=parse(b).documentElement;
   // Reject active slide features, including action-only hyperlinks without a relationship.
   if(slidePath.test(name)){
@@ -82,5 +83,5 @@ export async function screenRenderCandidate(input,{signal}={}){
  check(map.size===slides.length&&targets.length===slides.length&&new Set(targets).size===slides.length&&targets.every(t=>slides.includes(t)),'slide_mapping');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
  signal?.throwIfAborted();
- return {profile:'render-candidate-v1',bytes:bytes.length,sha256:digest,slides:slides.length,...pres.size,mediaCount:storage.mediaCount,mediaPixels:storage.mediaPixels,renderingAuthorized:false,productionActivationAuthorized:false};
+ return {profile:longSynthetic?'render-candidate-long-qa-v1':'render-candidate-v1',bytes:bytes.length,sha256:digest,slides:slides.length,...pres.size,mediaCount:storage.mediaCount,mediaPixels:storage.mediaPixels,renderingAuthorized:false,productionActivationAuthorized:false};
 }

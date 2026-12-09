@@ -11,11 +11,11 @@ import {screenRenderCandidate} from './render-candidate.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),profile=mkdtempSync(join(tmpdir(),'pptx-spike-'));
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
 const requests=[],rendererRequests=[];let rendererOrigin='',rendererDoc,candidateDoc,corruptFixture=false,holdFixture=false,heldRequests=0,cancelledRequests=0;
-const candidateNames=['candidate-wide','candidate-classic'];
-const candidateBytes=new Map(candidateNames.map(n=>[n,readFileSync(join(root,'fixtures',n+'.pptx'))]));
-const candidateHashes=Object.fromEntries(candidateNames.map(n=>[n,createHash('sha256').update(candidateBytes.get(n)).digest('hex')]));
+const candidateNames=['candidate-wide','candidate-classic'],longNames=['candidate-long-wide','candidate-long-classic'];
+const candidateBytes=new Map([...candidateNames,...longNames].map(n=>[n,readFileSync(join(root,'fixtures',n+'.pptx'))]));
+const candidateHashes=Object.fromEntries([...candidateNames,...longNames].map(n=>[n,createHash('sha256').update(candidateBytes.get(n)).digest('hex')]));
 let candidateMode='normal',candidateScreened=0,candidateDenied=0,candidateCancelled=0,candidateHeld=0;
-const candidateRoute=/^\/fixtures\/(candidate-wide|candidate-classic)\.pptx$/;
+const candidateRoute=/^\/fixtures\/(candidate-wide|candidate-classic|candidate-long-wide|candidate-long-classic)\.pptx$/;
 const server=createServer(async(req,res)=>{requests.push(req.url);try{
  const candidateMatch=req.url.match(candidateRoute);
  if(candidateMatch){
@@ -31,8 +31,9 @@ const server=createServer(async(req,res)=>{requests.push(req.url);try{
    }
    // Deliberately test a policy rejection without passing the rejected bytes to the client.
    const input=mode==='reject'?new Uint8Array(readFileSync(join(root,'fixtures','zh-teaching.pptx'))):bytes;
-   const report=await screenRenderCandidate(input,{signal:controller.signal});
-   if(report.sha256!==candidateHashes[name]||report.slides!==3||report.aspect!==(name==='candidate-wide'?'16:9':'4:3')||report.renderingAuthorized!==false)throw Error('candidate contract');
+   const long=longNames.includes(name);
+   const report=await screenRenderCandidate(input,{signal:controller.signal,longSynthetic:long});
+   if(report.sha256!==candidateHashes[name]||report.slides!==(long?12:3)||report.aspect!==(name.endsWith('-wide')?'16:9':'4:3')||report.renderingAuthorized!==false)throw Error('candidate contract');
    controller.signal.throwIfAborted();candidateScreened++;
    console.log('CANDIDATE_QA_SCREENED',name,mode,report.bytes,report.aspect,report.slides);
    // Only the transport-negative test mutates the already screened bytes.
@@ -45,12 +46,12 @@ const server=createServer(async(req,res)=>{requests.push(req.url);try{
   }finally{res.removeListener('close',closed);}
   return;
  }
- if(req.url==='/react-reader.html'||req.url==='/candidate-reader.html'){
-  const candidate=req.url==='/candidate-reader.html';
-  const hashes=candidate?candidateHashes:Object.fromEntries(['zh-teaching','zh-teaching-4x3'].map(n=>[n,createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex')]));
+ if(req.url==='/react-reader.html'||req.url==='/candidate-reader.html'||req.url==='/long-reader.html'){
+  const candidate=req.url==='/candidate-reader.html',long=req.url==='/long-reader.html';
+  const hashes=candidate||long?Object.fromEntries((long?longNames:candidateNames).map(n=>[n,candidateHashes[n]])):Object.fromEntries(['zh-teaching','zh-teaching-4x3'].map(n=>[n,createHash('sha256').update(readFileSync(join(root,'fixtures',n+'.pptx'))).digest('hex')]));
   const policy="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src "+rendererOrigin+"; img-src data:; base-uri 'none'; form-action 'none'";
   res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':policy,'Cache-Control':'no-store'});
-  return res.end('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>React reader QA</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/vendor/react-reader.css"></head><body><div id="root" data-renderer="'+rendererOrigin+'/renderer.html" data-candidate="'+String(candidate)+'" data-fixtures=\''+JSON.stringify(hashes)+'\'></div><script type="module" src="/vendor/react-reader.js"></script></body></html>');
+  return res.end('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>React reader QA</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/vendor/react-reader.css"></head><body><div id="root" data-renderer="'+rendererOrigin+'/renderer.html" data-candidate="'+String(candidate)+'" data-long="'+String(long)+'" data-fixtures=\''+JSON.stringify(hashes)+'\'></div><script type="module" src="/vendor/react-reader.js"></script></body></html>');
  }
  if(req.url.split('?')[0]==='/cross-origin-player.html'){
   const html=readFileSync(join(root,'isolated-player.html'),'utf8').replace("frame-src 'self'","frame-src "+rendererOrigin).replace('id="frameHost"','id="frameHost" data-renderer-url="'+rendererOrigin+'/renderer.html"');
@@ -389,6 +390,41 @@ try{
  await clickAt(dialog+' [aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')"));
  assert.equal(rendererRequests.length,beforeCandidates+3);
  console.log('CANDIDATE_READER_QA passed '+JSON.stringify({screenedResponses:candidateScreened,denied:candidateDenied,cancelled:candidateCancelled,frames:3,viewports:[1280,390],productionActivationAuthorized:false}));
+ // Long QA is a separate loopback renderer bound to two exact 12-page hashes.
+ candidateDoc=crossOriginRenderer({script:readFileSync(join(root,'vendor/isolated-child.js'),'utf8'),css:readFileSync(join(root,'vendor/pptxjs.css'),'utf8'),parentOrigin:origin,rendererOrigin,local:true,longSynthetic:true,hashes:longNames.map(n=>candidateHashes[n])});
+ await cdp('Page.navigate',{url:origin+'/long-reader.html'});
+ await until(()=>ev("location.pathname==='/long-reader.html'&&!!document.querySelector('#open-wide')"));
+ const beforeLong=rendererRequests.length,screenBeforeLong=candidateScreened;
+ for(const [w,h,button,ratio] of [[1280,800,'#open-wide',16/9],[390,844,'#open-classic',4/3]]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<600});
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:w<600});
+  const activate=w<600?tapAt:clickAt,start=performance.now(),samples=[];
+  const pageReady=page=>ev("document.querySelector('.synthetic-reader-page')?.textContent==="+JSON.stringify(page+' / 12')+"&&document.querySelector('.synthetic-reader-stage')?.dataset.pending==='false'&&document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'");
+  await activate(button);await until(()=>pageReady(1),15000,'long candidate load');
+  const loadMs=Math.round(performance.now()-start);
+  await reactGeometry(ratio,'long '+w+' first');
+  assert.equal(await ev("document.querySelector('[aria-label=上一頁]').disabled"),true);
+  const frameCount=rendererRequests.length;
+  async function step(label,page){
+   const t=performance.now();
+   await activate(dialog+' [aria-label="'+label+'"]');
+   await until(()=>pageReady(page),3000,'long candidate page '+page);
+   samples.push(Math.round(performance.now()-t));
+   assert.equal(rendererRequests.length,frameCount,'navigation must reuse the same frame');
+  }
+  for(let page=2;page<=12;page++)await step('下一頁',page);
+  assert.equal(await ev("document.querySelector('[aria-label=下一頁]').disabled"),true);
+  await reactGeometry(ratio,'long '+w+' last');
+  await capture('long-reader-'+w+'-last');
+  for(let page=11;page>=1;page--)await step('上一頁',page);
+  assert.equal(await ev("document.querySelector('[aria-label=上一頁]').disabled"),true);
+  assert.equal(samples.length,22);
+  const sorted=[...samples].sort((a,b)=>a-b);
+  console.log('LONG_READER_QA',JSON.stringify({width:w,pages:12,loadMs,transitions:samples.length,medianMs:Math.round((sorted[10]+sorted[11])/2),maxMs:sorted.at(-1),productionActivationAuthorized:false}));
+  await activate(dialog+' [aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')&&!document.querySelector('.synthetic-reader')"));
+ }
+ assert.equal(rendererRequests.length,beforeLong+2);assert.equal(candidateScreened,screenBeforeLong+2);
+ assert.equal(candidateDenied,1);assert.equal(candidateCancelled,1);
  assert.ok(rendererRequests.every(r=>r.path==='/renderer.html'&&!r.cookie&&!r.referer),'no cookies or referrer in clean synthetic browser profile');
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');

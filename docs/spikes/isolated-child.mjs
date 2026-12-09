@@ -1,4 +1,4 @@
-import {message,validLoad,validCommand,SLIDES} from './renderer-protocol.mjs';
+import {message,validLoad,validCommand,SLIDES,LONG_QA_SLIDES} from './renderer-protocol.mjs';
 import {PptxViewer} from '@meshesha/pptxjs';
 import {verifySyntheticOpc} from './pptx-opc.mjs';
 const host=document.querySelector('#stage'),status=document.querySelector('#status');
@@ -8,11 +8,14 @@ const fixtureHashes='__PPTX_SYNTHETIC_HASHES__';
 const denied=fn=>{try{fn();return false;}catch(e){return e.name==='SecurityError';}};
 window.addEventListener('message',async e=>{
  if(started||e.source!==window.parent||e.origin!==(parentOrigin.startsWith('__')?new URL(location.href).origin:parentOrigin)||e.ports.length!==1||!validLoad(e.data))return;
- started=true;const port=e.ports[0];let phase='hash';
+ started=true;const port=e.ports[0];let phase='hash',expectedCount=SLIDES;
  try{
   if(!fixtureHashes.startsWith('__')){
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',e.data.data)),b=>b.toString(16).padStart(2,'0')).join('');
-   if(!fixtureHashes.split(',').includes(hash))throw Error('synthetic_fixture_only');
+   const bound=fixtureHashes.split(',');
+   if(bound.includes(hash))expectedCount=SLIDES;
+   else if(bound.includes(hash+':12'))expectedCount=LONG_QA_SLIDES;
+   else throw Error('synthetic_fixture_only');
   }
   phase='isolation';
   const probes={parent:denied(()=>window.parent.document.body),storage:denied(()=>localStorage.getItem('synthetic-probe')),cookie:denied(()=>document.cookie),network:false};
@@ -21,7 +24,7 @@ window.addEventListener('message',async e=>{
   phase='opc';await verifySyntheticOpc(new Uint8Array(e.data.data));
   phase='viewer';
   viewer=new PptxViewer(host,{mode:'slideshow',scale:'contain',keyboard:false,mediaProcess:false,externalMedia:false,limits:{maxUncompressedSize:16*1024*1024,maxEntries:256},slideshow:{autoplay:false,loop:false,transition:'none',nav:false}});
-  await viewer.load(e.data.data);phase='slide_count';if(viewer.slideCount!==SLIDES)throw Error('synthetic_slide_count');
+  await viewer.load(e.data.data);phase='slide_count';if(viewer.slideCount!==expectedCount)throw Error('synthetic_slide_count');
   phase='ready';
   const report=()=>{const slide=viewer?.getSlideElement(viewer.currentIndex);if(!slide)return;const r=slide.getBoundingClientRect(),h=host.getBoundingClientRect();const fits=r.width>0&&r.height>0&&r.left>=h.left-2&&r.right<=h.right+2&&r.top>=h.top-2&&r.bottom<=h.bottom+2;port.postMessage(message('state',{index:viewer.currentIndex,fits,viewport:{width:innerWidth,height:innerHeight},slide:{width:r.width,height:r.height}}));};
   host.focus();status.textContent='唯讀簡報';
@@ -36,7 +39,7 @@ window.addEventListener('message',async e=>{
   let last=0;
   const stop=()=>{cancelAnimationFrame(frame);viewer?.destroy();viewer=null;port.postMessage(message('error'));port.close();};
   port.onmessageerror=stop;
-  port.onmessage=event=>{const m=event.data;if(!viewer||!validCommand(m,last)){stop();return;}last=m.seq;viewer.goTo(m.index);report();port.postMessage(message('navigated',{seq:m.seq,index:viewer.currentIndex}));};
+  port.onmessage=event=>{const m=event.data;if(!viewer||!validCommand(m,last,expectedCount)){stop();return;}last=m.seq;viewer.goTo(m.index);report();port.postMessage(message('navigated',{seq:m.seq,index:viewer.currentIndex}));};
   document.addEventListener('fullscreenchange',resize);window.addEventListener('resize',resize);
   window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);viewer?.destroy();viewer=null;port.close();},{once:true});
   port.postMessage(message('loaded',{count:viewer.slideCount,probes}));resize();

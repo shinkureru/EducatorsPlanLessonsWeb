@@ -1,3 +1,4 @@
+import {revisionedSave,revisionedRemove,exactListQuery} from './lib/documentRequests.mjs';
 import {splitTags} from './lib/tags.mjs';
 import {jsonBodyRequest} from './apiClient';
 import {ApiError,demoLessonAnalytics} from './lessonApi';
@@ -20,7 +21,7 @@ function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
 export const plannerApi={
  async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null,coverage?:CourseFilter,exactTag:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
-  if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call('?'+new URLSearchParams({kind,q,page:String(page),...(range||{}),...(exactCategory===null?{}:{exactCategory}),...(exactTag===null?{}:{exactTag}),...(coverage?{coverage}:{})}),'GET',undefined,signal);
+  if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call(exactListQuery({kind,q,page:String(page),...(range||{})},exactCategory,exactTag,coverage?{coverage}:{}),'GET',undefined,signal);
   if(coverage&&range){const {demoResourceAnalytics}=await import('./resourceApi');signal?.throwIfAborted();const ids=new Set(demoCourseLinks([...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics()],range).filter(r=>r[coverage]).map(r=>r.id));const items=[...mem.values()].filter(e=>ids.has(e.id)).map(summary);return {items,hasMore:false};}
   const r=[...mem.values()].filter(e=>e.kind===kind&&(exactCategory===null||e.category_md===exactCategory)&&(exactTag===null||splitTags(e.tags_md).includes(exactTag))&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
   return {items:(range?r:r.slice((page-1)*30,page*30)).map(summary),hasMore:!range&&r.length>page*30};
@@ -29,9 +30,9 @@ export const plannerApi={
  async save(e:Entry):Promise<Entry>{
   const {id,kind,title_md,body_md,category_md,tags_md,scheduled_date,start_time,end_time,status,lesson_id,revision}=e;
   const v={kind,title_md,body_md,category_md,tags_md,scheduled_date,start_time,end_time,status,lesson_id};
-  if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{entry:Entry}>(revision?'/'+id:'',revision?'PUT':'POST',revision?{...v,revision}:{...v,id})).entry;
+  if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await revisionedSave(call<{entry:Entry}>,id,revision,v)).entry;
   const old=mem.get(id);if((old?.revision||0)!==revision)throw new ApiError(409,'revision_conflict');const next={...v,id,revision:revision+1};mem.set(id,next);if(!old)created.set(id,new Date().toISOString());return {...next};
  },
- async remove(e:Entry){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await call('/'+e.id,'DELETE',{revision:e.revision});return;}if(mem.get(e.id)?.revision!==e.revision)throw new ApiError(409,'revision_conflict');mem.delete(e.id);created.delete(e.id);}
+ async remove(e:Entry){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await revisionedRemove(call,e.id,e.revision);return;}if(mem.get(e.id)?.revision!==e.revision)throw new ApiError(409,'revision_conflict');mem.delete(e.id);created.delete(e.id);}
 };
 export function demoPlannerAnalytics(){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))throw Error('demo_only');return [...mem.values()].map(r=>({kind:r.kind,id:r.id,lesson_id:r.lesson_id,scheduled_date:r.scheduled_date,status:r.status,category:r.category_md,tags:r.tags_md,created_at:created.get(r.id)??null}));}

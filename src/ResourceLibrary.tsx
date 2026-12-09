@@ -26,7 +26,7 @@ import type {Kind,Resource,ResourceSummary,Attachment} from './resourceApi';
 const ResourceEditor=lazy(()=>import('./features/resources/ResourceEditor'));
 const blank=(kind:Kind):Resource=>({id:crypto.randomUUID(),kind,title_md:'',body_md:kind==='film'?'## 影片主題與長度\n\n## 課堂引導問題\n\n## 作文題目\n\n## 延伸活動':'## 教材用途\n\n## 教學引導',category_md:'',tags_md:'',url:'',favorite:0,lesson_id:null,revision:0});
 const msg=(e:unknown)=>e instanceof ApiError&&e.code==='pptx_unsupported'?'此 PowerPoint 含不支援的文件或圖片結構。請另存為 PDF 後上傳，原檔未儲存。':e instanceof ApiError&&e.status===409?'發生版本衝突、容量限制或仍有附件。保留原稿，請重新整理確認。':e instanceof ApiError&&[401,403].includes(e.status)?'登入或授權失效，請先匯出草稿。':'操作未確認，請檢查網路、檔案格式及容量；上傳失敗請先重新讀取附件再重試。';
-const safe=(v:string)=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
+import {safeLink as safe} from './lib/policy.mjs';
 export default function ResourceLibrary({active,kind,notify,scope,tagScope,clearScope,linkedCreate,clearLinkedCreate}:{active:boolean;kind:Kind;scope:string|null;tagScope:boolean;clearScope:()=>void;linkedCreate:LinkedCreate|null;clearLinkedCreate:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [draft,setDraft]=useState<Resource|null>(null),[attachments,setAttachments]=useState<Attachment[]>([]),[lessonPage,setLessonPage]=useState(1);

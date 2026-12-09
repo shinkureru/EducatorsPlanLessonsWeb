@@ -21,7 +21,6 @@
  .note-rows{gap:6px}
 }
 @media screen and (max-width:900px){
- .collection-list .lesson-row{min-height:54px}
  .collection-list:not(.calendar-workspace) .collection-state .secondary{min-height:44px}
  .note-collection .note-search input{min-height:44px}
 }

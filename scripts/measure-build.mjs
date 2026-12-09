@@ -37,6 +37,11 @@ for(const name of ['notes','lessons','resources','planner']){
  featureReport[name]={js:sizes(extraJS),css:sizes(extraCSS),jsChunks:extraJS.size,cssChunks:extraCSS.size};
 }
 console.log('FEATURE_BUILD_METRICS '+JSON.stringify(featureReport));
+// Track total transferred JS/CSS as well as lazy budgets so a shift to entry
+// cannot masquerade as a size reduction. Report only build asset names/sizes.
+const totalJS=sizes(new Set([...js,...lazyJS])),totalCSS=sizes(new Set([...css,...lazyCSS]));
+const largestLazyJS=lazyJS.map(file=>({file,...sizes([file])})).sort((a,b)=>b.gzip-a.gzip||a.file.localeCompare(b.file)).slice(0,12);
+console.log('BUNDLE_CAPACITY_DETAIL '+JSON.stringify({totalJS,totalCSS,lazyJsHeadroom:110000-lazyReport.lazyJS.gzip,lazyCssHeadroom:4000-lazyReport.lazyCSS.gzip,largestLazyJS}));
 if(lazyReport.lazyJS.raw>320000||lazyReport.lazyJS.gzip>110000||lazyReport.lazyCSS.raw>12000||lazyReport.lazyCSS.gzip>4000)throw Error('Lazy bundle budget exceeded');
 if(report.initialJS.raw>400000||report.initialJS.gzip>125000||report.initialCSS.raw>57000||report.initialCSS.gzip>18000||report.fontFiles>250||report.woff2Bytes>4500000||report.fontCSS.raw>135000||report.fontCSS.gzip>55000)throw Error('Initial bundle budget exceeded');
 rmSync(new URL('.vite/',root),{recursive:true,force:true});

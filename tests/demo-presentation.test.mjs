@@ -13,3 +13,16 @@ test('read-only deck permits selection but rejects all mutations, caps page and 
  let full=d;while(full.slides.length<MAX_SLIDES)full=changeDemoDeck(full,{type:'add'},true);assert.equal(changeDemoDeck(full,{type:'add'},true),full);
  let single=d;while(single.slides.length>1)single=changeDemoDeck(single,{type:'remove',id:single.selected},true);assert.equal(changeDemoDeck(single,{type:'remove',id:single.selected},true),single);
 });
+
+test('fixed layouts preserve every text field and stable slide id across changes, reject unknown or read-only mutations',()=>{
+ const d=createDemoDeck(),cmd={type:'layout',id:1,value:'center'};
+ assert.equal(changeDemoDeck(d,cmd,false),d);
+ const changed=changeDemoDeck(d,cmd,true);
+ assert.deepEqual(changed.slides[0],{...d.slides[0],layout:'center'});
+ assert.equal(changed.selected,d.selected);assert.equal(changed.slides[1],d.slides[1]);
+ assert.equal(changeDemoDeck(changed,cmd,true),changed);
+ for(const value of ['free','',null,{},'__proto__'])assert.equal(changeDemoDeck(d,{...cmd,value},true),d);
+ assert.equal(changeDemoDeck(d,{...cmd,id:999},true),d);
+ const restored=changeDemoDeck(changed,{...cmd,value:'points'},true);assert.deepEqual(restored,d);
+ assert.equal(changeDemoDeck(changed,{type:'add'},true).slides[1].layout,'points');
+});

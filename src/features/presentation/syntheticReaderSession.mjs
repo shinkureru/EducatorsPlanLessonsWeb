@@ -1,7 +1,7 @@
 // CI-only synthetic adapter. No private attachment API, arbitrary file, or deployment URL.
-import {message,validReport,MAX_BYTES} from '../../../docs/spikes/renderer-protocol.mjs';
+import {message,validReport,MAX_BYTES,SLIDES,LONG_QA_SLIDES} from '../../../docs/spikes/renderer-protocol.mjs';
 const mime='application/vnd.openxmlformats-officedocument.presentationml.presentation';
-const allowed=['zh-teaching','zh-teaching-4x3','candidate-wide','candidate-classic'];
+const allowed=['zh-teaching','zh-teaching-4x3','candidate-wide','candidate-classic','candidate-long-wide','candidate-long-classic'];
 export function checkSyntheticReaderConfig(config,origin){
  const parent=new URL(origin),renderer=new URL(config?.rendererUrl);
  if(parent.origin!==origin||parent.protocol!=='http:'||parent.hostname!=='127.0.0.1'||!parent.port||renderer.protocol!=='http:'||renderer.hostname!=='127.0.0.1'||!renderer.port||renderer.origin===origin||renderer.pathname!=='/renderer.html'||renderer.search||renderer.hash||renderer.username||renderer.password)throw Error('reader_origin');
@@ -55,7 +55,7 @@ export function startSyntheticReader(host,config,publish){
     phase='child';const channel=new MessageChannel();port=channel.port1;port.onmessageerror=fail;
     port.onmessage=e=>{
      if(!live)return;const m=e.data;
-     if(!validReport(m)){fail();return;}
+     if(!validReport(m,c.fixture.startsWith('candidate-long-')?LONG_QA_SLIDES:SLIDES)){fail();return;}
      if(!ready&&m.type==='loaded'){phase='ready';ready=true;count=m.count;clearTimeout(timer);emit('ready');}
      else if(ready&&m.type==='state'){index=m.index;fits=m.fits;geometry={viewport:m.viewport,slide:m.slide};emit('ready');}
      else if(ready&&pending&&m.type==='navigated'&&m.seq===pending.seq&&m.index===pending.index){clearTimeout(commandTimer);pending=null;index=m.index;emit('ready');}

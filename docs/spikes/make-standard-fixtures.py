@@ -182,7 +182,7 @@ mutate('reject-jpeg-marker',jpeg_bad_marker)
 # Remove default printer/thumbnail package parts and their relationships from the generated
 # synthetic presentation; do not alter the existing storage/playback fixtures.
 from lxml import etree as candidate_xml
-for candidate_name, candidate_width in [('candidate-wide', 13.333333), ('candidate-classic', 10)]:
+for candidate_name, candidate_width in [('candidate-wide', 13.333333), ('candidate-classic', 10), ('candidate-long-wide', 13.333333), ('candidate-long-classic', 10)]:
     deck = Presentation()
     deck.slide_width, deck.slide_height = Inches(candidate_width), Inches(7.5)
     # Distinct, non-theme colors let the screenshot check distinguish each slide
@@ -221,6 +221,34 @@ for candidate_name, candidate_width in [('candidate-wide', 13.333333), ('candida
             run.font.size = Pt(28)
             run.font.bold = True
             run.font.color.rgb = RGBColor(24,86,42)
+    if candidate_name.startswith('candidate-long-'):
+        # Retain the original three visual regression pages, then add nine pages
+        # with multiline Chinese text and three different embedded PNGs.
+        for i in range(4,13):
+            slide = deck.slides.add_slide(deck.slide_layouts[6])
+            slide.background.fill.solid()
+            slide.background.fill.fore_color.rgb = RGBColor(250,250,246)
+            box = slide.shapes.add_textbox(Inches(.8), Inches(.65), Inches(candidate_width-1.6), Inches(1.1))
+            run = box.text_frame.paragraphs[0].add_run()
+            run.text = f'第 {i} 頁：閱讀與討論'
+            run.font.name = 'Microsoft JhengHei'
+            run.font.size = Pt(36)
+            run.font.color.rgb = RGBColor(93,31,144)
+            body = slide.shapes.add_textbox(Inches(.8), Inches(1.9), Inches(candidate_width-1.6), Inches(2.2))
+            for j,text in enumerate(['觀察文本中的線索並記錄關鍵詞。','比較段落之間的異同，說明理由。','以完整句子回答問題，分享觀察。']):
+                para = body.text_frame.paragraphs[0] if j==0 else body.text_frame.add_paragraph()
+                run = para.add_run()
+                run.text = text
+                run.font.name = 'Microsoft JhengHei'
+                run.font.size = Pt(24)
+                run.font.color.rgb = RGBColor(32,92,139)
+            if i in (4,8,12):
+                image = Image.new('RGB',(160,80),(20*i,127,83))
+                buf = BytesIO()
+                image.save(buf,format='PNG')
+                buf.seek(0)
+                slide.shapes.add_picture(buf, Inches(1), Inches(4.5), width=Inches(4))
+        assert len(deck.slides)==12
     raw = BytesIO()
     deck.save(raw)
     with ZipFile(raw) as source, ZipFile(out / (candidate_name+'.pptx'), 'w', ZIP_DEFLATED) as dest:

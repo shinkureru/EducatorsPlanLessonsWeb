@@ -20,3 +20,11 @@ test('rejects same origin, noncanonical URL, unapproved local, invalid hashes an
  assert.throws(()=>crossOriginRenderer({...options,script:'const a=1;'}),/renderer_build_token/);
  assert.doesNotThrow(()=>crossOriginRenderer({...options,parentOrigin:'http://127.0.0.1:1234',rendererOrigin:'http://127.0.0.1:1235',local:true}));
 });
+
+test('long fixture binding is restricted to explicit distinct loopback HTTP origins',()=>{
+ assert.throws(()=>crossOriginRenderer({...options,longSynthetic:true}),/renderer_long_qa_origin/);
+ assert.throws(()=>crossOriginRenderer({...options,local:true,longSynthetic:true}),/renderer_long_qa_origin/);
+ const r=crossOriginRenderer({...options,parentOrigin:'http://127.0.0.1:1234',rendererOrigin:'http://127.0.0.1:1235',local:true,longSynthetic:true});
+ assert.ok(r.html.includes(options.hashes.map(h=>h+':12').join(',')));
+ assert.throws(()=>crossOriginRenderer({...options,longSynthetic:'true'}),/renderer_long_qa_origin/);
+});

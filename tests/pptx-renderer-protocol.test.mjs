@@ -13,3 +13,17 @@ test('report schema disallows extra data, invalid dimensions and out-of-range pa
  assert.ok(validReport(message('loaded',{count:3,probes:{parent:true,storage:true,cookie:true,network:true}})));
  for(const m of [{...state,v:2},{...state,index:3},{...state,slide:{width:Infinity,height:1}},{...state,slide:{width:0,height:1}},{...state,secret:'no'},message('loaded',{count:4,probes:{}}),message('navigated',{seq:0,index:1}),message('error',{detail:'no'})])assert.equal(validReport(m),false);
 });
+
+test('long synthetic count requires an explicitly pinned 12-page session; default remains three',()=>{
+ const probes={parent:true,storage:true,cookie:true,network:true},d={width:100,height:50};
+ assert.equal(validReport(message('loaded',{count:12,probes})),false);
+ assert.equal(validReport(message('loaded',{count:12,probes}),12),true);
+ assert.equal(validReport(message('loaded',{count:3,probes}),12),false);
+ assert.equal(validReport(message('state',{index:11,fits:true,viewport:d,slide:d}),12),true);
+ assert.equal(validReport(message('state',{index:12,fits:true,viewport:d,slide:d}),12),false);
+ assert.equal(validCommand(message('navigate',{seq:2,index:11}),1,12),true);
+ assert.equal(validCommand(message('navigate',{seq:2,index:11}),1),false);
+ assert.equal(validCommand(message('navigate',{seq:2,index:12}),1,12),false);
+ assert.equal(validCommand(message('navigate',{seq:2,index:0}),1,100),false);
+ assert.equal(validReport(message('error'),100),false);
+});

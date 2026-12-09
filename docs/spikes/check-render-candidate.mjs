@@ -13,3 +13,11 @@ for(const name of ['zh-teaching','zh-teaching-4x3','stress-raster']){
 }
 for(const name of ['reject-nested-formula','reject-png-filter','reject-external','reject-dtd'])await assert.rejects(screenRenderCandidate(fixture(name)));
 console.log('RENDER_CANDIDATE_QA passed: two narrow synthetic candidates, three original-only decks refused, negative files never rendered');
+
+for(const [name,aspect] of [['candidate-long-wide','16:9'],['candidate-long-classic','4:3']]){
+ const bytes=fixture(name);
+ await assert.rejects(screenRenderCandidate(bytes),/slide_count/);
+ const r=await screenRenderCandidate(bytes,{longSynthetic:true});
+ assert.equal(r.profile,'render-candidate-long-qa-v1');assert.equal(r.slides,12);assert.equal(r.aspect,aspect);assert.equal(r.mediaCount,4);assert.equal(r.mediaPixels,41600);assert.equal(r.renderingAuthorized,false);assert.equal(r.productionActivationAuthorized,false);
+ console.log('LONG_CANDIDATE_SCREENED',name,JSON.stringify(r));
+}

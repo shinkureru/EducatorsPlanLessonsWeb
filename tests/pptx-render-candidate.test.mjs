@@ -59,3 +59,12 @@ test('abort before work or during asynchronous screening and snapshot mutable ca
  const bytes=zip(parts()),hash=createHash('sha256').update(bytes).digest('hex'),pending=screenRenderCandidate(bytes);bytes.fill(0);assert.equal((await pending).sha256,hash);
  const c=new AbortController(),work=screenRenderCandidate(zip(parts()),{signal:c.signal});c.abort();await assert.rejects(work,e=>e.name==='AbortError');
 });
+
+test('12-page profile is explicitly selected, exact count and never grants rendering',async()=>{
+ const twelve=zip(parts(12));
+ await assert.rejects(screenRenderCandidate(twelve),/slide_count/);
+ const r=await screenRenderCandidate(twelve,{longSynthetic:true});
+ assert.equal(r.slides,12);assert.equal(r.profile,'render-candidate-long-qa-v1');assert.equal(r.renderingAuthorized,false);
+ for(const n of [3,11,13])await assert.rejects(screenRenderCandidate(zip(parts(n)),{longSynthetic:true}),/slide_count/);
+ await assert.rejects(screenRenderCandidate(twelve,{longSynthetic:'true'}),/profile/);
+});

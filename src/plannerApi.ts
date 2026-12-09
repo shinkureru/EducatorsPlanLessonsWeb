@@ -1,5 +1,5 @@
 import {revisionedSave,revisionedRemove,exactListQuery} from './lib/documentRequests.mjs';
-import {splitTags} from './lib/tags.mjs';
+import {demoMatches,demoPage} from './lib/demoList.mjs';
 import {jsonBodyRequest} from './apiClient';
 import {ApiError,demoLessonAnalytics} from './lessonApi';
 import {demoCourseLinks} from './lib/courseCoverage.mjs';
@@ -23,8 +23,8 @@ export const plannerApi={
  async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null,coverage?:CourseFilter,exactTag:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
   if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call(exactListQuery({kind,q,page:String(page),...(range||{})},exactCategory,exactTag,coverage?{coverage}:{}),'GET',undefined,signal);
   if(coverage&&range){const {demoResourceAnalytics}=await import('./resourceApi');signal?.throwIfAborted();const ids=new Set(demoCourseLinks([...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics()],range).filter(r=>r[coverage]).map(r=>r.id));const items=[...mem.values()].filter(e=>ids.has(e.id)).map(summary);return {items,hasMore:false};}
-  const r=[...mem.values()].filter(e=>e.kind===kind&&(exactCategory===null||e.category_md===exactCategory)&&(exactTag===null||splitTags(e.tags_md).includes(exactTag))&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
-  return {items:(range?r:r.slice((page-1)*30,page*30)).map(summary),hasMore:!range&&r.length>page*30};
+  const r=[...mem.values()].filter(e=>e.kind===kind&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&demoMatches(e,q,exactCategory,exactTag)).reverse();
+  const p=range?{items:r,hasMore:false}:demoPage(r,page);return {...p,items:p.items.map(summary)};
  },
  async get(id:string):Promise<Entry>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{entry:Entry}>('/'+id)).entry;const e=mem.get(id);if(!e)throw new ApiError(404,'not_found');return {...e};},
  async save(e:Entry):Promise<Entry>{

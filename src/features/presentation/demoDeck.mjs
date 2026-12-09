@@ -7,12 +7,14 @@ export const DEFAULT_TEXT_STYLE=Object.freeze({titleSize:46,pointSize:36,bold:fa
 /** @typedef {{id:number,title:string,points:string[],layout:'points'|'center',style:TextStyle}} Slide */
 /** @typedef {{version:1,aspect:'16:9',slides:Slide[],selected:number,nextId:number}} Deck */
 /** @typedef {{type:'select'|'remove',id:number}|{type:'move',id:number,direction:-1|1}|{type:'add'}|{type:'layout',id:number,value:'points'|'center'}|{type:'text',id:number,field:number,value:string}|{type:'style',id:number,key:keyof TextStyle,value:number|string|boolean}|{type:'reset-style',id:number}} Command */
+/** @param {number} id @param {string} title @param {string[]} points @returns {Slide} */
+const makeSlide=(id,title,points)=>({id,layout:'points',style:DEFAULT_TEXT_STYLE,title,points});
 /** @returns {Deck} */
 export function createDemoDeck(){
  return {version:1,aspect:'16:9',selected:1,nextId:4,slides:[
- {id:1,layout:'points',style:DEFAULT_TEXT_STYLE,title:'校園公共空間',points:['觀察日常生活中的公共空間','理解不同使用者的需求','提出一個具體改善方案']},
- {id:2,layout:'points',style:DEFAULT_TEXT_STYLE,title:'閱讀與討論',points:['找出文章中的核心觀點','比較兩種不同的立場','用文本證據說明理由']},
- {id:3,layout:'points',style:DEFAULT_TEXT_STYLE,title:'課堂小結',points:['整理今天的三項發現','說明自己的觀點與依據','思考下一次的研究方向']}
+ makeSlide(1,'校園公共空間',['觀察日常生活中的公共空間','理解不同使用者的需求','提出一個具體改善方案']),
+ makeSlide(2,'閱讀與討論',['找出文章中的核心觀點','比較兩種不同的立場','用文本證據說明理由']),
+ makeSlide(3,'課堂小結',['整理今天的三項發現','說明自己的觀點與依據','思考下一次的研究方向'])
  ]};
 }
 /** @param {Deck} deck @param {Command} command @param {boolean} editable @returns {Deck} */
@@ -22,7 +24,7 @@ export function changeDemoDeck(deck,command,editable){
  if(command.type==='add'){
   if(deck.slides.length>=MAX_SLIDES)return deck;
   const id=deck.nextId,slides=[...deck.slides],at=slides.findIndex(s=>s.id===deck.selected);
-  slides.splice(at+1,0,{id,layout:'points',style:DEFAULT_TEXT_STYLE,title:'新投影片',points:['','','']});return {...deck,slides,selected:id,nextId:id+1};
+  slides.splice(at+1,0,makeSlide(id,'新投影片',['','','']));return {...deck,slides,selected:id,nextId:id+1};
  }
  const at=deck.slides.findIndex(s=>s.id===command.id);if(at<0)return deck;
  const slides=[...deck.slides],s=slides[at];

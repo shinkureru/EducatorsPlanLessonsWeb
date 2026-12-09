@@ -1,5 +1,5 @@
 import {revisionedSave,revisionedRemove,exactListQuery} from './lib/documentRequests.mjs';
-import {splitTags} from './lib/tags.mjs';
+import {demoMatches,demoPage} from './lib/demoList.mjs';
 export type Draft={id:string;title_md:string;body_md:string;category_md:string;tags_md:string;revision:number};
 export type Lesson=Draft&{created_at:string;updated_at:string};
 export type Summary=Omit<Lesson,'body_md'>;
@@ -17,8 +17,8 @@ function call<T>(path:string,method='GET',body?:unknown,signal?:AbortSignal):Pro
 export const lessonApi={
  async list(f:Filters,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null):Promise<{items:Summary[];hasMore:boolean}>{
   if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call(exactListQuery({q:f.q,category:f.category,tag:f.tag,page:String(f.page)},exactCategory,exactTag),'GET',undefined,signal);
-  const found=[...records.values()].filter(x=>[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(f.q.toLowerCase())&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!f.category||x.category_md===f.category)&&(!f.tag||x.tags_md.toLowerCase().includes(f.tag.toLowerCase()))).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
-  return {items:found.slice((f.page-1)*30,f.page*30).map(({body_md:_,...x})=>x),hasMore:found.length>f.page*30};
+  const found=[...records.values()].filter(x=>demoMatches(x,f.q,exactCategory,exactTag)&&(!f.category||x.category_md===f.category)&&(!f.tag||x.tags_md.toLowerCase().includes(f.tag.toLowerCase()))).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
+  const p=demoPage(found,f.page);return {...p,items:p.items.map(({body_md:_,...x})=>x)};
  },
  async get(id:string):Promise<Lesson>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{lesson:Lesson}>('/'+id)).lesson;const l=records.get(id);if(!l)throw new ApiError(404,'not_found');return {...l};},
  async save(d:Draft):Promise<Lesson>{

@@ -117,6 +117,8 @@ jobs:
         run: ./node_modules/.bin/esbuild docs/spikes/react-reader-entry.tsx --bundle --format=esm --platform=browser --jsx=automatic --define:process.env.NODE_ENV='"production"' --outfile=docs/spikes/vendor/react-reader.js
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
+      - name: Chromium cross-site TLS and parent cookie isolation (local synthetic sites)
+        run: node docs/spikes/pptx-cross-site-tls.mjs
       - name: Verify actual slide text pixels
         run: /tmp/pptx-fixture-venv/bin/python docs/spikes/check-render-pixels.py
       - name: Package synthetic renderer origin contract

@@ -15,7 +15,7 @@ export type ResourceSummary=Pick<Resource,'id'|'kind'|'title_md'|'category_md'|'
 export type Attachment={id:string;filename:string;media_type:string;size_bytes:number;state:string};
 const created=new Map<string,string>();
 const records=new Map<string,Resource>(),files=new Map<string,{resource:string;file:File;meta:Attachment}>();
-if(publicDemo)sampleResources.forEach((s,i)=>{const id='00000000-0000-4000-8000-00000000020'+(i+1);records.set(id,{id,kind:s.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n示範教材',url:'',favorite:i===0?1:0,lesson_id:sampleLessonId,revision:2});created.set(id,new Date().toISOString());});
+if(publicDemo)sampleResources.forEach((s,i)=>{const id='00000000-0000-4000-8000-00000000020'+(i+1);records.set(id,{id,kind:s.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n示範教材'+(s.kind==='material'?'\n簡報':''),url:'',favorite:i===0?1:0,lesson_id:sampleLessonId,revision:2});created.set(id,new Date().toISOString());});
 const seeded=new Map<string,Promise<void>>();
 async function seedAttachment(r:Resource){
  if(!publicDemo||!['00000000-0000-4000-8000-000000000201','00000000-0000-4000-8000-000000000202'].includes(r.id))return;

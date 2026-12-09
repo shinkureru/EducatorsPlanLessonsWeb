@@ -804,9 +804,25 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   // The sidebar and thumbnail navigation each have their own current page.
   assert.deepEqual(await ev("Array.from(document.querySelectorAll('[aria-label=投影片縮圖] [aria-current=page]')).map(e=>e.getAttribute('aria-label'))"),['前往投影片 2']);
   await click(thumbs+' [aria-label="前往投影片 1"]');await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===0"));
+  const historyControls='[aria-label="編輯歷史"]';
+  const historyCount=()=>ev("document.querySelector('[aria-label=歷史步數]').textContent");
+  const historyKey=(selector,key,opts={})=>ev(`(()=>{const target=document.querySelector(${JSON.stringify(selector)}),e=new KeyboardEvent('keydown',${JSON.stringify({key,ctrlKey:true,bubbles:true,cancelable:true,...opts})});target.dispatchEvent(e);return e.defaultPrevented;})()`);
+  assert.equal(await historyCount(),'0 / 0');
   await textButton('新增投影片',demoSlides);await until(async()=>await countOptions()===4);
+  assert.equal(await historyCount(),'1 / 0');
+  await textButton('復原',historyControls);await until(async()=>await countOptions()===3);
+  await textButton('重做',historyControls);await until(async()=>await countOptions()===4);
+  assert.equal(await historyCount(),'1 / 0');
   await ev("(()=>{const e=document.querySelector('[aria-label=投影片標題]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'示範投影片修改');e.dispatchEvent(new Event('input',{bubbles:true}));})()");
   await until(()=>ev("document.querySelector('[data-edit-canvas] svg').textContent.includes('示範投影片修改')"));
+  const keyTarget=historyControls+' button';
+  assert.equal(await historyKey('[aria-label=投影片標題]','z'),false,'input retains native undo');
+  assert.equal(await historyCount(),'2 / 0');
+  assert.equal(await historyKey(keyTarget,'z',{isComposing:true}),false,'IME not intercepted');
+  assert.equal(await historyKey(keyTarget,'z'),true);await until(()=>ev("document.querySelector('[aria-label=投影片標題]').value==='新投影片'"));
+  assert.equal(await historyKey(keyTarget,'z',{ctrlKey:false,metaKey:true,shiftKey:true}),true);await until(()=>ev("document.querySelector('[aria-label=投影片標題]').value==='示範投影片修改'"));
+  assert.equal(await historyKey(keyTarget,'z'),true);await until(()=>ev("document.querySelector('[aria-label=投影片標題]').value==='新投影片'"));
+  assert.equal(await historyKey(keyTarget,'y'),true);await until(()=>ev("document.querySelector('[aria-label=投影片標題]').value==='示範投影片修改'"));
   await ev("(()=>{const s=document.querySelector('[aria-label=投影片版型]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'center');s.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await until(()=>ev("document.querySelector('[data-edit-canvas] svg').dataset.layout==='center'&&document.querySelector('[aria-label=投影片縮圖] [aria-current=page] svg').dataset.layout==='center'"));
   const styleSelect=async(label,value)=>ev(`(()=>{const s=document.querySelector(${JSON.stringify('[aria-label="'+label+'"]')});Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,${JSON.stringify(value)});s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -815,15 +831,17 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   const styleMatches=selector=>ev(`(()=>{const s=document.querySelector(${JSON.stringify(selector)}),t=s?.querySelector('[data-slide-title]'),p=s?.querySelector('[data-slide-point]');return t?.getAttribute('font-size')==='48'&&p?.getAttribute('font-size')==='38'&&p?.getAttribute('font-weight')==='700'&&t?.getAttribute('fill')==='#62477b'&&p?.getAttribute('fill')==='#62477b'&&t?.parentElement.getAttribute('text-anchor')==='end';})()`);
   for(const [label,value] of [['標題字級','48'],['重點字級','38'],['重點粗體','true'],['文字顏色','#62477b'],['文字對齊','right']]){await styleSelect(label,value);await until(()=>ev(`document.querySelector(${JSON.stringify('[aria-label="'+label+'"]')}).value===${JSON.stringify(value)}`));}
   await until(()=>styleMatches('[data-edit-canvas] svg'));assert.equal(await styleMatches(thumbs+' [aria-current=page] svg'),true);
+  await textButton('復原',historyControls);await until(()=>ev("document.querySelector('[aria-label=文字對齊]').value==='auto'"));await textButton('重做',historyControls);await until(()=>styleMatches('[data-edit-canvas] svg'));assert.equal(await styleMatches(thumbs+' [aria-current=page] svg'),true);
   await textButton('重設文字樣式',demoSlides);await until(()=>ev("document.querySelector('[aria-label=標題字級]').value==='46'&&document.querySelector('[aria-label=文字對齊]').value==='auto'&&document.querySelector('[data-edit-canvas] [data-slide-title]').getAttribute('font-size')==='46'"));
   for(const [label,value] of [['標題字級','48'],['重點字級','38'],['重點粗體','true'],['文字顏色','#62477b'],['文字對齊','right']]){await styleSelect(label,value);await until(()=>ev(`document.querySelector(${JSON.stringify('[aria-label="'+label+'"]')}).value===${JSON.stringify(value)}`));}
   await until(()=>styleMatches('[data-edit-canvas] svg'));
   for(const [w,h] of [[1100,700],[1440,900],[1920,1080]]){await size(w,h);await overflow();assert.equal(await ev("(()=>{const l=document.querySelector('[data-presentation-layout]'),n=l.querySelector('nav'),c=l.querySelector('[data-edit-canvas]'),a=n.getBoundingClientRect(),b=c.getBoundingClientRect();return a.right<=b.left&&b.width>200&&Math.abs(a.top-b.top)<2&&[l,n].every(e=>!['auto','scroll'].includes(getComputedStyle(e).overflowY)||e.scrollHeight<=e.clientHeight+1);})()"),true,'thumbnail rail and canvas fit without nested scrolling');}
   await size(1440,900);
   await textButton('後移',demoSlides);await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===2"));
-  await textButton('刪除投影片',demoSlides);await confirmChoice(false);assert.equal(await countOptions(),4);
+  await textButton('復原',historyControls);await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===1"));await textButton('重做',historyControls);await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===2"));
+  const beforeCancel=await historyCount();await textButton('刪除投影片',demoSlides);await confirmChoice(false);assert.equal(await countOptions(),4);assert.equal(await historyCount(),beforeCancel);
   await route('/');await route('/presentations');await until(()=>visible(demoSlides));assert.equal(await countOptions(),4);assert.equal(await ev("document.querySelector('[aria-label=投影片標題]').value"),'示範投影片修改');assert.equal(await ev("document.querySelector('[aria-label=投影片版型]').value"),'center');
-  await textButton('開始投影',demoSlides);const projection='dialog[aria-label="簡報投影"][open]';await until(()=>visible(projection));assert.equal(await ev("document.querySelector('[data-presentation-stage] svg').dataset.layout"),'center');assert.equal(await styleMatches('[data-presentation-stage] svg'),true,'projection retains slide style after reorder and route re-entry');await textButton('下一頁',projection);await until(()=>ev("document.querySelector('[aria-label=投影頁碼]').value==='3'"));
+  await textButton('開始投影',demoSlides);const projection='dialog[aria-label="簡報投影"][open]';await until(()=>visible(projection));assert.equal(await ev("document.querySelector('[data-presentation-stage] svg').dataset.layout"),'center');assert.equal(await styleMatches('[data-presentation-stage] svg'),true,'projection retains slide style after reorder and route re-entry');assert.equal(await historyKey('[data-presentation-stage]','z'),false,'projection does not undo');await textButton('下一頁',projection);await until(()=>ev("document.querySelector('[aria-label=投影頁碼]').value==='3'"));
   // Real user gesture is required for fullscreen.
   await until(()=>ev("document.querySelector('dialog[aria-label=簡報投影]')?.getAnimations().every(a=>a.playState==='finished')"));
   const fullPoint=await ev("(()=>{const b=[...document.querySelectorAll('dialog[open] button')].find(x=>x.textContent==='全螢幕');const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
@@ -836,13 +854,16 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    const profile=await inputProfile();console.log('DEMO_PRESENTATION_INPUT touch '+JSON.stringify(profile));
    assert.ok(profile.touch>0&&(profile.coarse||profile.none),'touch-only input profile');
    await until(()=>ev("!document.querySelector('[aria-label=桌面投影片編輯]')"));
-   assert.equal(await countOptions(),4,'read-only retains deck');assert.equal(await ev("!document.querySelector('[aria-label=投影片縮圖]')&&!document.querySelector('[aria-label=投影片版型]')&&!document.querySelector('[aria-label=文字樣式]')"),true,'touch viewer has no editor rail or layout properties');
+   assert.equal(await historyKey(demoSlides+' button','z'),false,'touch shortcut denied');assert.equal(await countOptions(),4,'read-only retains deck');assert.equal(await ev("!document.querySelector('[aria-label=投影片縮圖]')&&!document.querySelector('[aria-label=投影片版型]')&&!document.querySelector('[aria-label=文字樣式]')&&!document.querySelector('[aria-label=編輯歷史]')"),true,'touch viewer has no editor rail or layout properties');
    await overflow();await textButton('開始投影',demoSlides);await until(()=>visible(projection));await overflow();await textButton('關閉投影',projection);await until(()=>ev("!document.querySelector('dialog[aria-label=簡報投影]')"));
   }
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});await size(1440,900);await until(()=>visible(demoSlides+' [aria-label="桌面投影片編輯"]'));await textButton('刪除投影片',demoSlides);await confirmChoice();await until(async()=>await countOptions()===3);
+  await textButton('復原',historyControls);await until(async()=>await countOptions()===4);await until(()=>styleMatches('[data-edit-canvas] svg'));await textButton('重做',historyControls);await until(async()=>await countOptions()===3);
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(demoSlides));assert.equal(await countOptions(),3);assert.equal(await ev("document.querySelector('[aria-label=投影片標題]').value"),'校園公共空間');
   assert.equal(await ev("document.querySelector('[aria-label=投影片版型]').value"),'points');
   assert.equal(await ev("document.querySelector('[aria-label=標題字級]').value==='46'&&document.querySelector('[aria-label=文字對齊]').value==='auto'"),true,'reload resets style');
+  assert.equal(await historyCount(),'0 / 0','reload clears history');
+  console.log('DEMO_PRESENTATION_HISTORY_QA passed: undo/redo buttons, keyboard, IME/input/projection/touch guards, style and reorder parity, deletion and reload');
   console.log('DEMO_PRESENTATION_STYLE_QA passed: bounded text style, thumbnail/canvas/projection parity, reset, reorder, route retention, touch read-only and reload reset');
   console.log('DEMO_STATIC_FIGURE_QA passed: no eager requests, same-origin fixed SVG, original reader and PNG attachment regressions');
   console.log('DEMO_PRESENTATION_LAYOUT_QA passed: live thumbnails, active identity, two layouts shared with projection, three desktop widths, touch read-only, route retention and reload reset');

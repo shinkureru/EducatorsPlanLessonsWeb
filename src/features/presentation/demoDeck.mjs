@@ -17,7 +17,7 @@ export function createDemoDeck(){
 }
 /** @param {Deck} deck @param {Command} command @param {boolean} editable @returns {Deck} */
 export function changeDemoDeck(deck,command,editable){
- if(command.type==='select')return deck.slides.some(s=>s.id===command.id)?{...deck,selected:command.id}:deck;
+ if(command.type==='select')return deck.selected!==command.id&&deck.slides.some(s=>s.id===command.id)?{...deck,selected:command.id}:deck;
  if(!editable)return deck;
  if(command.type==='add'){
   if(deck.slides.length>=MAX_SLIDES)return deck;
@@ -49,6 +49,25 @@ export function changeDemoDeck(deck,command,editable){
   slides[at]={...s,style:{...s.style,[key]:command.value}};return {...deck,slides};
  }
  if(command.type!=='text'||!Number.isInteger(command.field)||command.field<0||command.field>3||typeof command.value!=='string'||/[\u0000-\u001f\u007f]/.test(command.value)||command.value.length>(command.field===0?TITLE_LIMIT:POINT_LIMIT))return deck;
+ if((command.field===0?s.title:s.points[command.field-1])===command.value)return deck;
  if(command.field===0)slides[at]={...s,title:command.value};else{const points=[...s.points];points[command.field-1]=command.value;slides[at]={...s,points};}
  return {...deck,slides};
+}
+
+export const HISTORY_LIMIT=30;
+/** @typedef {{deck:Deck,past:Deck[],future:Deck[]}} History */
+/** @returns {History} */
+export function createDemoHistory(){return {deck:createDemoDeck(),past:[],future:[]};}
+/** @param {History} h @param {Command|{type:'undo'|'redo'}} command @param {boolean} editable @returns {History} */
+export function changeDemoHistory(h,command,editable){
+ const {deck,past,future}=h;
+ if(command.type==='undo'||command.type==='redo'){
+  const undo=command.type==='undo',source=undo?past:future;
+  if(!editable||!source.length)return h;
+  const target=source[source.length-1],rest=source.slice(0,-1);
+  return {deck:{...target,nextId:Math.max(deck.nextId,target.nextId)},past:undo?rest:[...past,deck],future:undo?[...future,deck]:rest};
+ }
+ const next=changeDemoDeck(deck,command,editable);
+ if(next===deck)return h;
+ return command.type==='select'?{...h,deck:next}:{deck:next,past:[...past,deck].slice(-HISTORY_LIMIT),future:[]};
 }

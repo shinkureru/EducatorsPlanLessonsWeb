@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createDemoDeck,changeDemoDeck,MAX_SLIDES,TITLE_LIMIT,POINT_LIMIT} from '../src/features/presentation/demoDeck.mjs';
+import {createDemoDeck,changeDemoDeck,createDemoHistory,changeDemoHistory,HISTORY_LIMIT,MAX_SLIDES,TITLE_LIMIT,POINT_LIMIT} from '../src/features/presentation/demoDeck.mjs';
 test('native demo deck preserves stable selection, immutable updates and bounded reorder/delete',()=>{
  const original=createDemoDeck();let d=changeDemoDeck(original,{type:'add'},true);assert.equal(d.slides.length,4);assert.equal(d.selected,4);assert.deepEqual(d.slides.map(s=>s.id),[1,4,2,3]);assert.equal(original.slides.length,3);
  d=changeDemoDeck(d,{type:'text',id:4,field:0,value:'新課程'},true);assert.equal(d.slides[1].title,'新課程');d=changeDemoDeck(d,{type:'move',id:4,direction:1},true);assert.deepEqual(d.slides.map(s=>s.id),[1,2,4,3]);assert.equal(d.selected,4);
@@ -46,4 +46,29 @@ test('slide text styles are immutable, bounded, resettable and desktop-only',()=
  assert.equal(changeDemoDeck(changed,{type:'reset-style',id:1},false),changed);
  assert.deepEqual(changeDemoDeck(changed,{type:'reset-style',id:1},true),d);
  assert.equal(changeDemoDeck(d,{type:'reset-style',id:1},true),d);
+});
+
+test('bounded deck history restores edits and stable identities, selection does not branch, readonly cannot mutate',()=>{
+ const original=createDemoHistory();let h=original;
+ const apply=(command,editable=true)=>{h=changeDemoHistory(h,command,editable);};
+ apply({type:'undo'});assert.equal(h,original);
+ apply({type:'add'});const id=h.deck.selected;assert.equal(id,4);
+ apply({type:'text',id,field:0,value:'新課程'});apply({type:'layout',id,value:'center'});
+ apply({type:'style',id,key:'bold',value:true});apply({type:'move',id,direction:1});apply({type:'remove',id});
+ assert.equal(h.past.length,6);assert.equal(h.deck.slides.length,3);
+ apply({type:'undo'});assert.equal(h.deck.slides[2].id,id);assert.equal(h.deck.slides[2].style.bold,true);
+ const snapshot=h;for(const type of ['undo','redo','add','remove','reset-style'])assert.equal(changeDemoHistory(h,{type,id},false),snapshot);
+ apply({type:'select',id:1},false);assert.equal(h.future.length,1);assert.equal(h.past.length,5);
+ apply({type:'redo'});assert.equal(h.deck.slides.length,3);
+ for(let i=0;i<6;i++)apply({type:'undo'});
+ assert.deepEqual(h.deck.slides,original.deck.slides);assert.equal(h.deck.nextId,5);
+ const before=h;apply({type:'text',id:1,field:0,value:original.deck.slides[0].title});assert.equal(h,before);
+ apply({type:'add'});assert.equal(h.deck.selected,5);assert.equal(h.future.length,0);assert.equal(h.past.length,1);
+ for(let i=0;i<HISTORY_LIMIT+5;i++)apply({type:'text',id:5,field:0,value:'歷史'+i});
+ assert.equal(h.past.length,HISTORY_LIMIT);
+ for(let i=0;i<HISTORY_LIMIT;i++)apply({type:'undo'});
+ assert.equal(h.past.length,0);assert.equal(h.future.length,HISTORY_LIMIT);
+ for(let i=0;i<HISTORY_LIMIT;i++)apply({type:'redo'});
+ assert.equal(h.past.length,HISTORY_LIMIT);assert.equal(h.future.length,0);assert.equal(h.deck.slides[1].title,'歷史'+(HISTORY_LIMIT+4));
+ assert.equal(original.past.length,0);assert.equal(original.deck.slides.length,3);
 });

@@ -798,7 +798,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   const thumbs='[aria-label="投影片縮圖"]';
   assert.equal(await countOptions(),3);assert.equal(await ev(`document.querySelectorAll(${JSON.stringify(thumbs+' button')}).length`),3);
   await click(thumbs+' [aria-label="前往投影片 2"]');await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===1&&document.querySelector('[aria-label=投影片縮圖] [aria-current=page]')?.getAttribute('aria-label')==='前往投影片 2'"));
-  assert.equal(await ev("document.querySelector('[aria-current=page]')?.getAttribute('aria-label')"),'前往投影片 2');
+  // The sidebar and thumbnail navigation each have their own current page.
+  assert.deepEqual(await ev("Array.from(document.querySelectorAll('[aria-label=投影片縮圖] [aria-current=page]')).map(e=>e.getAttribute('aria-label'))"),['前往投影片 2']);
   await click(thumbs+' [aria-label="前往投影片 1"]');await until(()=>ev("document.querySelector('[aria-label=選擇投影片]').selectedIndex===0"));
   await textButton('新增投影片',demoSlides);await until(async()=>await countOptions()===4);
   await ev("(()=>{const e=document.querySelector('[aria-label=投影片標題]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'示範投影片修改');e.dispatchEvent(new Event('input',{bubbles:true}));})()");

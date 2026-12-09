@@ -11,7 +11,7 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
-let analyticsFault=false;const categoryQueries=[],courseQueries=[];
+let analyticsFault=false;const categoryQueries=[],courseQueries=[],presentationQueries=[];
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let probeMode='off',probeOutcome='accepted',probePosts=0,probeCancelled=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
@@ -20,7 +20,7 @@ function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0
 const isFontRequest=path=>/\/assets\/(?:fonts-[^/]+\.(?:css|js)|[^/]+\.woff2?)$/i.test(path);
 const types={'.svg':'image/svg+xml','.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
 const server=createServer((req,res)=>{
- const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(parsed.searchParams.has('coverage'))courseQueries.push({path:fullPath,filter:parsed.searchParams.get('coverage'),from:parsed.searchParams.get('from'),to:parsed.searchParams.get('to')});if(parsed.searchParams.has('exactCategory'))categoryQueries.push({path:fullPath,category:parsed.searchParams.get('exactCategory'),page:parsed.searchParams.get('page')});if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
+ const parsed=new URL(req.url,'http://localhost'),fullPath=parsed.pathname;requests.push(fullPath);if(parsed.searchParams.has('coverage'))courseQueries.push({path:fullPath,filter:parsed.searchParams.get('coverage'),from:parsed.searchParams.get('from'),to:parsed.searchParams.get('to')});if(parsed.searchParams.has('exactCategory'))categoryQueries.push({path:fullPath,category:parsed.searchParams.get('exactCategory'),page:parsed.searchParams.get('page')});if(fullPath==='/api/resources'&&parsed.searchParams.get('exactTag')==='簡報')presentationQueries.push({kind:parsed.searchParams.get('kind'),account:req.headers['x-lesson-account']});if(fullPath==='/api/notes/history')historyScopes.push(parsed.searchParams.get('slot'));
  if(demo&&(!fullPath.startsWith(prefix+'/')||fullPath.includes('/api/'))){res.writeHead(403);return res.end('demo must never call API');}
  const path=demo?fullPath.slice(prefix.length):fullPath;
  if(path.startsWith('/api/')){
@@ -803,17 +803,34 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await setText('dialog[open] textarea[aria-label="簡報標籤"]','');
   await textButton('儲存','dialog.edit-dialog[open]');await until(()=>ev("document.querySelector('dialog[open] [role=alert]')?.textContent.includes('簡報')"));
   await setText('dialog[open] textarea[aria-label="簡報標籤"]','簡報\n版本測試');
-  await ev("(()=>{const e=document.querySelector('dialog[open] input[type=url]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'https://example.com/slides');e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await until(()=>ev("document.querySelector('dialog[open] select[aria-label=分類]')?.disabled===false&&Array.from(document.querySelectorAll('dialog[open] select[aria-label=分類] option')).some(o=>o.value==='高三國語文')"));
+  await ev("(()=>{const s=document.querySelector('dialog[open] select[aria-label=分類]');s.value='高三國語文';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until(()=>ev("Array.from(document.querySelectorAll('dialog.edit-dialog[open] select')).some(s=>!s.disabled&&Array.from(s.options).some(o=>o.value==='00000000-0000-4000-8000-000000000102'))"));
+  await ev(`(()=>{const s=Array.from(document.querySelectorAll('dialog.edit-dialog[open] select')).find(s=>Array.from(s.options).some(o=>o.value===${JSON.stringify(linkedId)}));s.value=${JSON.stringify(linkedId)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await until(async()=>await linkedValue()===linkedId);
+  const setPresentationUrl=value=>ev(`(()=>{const e=document.querySelector('dialog[open] input[type=url]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  for(const invalid of ['http://example.com/slides','https://user:pass@example.com/slides']){
+   await setPresentationUrl(invalid);await textButton('儲存','dialog.edit-dialog[open]');await until(()=>ev("document.querySelector('dialog[open] [role=alert]')?.textContent.includes('HTTPS')"));
+   assert.equal(await ev("!document.querySelector('dialog[open] a.external-link')"),true);
+  }
+  await setPresentationUrl('https://example.com/slides');
   await setText('dialog[open] textarea[aria-label="簡報備註"]','版本 v2，原檔於外部工具編輯');
   await textButton('儲存','dialog.edit-dialog[open]');await until(()=>visible(assetLibrary+' .reader-panel .read-document'));
   await until(()=>ev("document.querySelector('main [data-presentation-assets] .reader-panel .reader-body')?.textContent.includes('版本 v2')"));
   assert.equal(await ev("(()=>{const a=document.querySelector('main [data-presentation-assets] .read-document a.external-link');return a?.href==='https://example.com/slides'&&a.target==='_blank'&&a.rel.includes('noreferrer');})()"),true);
+  assert.equal(await ev("(()=>{const e=document.querySelector('main [data-presentation-assets] .reader-meta');return e.textContent.includes('高三國語文')&&e.textContent.includes('已關聯教案');})()"),true);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-  await route('/resources');await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-row')).some(e=>e.getClientRects().length&&e.textContent.includes('簡報資產回歸測試'))"));
+  await textButton('返回清單',assetLibrary+' .reader-panel');await until(()=>visible(assetLibrary+' .collection-list'));
+  const assetSearch=value=>ev(`(()=>{const e=document.querySelector('main [data-presentation-assets] input[aria-label=搜尋簡報]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  const assetRows=()=>ev("Array.from(document.querySelectorAll('main [data-presentation-assets] .lesson-row')).filter(e=>e.getClientRects().length).map(e=>({id:e.dataset.recordId,text:e.textContent}))");
+  await assetSearch('版本測試');await until(async()=>{const rows=await assetRows();return rows.length===1&&rows[0].text.includes('簡報資產回歸測試');});const assetId=(await assetRows())[0].id;
+  await assetSearch('不存在的簡報名稱');await until(()=>visible(assetLibrary+' .collection-state[data-state=search]'));
+  await assetSearch('高三國語文');await until(async()=>(await assetRows()).some(r=>r.id===assetId));await assetSearch('');await until(async()=>(await assetRows()).length===2);
+  await route('/resources');await until(()=>ev(`Array.from(document.querySelectorAll('main .lesson-row')).some(e=>e.getClientRects().length&&e.dataset.recordId===${JSON.stringify(assetId)})`));
   await route('/presentations');await until(()=>ev("Array.from(document.querySelectorAll('main [data-presentation-assets] .lesson-row')).some(e=>e.getClientRects().length&&e.textContent.includes('簡報資產回歸測試'))"));
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));
   assert.equal(await ev("!document.querySelector('main [data-presentation-assets] .collection-list').textContent.includes('簡報資產回歸測試')"),true);
-  console.log('PRESENTATION_ASSET_QA passed: exact tag, shared records, create/save validation, external link, metadata, four widths, reload reset, no native editor');
+  console.log('PRESENTATION_ASSET_QA passed: exact tag, identical record ID, search/category/linked lesson, invalid URL rejection, external link, four widths, reload reset, no native editor');
   console.log('DEMO_STATIC_FIGURE_QA passed: no eager requests, same-origin fixed SVG, original reader and PNG attachment regressions');
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');assert.deepEqual(nativeDialogs,[],'all app confirmations must be custom');assert.equal(await visible('.jelly-overlay'),false);console.log('Custom feedback verified: delete cancel/confirm, nested Escape, import cancel/confirm, nonblocking save toast');
   assert.match(readFileSync(join(root,'index.html'),'utf8'),/connect-src 'none'/);
@@ -901,6 +918,12 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('textarea[aria-label=\"教案標題\"]').value==='草稿保留測試'"));
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
+ const presentationWrites=writes.length;await browserRoute('/presentations');await until(()=>visible('main [data-presentation-assets] .collection-state[data-state=empty]'));
+ assert.ok(presentationQueries.some(q=>q.kind==='material'&&q.account===account),'authenticated exact presentation tag request');assert.equal(writes.length,presentationWrites);
+ assert.equal(await ev("!document.querySelector('[data-demo-presentation],[data-edit-canvas]')"),true);await overflow();
+ await browserRoute('/lessons');await until(()=>visible('dialog.edit-dialog[open] textarea[aria-label=教案標題]'));
+ console.log('PRESENTATION_PRIVATE_ROUTE_QA passed: authenticated material exactTag, no writes, retired editor absent, existing draft preserved');
+
  // Inspect real registered event listeners via CDP, not synthetic app counters.
  const listenerCount=async(expression,type)=>{const v=await cdp('Runtime.evaluate',{expression});const objectId=v.result.objectId;assert.ok(objectId,'listener target exists');try{const r=await cdp('DOMDebugger.getEventListeners',{objectId});return r.listeners.filter(l=>l.type===type).length;}finally{await cdp('Runtime.releaseObject',{objectId});}};
  await until(()=>ev("document.querySelector('dialog.edit-dialog select[aria-label=分類]')?.getAttribute('aria-busy')==='false'"));

@@ -587,3 +587,5 @@ C2c.2b：cdcbd7d 正式 build/154 tests、PDF fallback/mixed v4 Chromium 通過�
 C2c.2c：aa16407 的 Staging lazy JS gzip 110766 >110000，其他專項/正式/Demo/UI 皆通過。共用 bounded stream、取消訊號及 Staging diagnostics lifecycle，精簡文案；保留原門檻、Issue #66 已更新（7535099871）。PR #72 仍 Draft，待雙綠。
 
 C2c.2d：37356a3 專項綠，正式 build/PDF UI 綠，Demo lazy gzip 110078 >110000。排除 Demo cloud resource/backup 死分支，精簡診斷文案、修正 v4 分類摘要；待最終 CI。Issue #66 清單已更新，保持 open。
+
+C2c.2e：744987f PPTX 專項 48191353925 綠；Verify 48191353924/job147919690545 的154/154、Production/Demo build 與 Chromium、PPTX_PDF_FALLBACK、PPTX_CLIENT_SMOKE、audit、migration、deployment bundle 皆成功，僅 Staging lazyJS gzip 110259 >110000（超259B）。Production/Demo lazy gzip 107142/106024；lazy CSS 11823/3892。原 PR 共用 JSON body adapter（教案/規劃/筆記/分類保留 URL、method、timeout、取消、JSON header 與原 jsonRequest 帳號/快取/寫入政策），API 明確 build-time guard 排除非當前 mode 分支，精簡量測及備份重複文案但保留部分寫入警示、操作與報告欄位；不改安全限制、測試、預算或部署。實際容量及 Staging smoke/dry run 待同 SHA 雙 CI，禁止紅燈合併；正式 PPTX off、私人 renderer 仍待人工核准網域與真實 Staging。

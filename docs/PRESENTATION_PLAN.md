@@ -77,3 +77,5 @@ C2b.3：真實截圖回饋修正 portrait 空白，依比例縮高 dialog、ifra
 PR #71 已合併 70ec2d4，雙綠。C2c.1 真正教材庫同名 PDF 備援捷徑（不自動轉換/渲染，唯一同教材 ready、核對版本），有界原檔下載/ZIP export，混合 v4 與四尺寸 mock 測試，待 CI。私人 renderer/staging 尚待人工，正式 PPTX off。
 
 C2c.2：依 capability 關閉 PPTX 原檔按鈕但保留 PDF 下載；錯誤長度拒絕及還原副本配對驗收。PR #72 合併後仍須實際 staging 與獨立 renderer 網域/安全批准才能啟用私人播放。非 PDF viewer 或自動轉檔。
+
+C2c.2e：744987f PPTX 專項 48191353925 綠；Verify 48191353924/job147919690545 的154/154、Production/Demo build 與 Chromium、PPTX_PDF_FALLBACK、PPTX_CLIENT_SMOKE、audit、migration、deployment bundle 皆成功，僅 Staging lazyJS gzip 110259 >110000（超259B）。Production/Demo lazy gzip 107142/106024；lazy CSS 11823/3892。原 PR 共用 JSON body adapter（教案/規劃/筆記/分類保留 URL、method、timeout、取消、JSON header 與原 jsonRequest 帳號/快取/寫入政策），API 明確 build-time guard 排除非當前 mode 分支，精簡量測及備份重複文案但保留部分寫入警示、操作與報告欄位；不改安全限制、測試、預算或部署。實際容量及 Staging smoke/dry run 待同 SHA 雙 CI，禁止紅燈合併；正式 PPTX off、私人 renderer 仍待人工核准網域與真實 Staging。

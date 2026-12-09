@@ -2,11 +2,9 @@ import {validExactTag} from '../src/lib/tags.mjs';
 import {exactTagSQL} from './tags.mjs';
 import {coverageCTE,coursePredicate} from './courseCoverage.mjs';
 import {validDate,addDays} from '../src/lib/calendar.mjs';
-const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const kinds=['calendar','template','worksheet','idea','reflection'];
-const limits={title_md:512,body_md:262144,category_md:512,tags_md:2048};
-const enc=new TextEncoder(),rev=n=>Number.isSafeInteger(n)&&n>=1&&n<2147483647;
-const fields=[...Object.keys(limits),'kind','scheduled_date','start_time','end_time','status','lesson_id'];
+import {ID,PLANNER_KINDS as kinds,PLANNER_FIELDS as fields,validRevision as rev,validEntry} from '../src/lib/documentValidation.mjs';
+export {validEntry};
+const enc=new TextEncoder();
 const columns='id,'+fields.join(',')+',revision,created_at,updated_at';
 const summary='id,title_md,category_md,tags_md,kind,scheduled_date,start_time,end_time,status,lesson_id,revision,updated_at';
 const json=(v,s=200)=>Response.json(v,{status:s}),err=(s,error)=>json({error},s);
@@ -17,16 +15,6 @@ async function body(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body||Number(req.headers.get('content-length'))>1600000)return null;
  const r=req.body.getReader(),chunks=[];let n=0;
  try{while(true){const {done,value}=await r.read();if(done)break;n+=value.length;if(n>1600000){await r.cancel();return null;}chunks.push(value);}const b=new Uint8Array(n);let i=0;for(const c of chunks){b.set(c,i);i+=c.length;}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b));}catch{return null;}finally{r.releaseLock();}
-}
-const validTime=v=>typeof v==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
-export function validEntry(v,create){
- if(!v||typeof v!=='object'||Array.isArray(v))return false;
- const keys=[...fields,create?'id':'revision'];
- if(Object.keys(v).length!==keys.length||Object.keys(v).some(k=>!keys.includes(k))||!(create?typeof v.id==='string'&&ID.test(v.id):rev(v.revision)))return false;
- if(!kinds.includes(v.kind)||!['planned','done'].includes(v.status)||!(v.lesson_id===null||typeof v.lesson_id==='string'&&ID.test(v.lesson_id)))return false;
- if(!Object.entries(limits).every(([k,m])=>typeof v[k]==='string'&&!v[k].includes('\u0000')&&enc.encode(v[k]).length<=m)||!v.title_md.trim())return false;
- if(v.kind!=='calendar')return v.scheduled_date===null&&v.start_time===null&&v.end_time===null;
- return validDate(v.scheduled_date)&&((v.start_time===null&&v.end_time===null)||(validTime(v.start_time)&&validTime(v.end_time)&&v.start_time<v.end_time));
 }
 export async function handlePlanner(req,db,owner){
  const u=new URL(req.url),id=u.pathname.match(/^\/api\/planner\/([^/]+)$/)?.[1];

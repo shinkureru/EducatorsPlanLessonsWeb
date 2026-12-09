@@ -1,7 +1,7 @@
 import {validExactTag} from '../src/lib/tags.mjs';
 import {exactTagSQL} from './tags.mjs';
-const LIMITS={title_md:512,body_md:262144,category_md:512,tags_md:2048};
-const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import {ID,TEXT_LIMITS as LIMITS,validRevision,validPayload} from '../src/lib/documentValidation.mjs';
+export {validPayload};
 const fields='id,title_md,body_md,category_md,tags_md,revision,created_at,updated_at';
 const summaries='id,title_md,category_md,tags_md,revision,created_at,updated_at';
 const json=(data,status=200)=>Response.json(data,{status});
@@ -18,15 +18,6 @@ async function readJson(req){
   const b=new Uint8Array(length);let offset=0;for(const c of chunks){b.set(c,offset);offset+=c.length;}
   return {value:JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b))};
  }catch{return {error:400};}finally{reader.releaseLock();}
-}
-function validRevision(v){return Number.isSafeInteger(v)&&v>=1&&v<2147483647;}
-export function validPayload(v,mode){
- if(!v||typeof v!=='object'||Array.isArray(v))return false;
- const keys=[...Object.keys(LIMITS),mode==='create'?'id':'revision'];
- if(Object.keys(v).length!==keys.length||Object.keys(v).some(k=>!keys.includes(k)))return false;
- if(mode==='create'?(typeof v.id!=='string'||!ID.test(v.id)):!validRevision(v.revision))return false;
- for(const [k,max] of Object.entries(LIMITS)){if(typeof v[k]!=='string'||v[k].includes('\u0000')||bytes.encode(v[k]).length>max)return false;}
- return !!v.title_md.trim();
 }
 export async function handleLessons(req,db,owner){
  const url=new URL(req.url),path=url.pathname;

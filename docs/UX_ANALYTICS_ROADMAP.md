@@ -27,3 +27,8 @@
 - [x] v0.10.21 共用版面第一階段：非首頁頁首、清單/空狀態、筆記工具、設定分組、閱讀欄對齊及編輯頁首；新增10頁六寬度幾何測試與reader驗收；清單共用 lazy CSS 並清理已移除首頁 hero/quick-card 的獨立樣式，原容量上限不變；PR #65 第一輪117/117、正式建置/Chromium、Demo build、60組清單及6組reader幾何通過；Demo後續reset因同路由未離開reader逾時，已修正測試收尾，完整重驗待確認。Lazy CSS 僅餘351 raw/176 gzip bytes，後續優先整併既有樣式。
 - [ ] 下一批依幾何結果及真機逐頁局部精修（筆記、教案、教材、影片、規劃、設定、附件、編輯與讀者）；既有 memo/Activity/AbortController 優化繼續，效能退步依分段數據檢查。
 - 每批先確認 main/PR/CI，再開獨立 PR、更新此進度與 PROJECT_HANDOFF；使用者自行 Merge；不部署 Staging/Production。
+
+## 2026-12-09｜PR #81 已合併；C2d.9 內容雙軌與共用純驗證
+main 47c1e4f9882f827ef1aa8fe14c95d5d76af9778b；PR 97ffdc7 Verify 48254798643/PPTX 48254798760 雙綠（173/173、23/23、5/5、4/4+4/4），main Verify 48257253315/Demo 48257253409 綠；lazy JS gzip Production/Demo/Staging 106651/105926/109786（Staging 餘214B），total gzip205250/204196/208499，notes static gzip9465/12272/9500，lazy CSS11742/3885。
+內容架構決策：Markdown 保留為教案、教學靈感、範本、課後反思、筆記、學習單及教材文字說明的可攜文字格式，不要求使用者手打語法；標題/分類/日期/短欄位維持簡單表單。PPT 是獨立視覺教材、投影片與投影流程，手機唯讀/播放、桌面未來獨立編輯；目前正式 PPTX 播放與編輯均未啟用，不以合成 QA 冒稱正式整合。未來可將教案轉成投影片草稿，但非無損雙向同步；原有 Markdown/GFM、匯出、備份 v1-v4、搜尋與現有文章不可破壞，不為容量刪功能或更換解析器。
+C2d.9 新分支 perf/shared-document-validation：備份原引用三 Worker route 模組，抽出純 documentValidation + legacy attachmentSignature，Worker 原 API export 重導至同一純實作，統一精確欄位/UUID/revision/UTF-8上限/NUL/非空標題/HTTPS/關聯/日期時間；備份重用驗證、欄位與簽章，保留版本與PPTX獨立預檢。新增跨三種資料正負測試、Worker export 同一實作檢查、實際 Rollup browser chunk 禁三 Worker route 模組及負測試。SQL、owner、寫入、schema、備份格式、依賴、Markdown parser、介面、預算及部署不變。實際容量改善待同 SHA CI，若無實質下降或 feature 回歸須修正，不能以抽象化宣稱已節省。真實 Staging/獨立網域/私人安全授權仍缺，production off。Issue #66 保持 open，不自行 merge/deploy。

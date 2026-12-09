@@ -32,3 +32,6 @@
  .note-collection .note-search{min-width:0;flex-wrap:nowrap}
  .note-collection .note-filters{gap:4px}
 }
+
+/* Compact download-only card, reuse existing button and preview styles. */
+.presentation-attachment .attachment-preview{height:48px;display:flex;justify-content:center}.presentation-fallback{display:grid;gap:5px;padding:0 8px 8px;color:var(--muted)}

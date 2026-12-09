@@ -1,8 +1,7 @@
-import {authenticatedFetch} from './apiClient';
 import {lessonApi} from './lessonApi';
 import type {Draft} from './lessonApi';
 import {PPTX_MEDIA_TYPE} from './lib/attachmentPolicy.mjs';
-import {resourceApi,attachmentCapabilities,verifyPptxForBackup} from './resourceApi';
+import {resourceApi,attachmentCapabilities,verifyPptxForBackup,readAttachmentOriginal} from './resourceApi';
 import type {Resource} from './resourceApi';
 import {plannerApi} from './plannerApi';
 import type {Entry} from './plannerApi';
@@ -36,9 +35,7 @@ export async function exportBackup(progress:Progress){
  for(const x of i.planner){const p=planner(await plannerApi.get(x.id));revision(x.revision,p.revision);track(p);m.planner.push(p);tick();}
  for(const x of i.history){const note=await workspaceApi.getHistory(x.id);revision(x.revision,note.revision);track(note);m.history!.push(note);tick();}
  for(const f of i.files){
-  const r=await authenticatedFetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});
-  if(!r.ok||r.headers.get('content-type')!==f.media_type)throw Error('attachment_download_failed');
-  const blob=await r.blob();if(blob.size!==f.size_bytes)throw Error('attachment_size_mismatch');
+  const blob=await readAttachmentOriginal(f);
   const item={id:f.id,resource_id:f.resource_id!,filename:f.filename,media_type:f.media_type,size_bytes:f.size_bytes,state:f.state};m.files.push(item);track(item);parts.push({name:'files/'+f.id,blob});tick();
  }
  if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');

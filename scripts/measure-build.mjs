@@ -17,6 +17,7 @@ for(const [key,chunk] of Object.entries(manifest)){
 const assets=readdirSync(new URL('assets/',root));
 for(const file of assets.filter(n=>n.endsWith('.js'))){
  const source=readFileSync(new URL('assets/'+file,root),'utf8');
+ if(dir==='dist-demo'&&(source.includes('下載同名 PDF')||source.includes('原檔下載目前未開放')))throw Error('Private PPTX fallback leaked into Demo '+file);
  if(source.includes('合成教學簡報')||source.includes('reader_fixture')||source.includes('synthetic_fixture_only'))throw Error('Synthetic renderer executable in application asset '+file);
 }
 const fonts=assets.filter(n=>/\.woff2?$/.test(n)).map(n=>'assets/'+n),fontCss=assets.filter(n=>n.startsWith('fonts-')&&n.endsWith('.css')).map(n=>'assets/'+n);const report={initialJS:sizes(js),initialCSS:sizes(css),fontFiles:fonts.length,woff2Bytes:sizes(fonts.filter(n=>n.endsWith('.woff2'))).raw,fontCSS:sizes(fontCss),initialFiles:[...js,...css]};

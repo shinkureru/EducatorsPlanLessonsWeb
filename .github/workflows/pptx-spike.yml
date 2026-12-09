@@ -6,6 +6,12 @@ on:
       - 'src/lib/pptxEnvelope.mjs'
       - 'src/lib/backupValidation.mjs'
       - 'src/lib/attachmentPolicy.mjs'
+      - 'src/lib/presentationFallback.mjs'
+      - 'src/lib/attachmentDownload.mjs'
+      - 'src/ResourceLibrary.tsx'
+      - 'src/resourceApi.ts'
+      - 'src/backup.ts'
+      - 'scripts/pptx-client-smoke.mjs'
       - 'tests/backup.test.mjs'
       - 'src/lib/pptxOpcPolicy.mjs'
       - 'worker/pptx*.mjs'
@@ -74,7 +80,7 @@ jobs:
       - name: Install locked workspace XML parser
         run: npm ci --ignore-scripts
       - name: Envelope negative and positive regression
-        run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs tests/pptx-media.test.mjs tests/pptx-renderer-origin.test.mjs tests/pptx-renderer-protocol.test.mjs tests/pptx-react-reader.test.mjs
+        run: node --test tests/pptx-envelope.test.mjs tests/pptx-storage-preflight.test.mjs tests/pptx-media.test.mjs tests/pptx-renderer-origin.test.mjs tests/pptx-renderer-protocol.test.mjs tests/pptx-react-reader.test.mjs tests/pptx-pdf-fallback.test.mjs
       - name: Original file archive preflight on generated decks
         run: node docs/spikes/check-storage-preflight.mjs
       - name: Synthetic attachment lifecycle

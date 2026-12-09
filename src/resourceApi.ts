@@ -1,6 +1,9 @@
 import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE,isActiveAttachmentType} from './lib/attachmentPolicy.mjs';
+import {boundedOriginal,canDownloadOriginal} from './lib/attachmentDownload.mjs';
+import {getConnection} from './connection';
+import {downloadBlob} from './lib/download';
 import {splitTags} from './lib/tags.mjs';
-import {jsonRequest,authenticatedFetch} from './apiClient';
+import {jsonRequest,jsonBodyRequest,authenticatedFetch} from './apiClient';
 import {boundedImage,canPreview,dimensions} from './lib/imagePreview.mjs';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
@@ -22,30 +25,41 @@ async function seedAttachment(r:Resource){
 const max=ATTACHMENT_LIMITS.fileBytes;
 function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/'+path,method,body,headers,45000,signal);}
 
-const j=<T>(p:string,m:string,b:unknown)=>request<T>(p,m,JSON.stringify(b),{'Content-Type':'application/json'});
+const j=<T>(p:string,m:string,b:unknown)=>jsonBodyRequest<T>('/api/'+p,m,b,45000);
 export type AttachmentCapabilities={pptxUpload:boolean;pptxDownload:boolean};
 export async function attachmentCapabilities():Promise<AttachmentCapabilities>{
- if(demo)return {pptxUpload:false,pptxDownload:false};
+ if(import.meta.env.DEV||import.meta.env.MODE==='demo')return {pptxUpload:false,pptxDownload:false};
  try{const c=await request<AttachmentCapabilities>('attachment-capabilities');return {pptxUpload:c.pptxUpload===true&&c.pptxDownload===true,pptxDownload:c.pptxDownload===true};}
  catch(e){if(e instanceof ApiError&&e.status===404)return {pptxUpload:false,pptxDownload:false};throw e;}
 }
 export async function verifyPptxForBackup(bytes:Uint8Array){
- if(demo)throw new ApiError(415,'unsupported_file');
+ if(import.meta.env.DEV||import.meta.env.MODE==='demo')throw new ApiError(415,'unsupported_file');
  const r=await request<{valid:boolean}>('pptx/preflight','POST',new Blob([new Uint8Array(bytes)],{type:PPTX_MEDIA_TYPE}),{'Content-Type':PPTX_MEDIA_TYPE});
  if(r.valid!==true)throw new ApiError(415,'pptx_unsupported');
 }
+/** Owner-scoped original read, shared by explicit downloads and ZIP export. Never renders. */
+export async function readAttachmentOriginal(f:Attachment):Promise<Blob>{
+ if(import.meta.env.DEV||import.meta.env.MODE==='demo'){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('attachment_size_mismatch');return item.file;}
+ if(!canDownloadOriginal(f))throw Error('attachment_download_failed');
+ const signal=AbortSignal.timeout(45000);
+ const r=await authenticatedFetch('/api/files/'+f.id,{signal});
+ const blob=await boundedOriginal(r,f);
+ signal.throwIfAborted();
+ if(getConnection().kind!=='ready')throw Error('connection_unconfirmed');
+ return blob;
+}
 export const resourceApi={
- async list(kind:Kind,q:string,favorite:boolean,page:number,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!demo)return request('resources?'+new URLSearchParams({kind,q,favorite:favorite?'1':'0',page:String(page),...(exactCategory===null?{}:{exactCategory}),...(exactTag===null?{}:{exactTag})}),'GET',undefined,undefined,signal);const r=[...records.values()].filter(x=>x.kind===kind&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},
- async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!demo)return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');await seedAttachment(r);return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
- async save(r:Resource):Promise<Resource>{const {id,revision,kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id}=r;const data={kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id};if(!demo)return (await j<{resource:Resource}>('resources'+(revision?'/'+id:''),revision?'PUT':'POST',revision?{...data,revision}:{...data,id})).resource;const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');const n={...r,revision:revision+1};records.set(id,n);if(!prior)created.set(id,new Date().toISOString());return n;},
- async remove(r:Resource){if(!demo){await j('resources/'+r.id,'DELETE',{revision:r.revision});return;}if([...files.values()].some(f=>f.resource===r.id))throw new ApiError(409,'attachments_or_revision_conflict');records.delete(r.id);created.delete(r.id);},
- async upload(id:string,f:File):Promise<Attachment>{if(!isActiveAttachmentType(f.type)&&!(f.type===PPTX_MEDIA_TYPE&&!demo&&(await attachmentCapabilities()).pptxUpload))throw new ApiError(415,'unsupported_file');if(f.size>max)throw new Error('file_too_large');if(!demo)return (await request<{file:Attachment}>('files/'+id,'POST',f,{'Content-Type':f.type,'X-File-Name':encodeURIComponent(f.name)})).file;const meta={id:crypto.randomUUID(),filename:f.name,media_type:f.type,size_bytes:f.size,state:'ready'};files.set(meta.id,{resource:id,file:f,meta});return meta;},
- async deleteFile(id:string){if(!demo){await request('files/'+id,'DELETE');return;}files.delete(id);},
- async previewBlob(f:Attachment,signal:AbortSignal):Promise<Blob>{if(!canPreview(f))throw Error('preview_unavailable');if(demo){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('missing');return item.file;}const ac=new AbortController(),abort=()=>ac.abort();if(signal.aborted)abort();signal.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,15000);try{const r=await authenticatedFetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:ac.signal});return await boundedImage(r,f);}finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}},
- async download(f:Attachment){let blob:Blob;if(demo){const data=files.get(f.id);if(!data)throw new Error('missing');blob=data.file;}else{const r=await authenticatedFetch('/api/files/'+f.id,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});if(!r.ok||r.headers.get('content-type')!==f.media_type)throw new Error('download_failed');blob=await r.blob();if(blob.size!==f.size_bytes)throw Error('attachment_size_mismatch');}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=f.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ async list(kind:Kind,q:string,favorite:boolean,page:number,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources?'+new URLSearchParams({kind,q,favorite:favorite?'1':'0',page:String(page),...(exactCategory===null?{}:{exactCategory}),...(exactTag===null?{}:{exactTag})}),'GET',undefined,undefined,signal);const r=[...records.values()].filter(x=>x.kind===kind&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},
+ async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');await seedAttachment(r);return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
+ async save(r:Resource):Promise<Resource>{const {id,revision,kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id}=r;const data={kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id};if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await j<{resource:Resource}>('resources'+(revision?'/'+id:''),revision?'PUT':'POST',revision?{...data,revision}:{...data,id})).resource;const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');const n={...r,revision:revision+1};records.set(id,n);if(!prior)created.set(id,new Date().toISOString());return n;},
+ async remove(r:Resource){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await j('resources/'+r.id,'DELETE',{revision:r.revision});return;}if([...files.values()].some(f=>f.resource===r.id))throw new ApiError(409,'attachments_or_revision_conflict');records.delete(r.id);created.delete(r.id);},
+ async upload(id:string,f:File):Promise<Attachment>{if(!isActiveAttachmentType(f.type)&&!(f.type===PPTX_MEDIA_TYPE&&import.meta.env.MODE!=='demo'&&!demo&&(await attachmentCapabilities()).pptxUpload))throw new ApiError(415,'unsupported_file');if(f.size>max)throw new Error('file_too_large');if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await request<{file:Attachment}>('files/'+id,'POST',f,{'Content-Type':f.type,'X-File-Name':encodeURIComponent(f.name)})).file;const meta={id:crypto.randomUUID(),filename:f.name,media_type:f.type,size_bytes:f.size,state:'ready'};files.set(meta.id,{resource:id,file:f,meta});return meta;},
+ async deleteFile(id:string){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await request('files/'+id,'DELETE');return;}files.delete(id);},
+ async previewBlob(f:Attachment,signal:AbortSignal):Promise<Blob>{if(!canPreview(f))throw Error('preview_unavailable');if(import.meta.env.DEV||import.meta.env.MODE==='demo'){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('missing');return item.file;}const r=await authenticatedFetch('/api/files/'+f.id,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});return boundedImage(r,f);},
+ async download(f:Attachment){downloadBlob(await readAttachmentOriginal(f),f.filename);}
 };
 export async function prepareImage(f:File,keep:boolean):Promise<File>{
- if(f.type===PPTX_MEDIA_TYPE||/\.pptx$/i.test(f.name)&&(!f.type||f.type==='application/octet-stream')){
+ if(import.meta.env.MODE!=='demo'&&(f.type===PPTX_MEDIA_TYPE||/\.pptx$/i.test(f.name)&&(!f.type||f.type==='application/octet-stream'))){
   if(demo||!(await attachmentCapabilities()).pptxUpload||!/\.pptx$/i.test(f.name))throw new ApiError(415,'unsupported_file');
   if(f.size<1||f.size>max)throw Error('file_too_large');
   return f.type===PPTX_MEDIA_TYPE?f:new File([f],f.name,{type:PPTX_MEDIA_TYPE,lastModified:f.lastModified});
@@ -56,4 +70,4 @@ export async function prepareImage(f:File,keep:boolean):Promise<File>{
  if(keep)return f;
  const image=await createImageBitmap(f);try{if(image.width*image.height>40000000)throw new Error('image_too_large');const scale=Math.min(1,1920/Math.max(image.width,image.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw new Error('canvas');ctx.drawImage(image,0,0,canvas.width,canvas.height);const b=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',.86));return b&&b.type==='image/webp'&&b.size<f.size?new File([b],f.name.replace(/\.[^.]+$/,'')+'.webp',{type:b.type}):f;}finally{image.close();}
 }
-export function demoResourceAnalytics(){if(!demo)throw Error('demo_only');return [...records.values()].map(r=>({kind:r.kind,lesson_id:r.lesson_id,category:r.category_md,tags:r.tags_md,created_at:created.get(r.id)??null}));}
+export function demoResourceAnalytics(){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))throw Error('demo_only');return [...records.values()].map(r=>({kind:r.kind,lesson_id:r.lesson_id,category:r.category_md,tags:r.tags_md,created_at:created.get(r.id)??null}));}

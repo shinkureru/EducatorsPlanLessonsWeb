@@ -17,3 +17,20 @@ PR #70 main ac16243，48075791278/48075791427 雙綠，contract artifact 1617472
 C2b.2：React UI 驗收加實際 touch、父頁與 iframe 鍵盤、child geometry 與外部 iframe rect/比例交叉比對、fullscreen exit 保留頁碼、讀取中關閉 abort（無 late iframe）。正式/Demo/Staging build manifest + JS marker 禁止合成 reader/engine 進入應用產物。專項加入 bounded config/bytes 單元，待 CI；目前 geometry 仍 child self-report 交叉驗證，非安全證明。PR #71 合併界線為可重用 React UI 及本地 synthetic QA；真正教材庫路由須另 PR 待已核准 renderer origin/staging/私人渲染政策。無正式部署。
 
 C2b.3：C2b.1 專項 48185461706 已成功；C2b.2 專項 48185720901 已成功（觸控、鍵盤、geometry、取消讀取）。實際檢查前版 390px screenshot 發現 portrait 下方留白過大，調整合成 React dialog 依比例縮高、iframe 在 stage 居中、全螢幕維持可用範圍；新增中心位置與 portrait 高度斷言，原 containment/比例門檻保留。新 CI 待確認，合併界線不變。
+
+## C2c.1 教材庫 PDF 備援與原檔下載
+PR #71 已合併 main 70ec2d4，48186052891/48186052884 雙綠（18/18、152/152）。C2c.1 在真正教材 reader 提供唯一同名 ready PDF 捷徑，僅同一教材附件、NFC stem exact（副檔名不分大小寫），任何重複/未完成不猜配對，保留獨立 PDF tile，提示需核對版本。不是自動轉換/內容一致性確認，不嵌入 PDF 或私人 PPTX。原檔下載與 ZIP export 共用有界串流（既有 10 MiB、MIME、精確長度、owner/account pin），超長中止、連線狀態變更不發起下載。新增 unit 與 mock Chromium 同名 PDF 上下載及含 PPTX/PDF 的 ZIP v4 還原，四尺寸，待 CI。正式 renderer domain/實際 staging、安全核准仍是私人播放阻礙，production PPTX off，不改 schema/API/deploy。
+
+C2c.2：原檔按鈕依目前教材與 server capability（確認前、off 或失敗均關閉；ready PDF 不受 PPTX 開關限制），編輯器亦同。新增 Chromium 錯誤 Content-Length 不產生下載、off 仍明確下載同名 PDF、還原後重新開啟新教材確認獨立配對。合併界線：正式教材庫安全下載 UX 與混合 ZIP v4 回歸，仍無私人渲染、轉檔或正式 PPTX 啟用。待同 SHA 雙綠。
+
+C2c.2a：ca2cad8 專項 48188536805 通過，Verify 48188537070 單元 154/154 通過但 lazyCSS 12115 bytes 超過原 12000；32d7209 Verify 48188792556 同樣失敗。精簡新增 CSS 並重用現有元件樣式（不搬入 eager CSS、不調高門檻），待最新 CI。
+
+C2c.2b：cdcbd7d 正式 build lazy CSS 11823 bytes 通過；Chromium PPTX_PDF_FALLBACK / 混合 v4 實際通過，Demo lazy JS gzip 110705 >110000，故未全綠。使用 Vite compile-time mode guard 排除 Demo 私人配對、提示與雲端原檔串流（保留 memory-only 下載），新增 Demo bundle marker 禁止私有捷徑文字，既有預算不提高。待 CI。
+
+C2c.2c：aa16407 專項 48189375912 成功，Verify 48189375972 正式/Demo build、PDF/mixed ZIP v4、Demo smoke 成功，最後 Staging lazyJS gzip 110766 >110000。共用原檔/圖片串流讀取（2 MiB preview eligibility 保留、10 MiB original）、AbortSignal.any 合併取消及逾時、配對共用 metadata 判斷、Staging 兩種量測共用 cancellable hook，保留報告 schema/按鈕及測試。未提高預算。Issue #66 進度 comment 7535099871。待最新 CI。
+
+C2c.2d：37356a3 專項 48190867898 通過、正式 build 與 PDF 操作通過，但 Verify 48190867889 Demo lazy gzip 110078 >110000。改用直接 Vite build-time 條件排除 Demo 不可能執行的 cloud resource/backup 分支，精簡 Staging/backup 文案，修正 ZIP v4 分類摘要標示；不調高預算，待所有 build/CI。
+
+C2c.2e：744987f PPTX 專項 48191353925 綠；Verify 48191353924/job147919690545 的154/154、Production/Demo build 與 Chromium、PPTX_PDF_FALLBACK、PPTX_CLIENT_SMOKE、audit、migration、deployment bundle 皆成功，僅 Staging lazyJS gzip 110259 >110000（超259B）。Production/Demo lazy gzip 107142/106024；lazy CSS 11823/3892。原 PR 共用 JSON body adapter（教案/規劃/筆記/分類保留 URL、method、timeout、取消、JSON header 與原 jsonRequest 帳號/快取/寫入政策），API 明確 build-time guard 排除非當前 mode 分支，精簡量測及備份重複文案但保留部分寫入警示、操作與報告欄位；不改安全限制、測試、預算或部署。實際容量及 Staging smoke/dry run 待同 SHA 雙 CI，禁止紅燈合併；正式 PPTX off、私人 renderer 仍待人工核准網域與真實 Staging。
+
+C2c.2f：8e087f2 PPTX 專項 48197113533 綠；Verify 48197113692/job147939677251 單元154/154、正式 build/Chromium、PDF fallback 通過，Production lazy gzip 106875（較744987f減267B）。PPTX client smoke 在 read-only restore refused 逾時：上一批將警示「尚未啟用」縮成「未啟用」，舊驗收仍等前者；該次未完成整段拒絕驗收，不能宣稱全部通過。恢復原關鍵詞及未寫入說明，強化 mock 記錄所有非 GET/HEAD 請求、唯讀拒絕時無新增 mutation/preflight、無確認按鈕/對話框、既有建立與上傳計數不變。資源 JSON write 共用 adapter（45000ms 不變），分類及分析使用明確 Vite mode guard，保留原安全政策和報告、測試/容量上限。新 CI 待確認；Demo/audit/Migration/Staging 在8e087f2因前步失敗未跑。PR #72 維持 Draft，production PPTX off，不部署、未啟用私人渲染。

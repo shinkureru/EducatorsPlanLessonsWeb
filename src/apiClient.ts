@@ -33,3 +33,8 @@ export async function jsonRequest<T>(path:string,method='GET',body?:BodyInit,hea
  invalidateLists();try{return await load();}finally{invalidateLists();}
 }
 export function explainOperation(e:unknown,fallback:string){if(e instanceof ApiError){if(e.code==='account_changed')return '登入帳號已變更，本頁停止雲端讀寫。請先匯出草稿，再重新開啟工作台。';if(e.status===401||e.status===403)return '登入或授權需要確認。請先保留或匯出草稿。';if(e.code==='offline')return '網路已中斷，原稿保留。恢復連線後請核對儲存結果。';if(e.status===0||[502,503,504].includes(e.status))return '連線或儲存服務暫時無法確認，原稿保留。請先核對資料，再重試。';}return fallback;}
+
+// Shared JSON-body adapter; preserve each feature's timeout and consumer cancellation.
+export function jsonBodyRequest<T>(path:string,method:string,body:unknown,timeout=15000,signal?:AbortSignal):Promise<T>{
+ return jsonRequest<T>(path,method,body===undefined?undefined:JSON.stringify(body),body===undefined?undefined:{'Content-Type':'application/json'},timeout,signal);
+}

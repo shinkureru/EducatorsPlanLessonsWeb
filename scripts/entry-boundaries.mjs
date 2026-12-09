@@ -6,6 +6,10 @@ export function entryModules(bundle,roots=Object.entries(bundle).filter(([,c])=>
  return [...modules].sort();
 }
 export function assertEntryBoundaries(bundle){
+ // No rendered Worker route/SQL module in any browser chunk, including backup.
+ const browserRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk').map(([file])=>file);
+ const workerLeaks=entryModules(bundle,browserRoots).filter(id=>/\/worker\/(?:lessons|resources|planner)\.mjs$/.test(id));
+ if(workerLeaks.length)throw Error('Worker route module leaked into browser bundle: '+workerLeaks.join(', '));
  const forbidden=/\/src\/(?:plannerApi|lessonApi|resourceApi|workspaceApi|demoSamples|Planner|LessonLibrary|ResourceLibrary|CloudNote)\.(?:ts|tsx)$/;
  const violations=entryModules(bundle).filter(id=>forbidden.test(id));
  if(violations.length)throw Error('Feature implementation leaked into static entry: '+violations.map(x=>x.split('/src/').at(-1)).join(', '));

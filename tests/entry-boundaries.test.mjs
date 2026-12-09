@@ -47,3 +47,10 @@ test('notes cannot acquire document-only reader frames through shared collection
  assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
  bundle['shared.js'].imports=['reader.js'];assert.throws(()=>assertEntryBoundaries(bundle),/note list/);
 });
+
+
+test('backup may import pure shared validators but never Worker route implementations',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['backup.js']),'backup.js':chunk(module('/repo/src/BackupPanel.tsx'),['validate.js']),'validate.js':chunk(module('/repo/src/lib/documentValidation.mjs'))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ for(const name of ['lessons','resources','planner']){bundle['validate.js'].modules=module('/repo/worker/'+name+'.mjs');assert.throws(()=>assertEntryBoundaries(bundle),/Worker route module leaked/);}
+});

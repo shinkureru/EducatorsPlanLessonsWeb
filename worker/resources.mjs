@@ -2,9 +2,10 @@ import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
 import {ATTACHMENT_LIMITS,activeAttachmentExtension,validAttachmentName} from '../src/lib/attachmentPolicy.mjs';
 import {validExactTag} from '../src/lib/tags.mjs';
 import {exactTagSQL} from './tags.mjs';
-const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import {ID,RESOURCE_FIELDS,validRevision as rev,validResource,safeURL} from '../src/lib/documentValidation.mjs';
+import {detectType} from '../src/lib/attachmentSignature.mjs';
+export {validResource,safeURL,detectType};
 const MAX_FILE=ATTACHMENT_LIMITS.fileBytes, QUOTA=ATTACHMENT_LIMITS.ownerBytes, enc=new TextEncoder();
-const limits={title_md:512,body_md:262144,category_md:512,tags_md:2048};
 const columns='id,kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id,revision,created_at,updated_at';
 const fileCols='id,filename,media_type,size_bytes,state,created_at';
 const json=(x,s=200)=>Response.json(x,{status:s}),err=(s,error)=>json({error},s);
@@ -16,13 +17,6 @@ export async function read(req,max){
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>max){await reader.cancel();return null;}parts.push(value);}const out=new Uint8Array(n);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}catch{return null;}finally{reader.releaseLock();}
 }
 async function readJSON(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return null;const b=await read(req,1600000);try{return b?JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b)):null;}catch{return null;}}
-const rev=v=>Number.isSafeInteger(v)&&v>=1&&v<2147483647;
-export function safeURL(v){if(v==='')return true;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&v.length<=2048;}catch{return false;}}
-export function validResource(v,create){
- if(!v||typeof v!=='object'||Array.isArray(v))return false;
- const keys=[...Object.keys(limits),'kind','url','favorite','lesson_id',create?'id':'revision'];
- return Object.keys(v).length===keys.length&&Object.keys(v).every(k=>keys.includes(k))&&(create?typeof v.id==='string'&&ID.test(v.id):rev(v.revision))&&['material','film'].includes(v.kind)&&typeof v.url==='string'&&safeURL(v.url)&&[0,1].includes(v.favorite)&&(v.lesson_id===null||typeof v.lesson_id==='string'&&ID.test(v.lesson_id))&&Object.entries(limits).every(([k,m])=>typeof v[k]==='string'&&!v[k].includes('\u0000')&&enc.encode(v[k]).length<=m)&&!!v.title_md.trim();
-}
 const owned=(db,id,owner)=>first(db,'SELECT '+columns+' FROM resources WHERE id=? AND owner_id=?',id,owner);
 export async function handleResources(req,db,owner){
  const u=new URL(req.url),match=u.pathname.match(/^\/api\/resources\/([^/]+)$/),id=match?.[1];
@@ -39,7 +33,7 @@ export async function handleResources(req,db,owner){
   if(v.lesson_id&&!await first(db,'SELECT id FROM lessons WHERE id=? AND owner_id=?',v.lesson_id,owner))return err(404,'lesson_not_found');
   if(create){
    const old=await owned(db,v.id,owner);
-   if(old)return [...Object.keys(limits),'kind','url','favorite','lesson_id'].every(k=>old[k]===v[k])?json({resource:old}):err(409,'revision_conflict');
+   if(old)return RESOURCE_FIELDS.every(k=>old[k]===v[k])?json({resource:old}):err(409,'revision_conflict');
    const r=await first(db,'INSERT OR IGNORE INTO resources(id,owner_id,kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM resources WHERE owner_id=?)<500 AND (? IS NULL OR EXISTS(SELECT 1 FROM lessons WHERE id=? AND owner_id=?)) RETURNING '+columns,v.id,owner,v.kind,v.title_md,v.body_md,v.category_md,v.tags_md,v.url,v.favorite,v.lesson_id,owner,v.lesson_id,v.lesson_id,owner);
    return r?json({resource:r},201):err(409,'create_conflict_or_limit');
   }
@@ -52,14 +46,6 @@ export async function handleResources(req,db,owner){
   return r?json({deleted:true}):await owned(db,id,owner)?err(409,'attachments_or_revision_conflict'):err(404,'not_found');
  }
  return err(405,'method_not_allowed');
-}
-export function detectType(b){
- const starts=(a)=>a.every((x,i)=>b[i]===x);
- if(b.length>=8&&starts([137,80,78,71,13,10,26,10]))return 'image/png';
- if(b.length>=4&&starts([255,216,255])&&b[b.length-2]===255&&b[b.length-1]===217)return 'image/jpeg';
- if(b.length>=16&&starts([82,73,70,70])&&[87,69,66,80].every((x,i)=>b[i+8]===x))return 'image/webp';
- if(b.length>=8&&starts([37,80,68,70,45]))return 'application/pdf';
- return '';
 }
 function filename(raw,extension){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();const normalized=(stem||'attachment')+'.'+extension;return validAttachmentName(normalized)?normalized:null;}
 export async function handleFiles(req,db,bucket,owner,policy=null){return fileHandler(req,db,bucket,owner,policy);}

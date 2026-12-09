@@ -1,16 +1,12 @@
 import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE,isActiveAttachmentType,validAttachmentName} from './attachmentPolicy.mjs';
-import {validPayload} from '../../worker/lessons.mjs';
-import {validResource,detectType} from '../../worker/resources.mjs';
-import {validEntry} from '../../worker/planner.mjs';
+import {ID,PLANNER_KINDS as kinds,TEXT_LIMITS,RESOURCE_FIELDS,PLANNER_FIELDS,validRevision as revision,validText,validPayload,validResource,validEntry} from './documentValidation.mjs';
+import {detectType} from './attachmentSignature.mjs';
 import {validCategoryList,validCategoryUpdate,CATEGORY_LIMIT} from './categories.mjs';
-const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const kinds=['calendar','template','worksheet','idea','reflection'],enc=new TextEncoder();
 const fail=()=>{throw Error('invalid_backup_manifest');};
 const keys=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
-const textKeys=['id','title_md','body_md','category_md','tags_md','revision'];
-const resKeys=[...textKeys,'kind','url','favorite','lesson_id'];
-const planKeys=[...textKeys,'kind','scheduled_date','start_time','end_time','status','lesson_id'];
-const revision=n=>Number.isSafeInteger(n)&&n>=1&&n<2147483647;
+const textKeys=['id',...Object.keys(TEXT_LIMITS),'revision'];
+const resKeys=['id',...RESOURCE_FIELDS,'revision'];
+const planKeys=['id',...PLANNER_FIELDS,'revision'];
 function validateRows(rows,fields,validator,max){
  if(!Array.isArray(rows)||rows.length>max)fail();const ids=new Set();
  for(const r of rows){if(!keys(r,fields)||!revision(r.revision)||typeof r.id!=='string'||ids.has(r.id.toLowerCase()))fail();const {revision:_,...create}=r;if(!validator(create))fail();ids.add(r.id.toLowerCase());}
@@ -34,9 +30,9 @@ async function validateManifest(m,zip,validatePptx){
  for(const k of kinds)if(m.planner.filter(x=>x.kind===k).length>500)fail();
  for(const r of [...m.resources,...m.planner])if(r.lesson_id!==null&&!lessons.has(r.lesson_id.toLowerCase()))fail();
  if(!Array.isArray(m.notes)||m.notes.length>2)fail();const slots=new Set();
- for(const n of m.notes){if(!keys(n,['slot','body_md'])||!['home','focus'].includes(n.slot)||slots.has(n.slot)||typeof n.body_md!=='string'||n.body_md.includes('\u0000')||enc.encode(n.body_md).length>262144)fail();slots.add(n.slot);}
+ for(const n of m.notes){if(!keys(n,['slot','body_md'])||!['home','focus'].includes(n.slot)||slots.has(n.slot)||!validText(n.body_md,TEXT_LIMITS.body_md))fail();slots.add(n.slot);}
  if(m.version>=3&&!validCategoryList(m.categories))fail();
- if(m.version>=2){if(m.notes.length!==0||!Array.isArray(m.history)||m.history.length>500)fail();const ids=new Set();const date=v=>typeof v==='string'&&v.length<=32&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));for(const n of m.history){if(!keys(n,['id','slot','body_md','revision','created_at','updated_at'])||typeof n.id!=='string'||!ID.test(n.id)||ids.has(n.id.toLowerCase())||!['home','focus'].includes(n.slot)||typeof n.body_md!=='string'||!n.body_md.trim()||n.body_md.includes('\u0000')||enc.encode(n.body_md).length>262144||!revision(n.revision)||!(n.created_at===null||date(n.created_at))||!date(n.updated_at))fail();ids.add(n.id.toLowerCase());}}
+ if(m.version>=2){if(m.notes.length!==0||!Array.isArray(m.history)||m.history.length>500)fail();const ids=new Set();const date=v=>typeof v==='string'&&v.length<=32&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));for(const n of m.history){if(!keys(n,['id','slot','body_md','revision','created_at','updated_at'])||typeof n.id!=='string'||!ID.test(n.id)||ids.has(n.id.toLowerCase())||!['home','focus'].includes(n.slot)||!validText(n.body_md,TEXT_LIMITS.body_md)||!n.body_md.trim()||!revision(n.revision)||!(n.created_at===null||date(n.created_at))||!date(n.updated_at))fail();ids.add(n.id.toLowerCase());}}
  if(!Array.isArray(m.files)||m.files.length>ATTACHMENT_LIMITS.ownerFiles||zip.size!==m.files.length+1)fail();
  let size=0;const seen=new Set();
  for(const f of m.files){

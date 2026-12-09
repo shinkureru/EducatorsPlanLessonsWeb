@@ -119,6 +119,8 @@ jobs:
           node docs/spikes/check-local-attachment.mjs
       - name: Bundle synthetic React reader entry (not production)
         run: ./node_modules/.bin/esbuild docs/spikes/react-reader-entry.tsx --bundle --format=esm --platform=browser --jsx=automatic --define:process.env.NODE_ENV='"production"' --outfile=docs/spikes/vendor/react-reader.js
+      - name: Build standalone local synthetic preview
+        run: node docs/spikes/package-local-preview.mjs
       - name: Chromium synthetic PPTX playback
         run: node docs/spikes/pptx-browser-smoke.mjs
       - name: Chromium cross-site TLS and parent cookie isolation (local synthetic sites)
@@ -149,6 +151,13 @@ jobs:
         with:
           name: pptx-staging-synthetic-fixtures
           path: docs/spikes/evidence/staging-fixtures/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve runnable local synthetic preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pptx-local-reader-preview
+          path: docs/spikes/evidence/local-preview/
           if-no-files-found: error
           retention-days: 14
       - name: Preserve synthetic screenshots

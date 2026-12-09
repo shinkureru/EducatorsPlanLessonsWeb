@@ -82,7 +82,7 @@ await new Promise(r=>untrusted.listen(0,'127.0.0.1',r));
 const untrustedOrigin='http://127.0.0.1:'+untrusted.address().port;
 const evidence=join(root,'evidence');mkdirSync(evidence,{recursive:true});
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let ws,seq=0;const pending=new Map(),external=[],errors=[],securityLogs=[];
+let preview,ws,seq=0;const pending=new Map(),external=[],errors=[],securityLogs=[];
 const until=async(f,ms=30000,label='browser condition')=>{const end=Date.now()+ms;while(Date.now()<end){if(await f())return;await new Promise(r=>setTimeout(r,100));}throw Error('browser timeout: '+label);};
 try{
  const portFile=join(profile,'DevToolsActivePort');await until(()=>existsSync(portFile));
@@ -90,7 +90,7 @@ try{
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html'&&url!==untrustedOrigin+'/wrong-parent.html')external.push(url);}if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')securityLogs.push(m.params.entry.text);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='warning'&&['SYNTHETIC_CHILD_FAILURE','SYNTHETIC_READER_FAILURE'].includes(m.params.args[0]?.value))console.log('READER_PHASE',m.params.args[0].value,m.params.args[1]?.value);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const url=m.params.request.url;if(/^https?:/.test(url)&&!url.startsWith(origin+'/')&&url!==rendererOrigin+'/renderer.html'&&url!==untrustedOrigin+'/wrong-parent.html'&&!(preview&&[preview.parentOrigin+'/',preview.parentOrigin+'/vendor/react-reader.js',preview.parentOrigin+'/vendor/react-reader.css',...longNames.map(n=>preview.parentOrigin+'/fixtures/'+n+'.pptx'),preview.rendererOrigin+'/renderer.html'].includes(url)))external.push(url);}if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')securityLogs.push(m.params.entry.text);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='warning'&&['SYNTHETIC_CHILD_FAILURE','SYNTHETIC_READER_FAILURE'].includes(m.params.args[0]?.value))console.log('READER_PHASE',m.params.args[0].value,m.params.args[1]?.value);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result);}};
  const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const capture=async(name)=>{const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(evidence,name+'.png'),Buffer.from(result.data,'base64'));};
@@ -467,5 +467,26 @@ try{
  console.log('CROSS_ORIGIN_PPTX passed: separate localhost origins, bound parent, opaque sandbox, no network probes, two viewports');
  assert.equal(requests.some(u=>u.includes('synthetic-network-probe')),false,'blocked fetch never reaches server');
  console.log('ISOLATED_PPTX passed: opaque frame, blocked parent/storage/cookie/network, desktop/mobile navigation and repeated open/close');
+ // Exercise the exact downloadable artifact, not just a second mock fixture server.
+ const local=await import('./evidence/local-preview/start.mjs');preview=await local.startPreview();
+ const parent=preview.parentOrigin,child=preview.rendererOrigin;
+ for(const path of ['/manifest.json','/headers.json','/start.mjs','/fixtures/zh-teaching.pptx','/fixtures/candidate-long-wide.pptx?x=1','/api/session','/vendor/isolated-child.js'])assert.equal((await fetch(parent+path)).status,404);
+ assert.equal((await fetch(parent+'/',{method:'POST',body:'synthetic'})).status,405);
+ assert.equal((await fetch(child+'/')).status,404);
+ const isolated=await fetch(child+'/renderer.html');assert.equal(isolated.status,200);assert.ok(isolated.headers.get('content-security-policy').includes('; frame-ancestors '+parent+'; sandbox allow-scripts'));assert.equal(isolated.headers.get('set-cookie'),null);await isolated.arrayBuffer();
+ for(const [width,height,button] of [[1280,800,'#open-wide'],[390,844,'#open-classic']]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:width<600});
+  await cdp('Page.navigate',{url:parent+'/'});
+  await until(()=>ev("location.origin==="+JSON.stringify(parent)+"&&!!document.querySelector('#open-wide')"));
+  const activate=width<600?tapAt:clickAt;
+  const ready=page=>ev("document.querySelector('.synthetic-reader-page')?.textContent==="+JSON.stringify(page+' / 12')+"&&document.querySelector('.synthetic-reader-stage')?.dataset.pending==='false'&&document.querySelector('.synthetic-reader-stage')?.dataset.fits==='true'");
+  await activate(button);await until(()=>ready(1),15000,'pack load');
+  await activate('.synthetic-reader-page');await until(()=>ev("!!document.querySelector('[aria-label=\"跳至第 12 頁\"]')"));
+  await activate('[aria-label="跳至第 12 頁"]');await until(()=>ready(12),3000,'pack last page');
+  await capture('local-preview-'+width);
+  await activate('[aria-label="關閉簡報"]');await until(()=>ev("!document.querySelector('iframe')&&!document.querySelector('.synthetic-reader')"));
+ }
+ console.log('LOCAL_PREVIEW_QA passed: exact packaged files, 1280/390, two fixed 12-slide decks, direct jump and close, forbidden routes/methods, synthetic only');
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
-}finally{ws?.close();chrome.kill();server.close();renderer.close();untrusted.close();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}
+}finally{ws?.close();chrome.kill();server.close();renderer.close();untrusted.close();await preview?.stop();await new Promise(r=>setTimeout(r,300));rmSync(profile,{recursive:true,force:true});}

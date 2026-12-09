@@ -62,3 +62,7 @@ main `41ebb63727ba6176c87ff7f06bb9996072caaae8`；PR 3f6adb3 Verify 48315321272/
 
 ### C2e.6 第二輪容量調整
 9d0e681 同SHA Verify 48328213111/PPTX 48328213071 雙綠（184/184、23/23、5/5、4/4+4/4）；Production/Demo/Staging lazy gzip104952/109736/108171，total203565/208142/206898，Demo餘264B，較#88 lazy +128B、total +131B，未達容量改善目標。原始共用清單使各功能靜態圖增加約163–215B（Demo），不宣稱性能改善。改用直接回傳載入/錯誤節點的共用函式，保留 React DOM、空狀態與請求；Demo三類資料搜尋與30筆分頁共用純函式，保留精確分類/標籤、收藏、日期、排序及私有API；簡報共用次要按鈕及投影片建構，去除冗餘SVG群組。新增Demo搜尋分頁測試；實際節省待新SHA量測。原預算與安全、唯讀、歷史契約不變，未自行Merge/deploy。
+
+
+### C2e.6 第三輪：公開 Demo 私有傳輸裁除
+`e4e60ba` 同SHA Verify 48330422829/job148397085525、PPTX 48330422843/job148397082891 雙綠（185/185、23/23、5/5、4/4+4/4）；三桌面及四觸控、八讀者、歷史/投影/PNG/no API、Staging dry run、audit 0 通過。Production/Demo/Staging lazy gzip104948/109653/108065，total203558/208061/206787；Demo餘347B，較#88 lazy+45B/total+50B，仍未達兩項下降。第三輪將公開 Pages 模式的 API read coordinator 建構與監聽、transport entry points 以編譯期條件排除，禁止 Demo 輸出任何 readCoordinator 模組；意外呼叫明確拒絕（原 sessionKey 亦拒絕 Demo 網路）。保留 Production/Staging/本機DEV 行為及測試；新增 Rollup 模組隔離正負測試。未提高預算、未把容量移往靜態素材、未減少功能；待同SHA雙CI與實際容量，不自行Merge/deploy。

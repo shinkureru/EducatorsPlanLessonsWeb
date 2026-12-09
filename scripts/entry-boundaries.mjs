@@ -5,10 +5,12 @@ export function entryModules(bundle,roots=Object.entries(bundle).filter(([,c])=>
  for(const file of roots)visit(file);
  return [...modules].sort();
 }
-export function assertEntryBoundaries(bundle){
+export function assertEntryBoundaries(bundle,mode='production'){
  // No rendered Worker route/SQL module in any browser chunk, including backup.
  const browserRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk').map(([file])=>file);
- const workerLeaks=entryModules(bundle,browserRoots).filter(id=>/\/worker\/(?:lessons|resources|planner)\.mjs$/.test(id));
+ const browserModules=entryModules(bundle,browserRoots);
+ if(mode==='demo'&&browserModules.some(id=>id.endsWith('/src/lib/readCoordinator.mjs')))throw Error('Private API read coordinator leaked into public Demo');
+ const workerLeaks=browserModules.filter(id=>/\/worker\/(?:lessons|resources|planner)\.mjs$/.test(id));
  if(workerLeaks.length)throw Error('Worker route module leaked into browser bundle: '+workerLeaks.join(', '));
  const forbidden=/\/src\/(?:plannerApi|lessonApi|resourceApi|workspaceApi|demoSamples|Planner|LessonLibrary|ResourceLibrary|CloudNote)\.(?:ts|tsx)$/;
  const violations=entryModules(bundle).filter(id=>forbidden.test(id));

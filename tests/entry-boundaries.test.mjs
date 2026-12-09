@@ -54,3 +54,11 @@ test('backup may import pure shared validators but never Worker route implementa
  assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
  for(const name of ['lessons','resources','planner']){bundle['validate.js'].modules=module('/repo/worker/'+name+'.mjs');assert.throws(()=>assertEntryBoundaries(bundle),/Worker route module leaked/);}
 });
+
+
+test('public Demo cannot emit private API cache/retry coordinator, even in a lazy chunk',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['api.js']),'api.js':chunk(module('/repo/src/lib/readCoordinator.mjs'))};
+ assert.throws(()=>assertEntryBoundaries(bundle,'demo'),/Private API read coordinator/);
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'production'));assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'staging'));
+ bundle['api.js'].modules=module('/repo/src/lib/readCoordinator.mjs',0);assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'demo'));
+});

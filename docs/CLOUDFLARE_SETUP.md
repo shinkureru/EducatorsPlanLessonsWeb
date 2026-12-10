@@ -1,4 +1,6 @@
-# Cloudflare 全雲端架設指南 · v0.6.1
+# Cloudflare 全雲端架設指南（歷史 v0.6.1，交付入口已更新）
+
+**目前不要直接執行正式部署。** 依 [v1.0 交付清單](V1_RELEASE_CHECKLIST.md) 先完成 [獨立 Staging](STAGING_SETUP.md) 與真實驗收。以下保留原架設背景與正式流程；既有資源現況、帳號、成本及權限均需由使用者核對。
 
 本版採 GitHub Actions 手動部署，不須本機 Node、Git、VS Code、Wrangler login 或 GitHub Pages。使用者已建立 Cloudflare 帳號、Workers 子網域 shinkureru、Zero Trust Free（patient-dream-b19d）、D1 lesson-studio-db、私人 R2 lesson-studio-files。不要重複建立或修改原有 Warframe Worker。Email 驗證與 2FA 尚待使用者確認。R2 Standard 超額可能收費；設定帳單提醒而非假設硬上限。
 
@@ -50,8 +52,8 @@ Cloudflare Workers & Pages > lesson-studio > Settings > Variables and Secrets > 
 
 ## 7. 真實環境驗收（正式教材之前）
 - 無痕瀏覽器未登入測首頁、/api/session、/api/health、/api/inventory、靜態資源與附件；不得返回私人資料。確認未授權 Google 帳號無法登入。
-- 允許帳號登入後 /api/session 應返回 authenticated:true, version:0.6.1；/api/health 應返回 database:ready,storage:ready（schema 5）。
-- 用兩個允許帳號驗證資料互相隔離；新增虛構教案、更新、跨裝置衝突、附件上傳/下載/刪除、課程/範本、筆記、ZIP 備份/副本還原、列印、手機/桌機。健康檢查不等於完整驗收。
+- 允許帳號登入後 /api/session 應返回 authenticated:true，version 與部署的 package.json 相同（不記錄 accountKey）；/api/health 應返回 database:ready,storage:ready（現行 schema 7）。
+- 用兩個允許帳號驗證資料互相隔離；新增虛構教案、更新、跨裝置衝突、附件上傳/下載/刪除、課程/範本、筆記、ZIP 備份/副本還原（見 [備份與復原](BACKUP_RECOVERY.md)）、列印、手機/桌機。健康檢查不等於完整驗收。
 - 正常版本更新：review PR / CI / Merge -> 手動 production workflow；資料庫變更前備份。若 deploy 後 smoke 失敗，檢查遠端實際部署與 Access，不假定自動 rollback。未完成驗收不得放正式教材。
 - 憑證疑似外洩：撤銷 token，重新產生並更新 Environment Secret。GitHub 環境限制不是防範惡意 main 程式碼的萬靈丹，必須審查每個 PR，尤其 workflow/scripts/package lock。
 

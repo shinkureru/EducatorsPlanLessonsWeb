@@ -9,15 +9,19 @@ import type {Inventory} from './workspaceApi';
 import {exportBackup,inspectBackup,restoreBackup,downloadBlob,ZIP_LIMIT} from './backup';
 import type {Checked} from './backup';
 const mib=(n:number)=>(n/1024/1024).toFixed(2)+' MiB';
+// 工作台備份介面；匯入與匯出只處理已儲存資料，不保存登入憑證或草稿。
 export default function BackupPanel({active,notify}:{active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();
  const [i,setI]=useState<Inventory|null>(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[checked,setChecked]=useState<Checked|null>(null),[log,setLog]=useState<string[]>([]);
  const [inventoryBusy,setInventoryBusy]=useState(false);
  const picker=useRef<HTMLInputElement>(null),lock=useRef(false);
+ // 只在已授權環境讀取庫存；公開 Demo 不呼叫私人 API。
  async function load(){if(import.meta.env.DEV||import.meta.env.MODE==='demo')return;setInventoryBusy(true);try{setI(await workspaceApi.inventory());}catch{setError('無法確認雲端容量，請重新讀取。');}finally{setInventoryBusy(false);}}
  useEffect(()=>{if(active&&!demo&&!lock.current)void load();},[active]);
  useEffect(()=>{if(!busy)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[busy]);
+ // 單次操作鎖與離頁保護；失敗保留已確認紀錄，避免盲目重送造成重複副本。
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setStatus('處理中…');try{await fn();}catch(e){const code=e instanceof Error?e.message:'';setError(code==='pptx_restore_disabled'?'PPTX 還原尚未啟用，未寫入。':code==='pptx_backup_disabled'?'PPTX 原檔無法讀取，未備份。':code==='restore_category_quota'?'分類超過100個，未寫入。請先調整。':code==='restore_quota'?'還原超過容量或筆數，未寫入。':code==='workspace_changed'?'資料已變更，未備份。請停止其他裝置編輯再試。':code==='incomplete_attachments'?'有未完成或失敗的附件，請先處理。':'操作未確認。請檢查網路、格式、附件與容量；可能已部分還原，先核對紀錄，勿直接重跑。');}finally{lock.current=false;setBusy(false);setStatus('');}}
+ // 選檔僅驗證，尚未還原；另經使用者確認才開始寫入。
  async function pick(f:File){setChecked(null);setLog([]);await run(async()=>{if(f.size>ZIP_LIMIT)throw Error('archive_limit');setChecked(await inspectBackup(f,setStatus));});}
  async function restore(){if(!checked||lock.current||!await ask({title:'匯入備份？',message:checked.manifest.version>=3?'合併分類（保留原有、同名去重）後新增副本，不覆蓋文章。中斷可能留下分類或部分副本。':'新增副本，不覆蓋資料；中斷可能留下部分副本。',confirmLabel:'開始匯入'}))return;const source=checked;setChecked(null);setLog([]);await run(async()=>{const n=await restoreBackup(source,setStatus,s=>setLog(old=>[...old,s]));notify('已還原 '+n+' 項');await load();});}
  const bytes=i?.files.reduce((a,f)=>a+f.size_bytes,0)||0;

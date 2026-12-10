@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.10.26（候選） · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.10.27（候選，v1.0 交付準備） · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -122,6 +122,9 @@ Markdown 生命週期：編輯器預覽使用 React Activity，背景隱藏與�
 
 共用清單、閱讀器與設定採內容優先的緊湊版面：保留自然文件捲動、可讀字級、觸控尺寸及操作功能，避免重複頁首與空狀態浪費首屏。
 
+
+## v1.0 交付入口（尚未正式上線）
+[交付驗收清單](docs/V1_RELEASE_CHECKLIST.md) · [教師操作指南](docs/USER_GUIDE.md) · [備份與復原指南](docs/BACKUP_RECOVERY.md) · [Staging 前置準備](docs/STAGING_SETUP.md) · [交付 Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100)。公開 Demo 與合成 CI 不等於真實雲端驗收；未核准不得部署。後續以交付與使用回饋為主，保留容量和安全門檻。
 
 ## 開發與版本紀錄
 [繁體中文開發規範](AGENTS.md) · [各版本變更](CHANGELOG.md) · [工程治理 #91](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/91) · [資產管理 #92](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/92)。大項用 Issue，小項用留言，PR 保留程式碼審查；版本候選不代表已發布。

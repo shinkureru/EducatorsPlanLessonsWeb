@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {makeStagingConfig} from './staging-config.mjs';
 
-/** All remote calls are GET, with fixed destinations, no redirects or body logging. */
+/** 遠端檢查僅使用 GET、固定目的地、禁止重新導向，不記錄回應正文。 */
 export async function checkStaging(cfg,env,fetcher=fetch,report=()=>{}){
  const expected=makeStagingConfig(env);
  if(JSON.stringify(cfg)!==JSON.stringify(expected))throw Error('Unexpected staging configuration');
@@ -15,6 +15,7 @@ export async function checkStaging(cfg,env,fetcher=fetch,report=()=>{}){
   if(d?.success!==true)throw Error(stage+': API rejected request');
   return d.result;
  }
+ // 核對 D1 ID/名稱及 R2 公開網域；無寫入或建立資源。
  const db=await get('D1','/d1/database/'+cfg.d1_databases[0].database_id);
  if(db?.name!=='lesson-studio-staging-db'||typeof db?.uuid!=='string'||db.uuid.toLowerCase()!==cfg.d1_databases[0].database_id.toLowerCase())throw Error('D1 staging name/ID mismatch');
  report('D1: staging name and ID verified');
@@ -25,6 +26,7 @@ export async function checkStaging(cfg,env,fetcher=fetch,report=()=>{}){
  const custom=await get('R2 custom domains',bucket+'/domains/custom');
  if(!Array.isArray(custom?.domains)||custom.domains.length!==0)throw Error('R2 custom domains: must be empty');
  report('R2: no custom domains');
+ // 啟用登入時核對 Access 目的地/AUD 及 Secret metadata；不宣稱政策與密鑰值已驗證。
  if(env.STAGING_MODE==='staging'){
   const app=await get('Access application','/access/apps/'+env.STAGING_ACCESS_APP_ID);
   const host=new URL(cfg.vars.APP_ORIGIN).hostname;

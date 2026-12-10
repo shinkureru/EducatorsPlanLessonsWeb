@@ -1,3 +1,4 @@
+import CollectionRow from './components/CollectionRow';
 import './collection-density.css';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
 import CollectionState,{collectionFeedback} from './CollectionState';
@@ -22,7 +23,7 @@ const empty=(slot:Slot):HistoryNote=>({id:crypto.randomUUID(),slot,body_md:'',re
 // Keep metadata formatting and the row subtree independent of draft/search-input renders.
 const NoteRows=memo(function NoteRows({rows,selectedId,busy,loading,onOpen}:{rows:HistorySummary[];selectedId?:string;busy:boolean;loading:boolean;onOpen:(id:string)=>Promise<void>}){
  const display=useMemo(()=>rows.map(n=>({id:n.id,title:headline(n.excerpt),source:n.slot==='home'?'隨手記':'快速筆記',created:time(n.created_at),excerpt:n.excerpt})),[rows]);
- return <div className="note-rows" aria-busy={loading}>{display.map(n=><button className={'lesson-row '+(selectedId===n.id?'selected':'')} aria-pressed={selectedId===n.id} key={n.id} data-record-id={n.id} disabled={busy} onClick={()=>void onOpen(n.id)}><StickyNote size={18}/><span className="lesson-row-text"><span className="row-title">{n.title}</span><small>{n.source} · {n.created}</small><small className="note-excerpt">{n.excerpt}</small></span></button>)}</div>;
+ return <div className="note-rows" aria-busy={loading}>{display.map(n=><CollectionRow key={n.id} id={n.id} selected={selectedId===n.id} busy={busy} open={onOpen} icon={<StickyNote size={18}/>} title={n.title} detail={n.source+' · '+n.created} excerpt={n.excerpt}/>)}</div>;
 });
 export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
@@ -41,13 +42,12 @@ export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:st
  async function save(){if(!draft||!draft.body_md.trim()){setError('請先輸入筆記內容。');return;}await run(async()=>{const n=draft.revision?await workspaceApi.updateHistory(draft):await workspaceApi.createHistory({id:draft.id,slot:draft.slot,body_md:draft.body_md});setSelected(n);setDraft(null);setDirty(false);setQuery('');setInput('');setPage(1);if(slot==='home')setFilter('');changed();notify('筆記已儲存，可在歷史紀錄查看');});}
  async function remove(){if(!selected||!await ask(deletion('這筆筆記將永久刪除，且無法復原。')))return;await run(async()=>{await workspaceApi.removeHistory(selected);setSelected(null);changed();notify('筆記已刪除');});}
  function backToList(){if(lock.current||draft)return;setSelected(null);setError('');}
- // Reset the reader on departure, but preserve in-progress modal drafts and filters.
  // 共用離頁清理流程；各庫仍負責清除自己的資料及附件。
  useResetReaderOnDeparture(active,draft,busy,opening,()=>{setSelected(null);setError('');});
  const reading=opening||!!selected;const rememberList=useReadingNavigation(active,reading);
  const open=useCallback(async(id:string)=>{if(lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>setSelected(await workspaceApi.getHistory(id)));}finally{setOpening(false);}},[rememberList,run]);
  return <section data-reading={reading} className={'cloud-note note-history '+(slot==='focus'?'note-compact':'')} aria-label={label}>
- {/* Keep parent state and editor mounted; inactive collection DOM does not need to exist. */}
+ {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}
  {active&&<div className="glass-section collection-list note-collection" hidden={reading}><div className="note-history-head"><button className="primary" disabled={busy} onClick={()=>create()}><Plus size={17}/>新增筆記</button>{slot==='home'&&<button className="secondary" disabled={busy} onClick={()=>create('focus')}><Plus size={17}/>新增快速筆記</button>}<button className="icon" aria-label="重新載入筆記" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></div>
  <div className="section-heading"><h3>歷史紀錄</h3><span>每次新增獨立保存</span></div>
  <div className="note-query-tools"><form className="note-search" onSubmit={e=>{e.preventDefault();setQuery(input.trim());setPage(1);}}><label className="search-field"><Search size={16}/><input aria-label={label+'搜尋'} maxLength={80} placeholder="搜尋筆記內容…" value={input} onChange={e=>setInput(e.target.value)}/></label><button className="secondary">搜尋</button></form>

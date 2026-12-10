@@ -41,10 +41,17 @@ for(const name of ['notes','lessons','resources','planner']){
  featureReport[name]={js:sizes(extraJS),css:sizes(extraCSS),jsChunks:extraJS.size,cssChunks:extraCSS.size};
 }
 console.log('FEATURE_BUILD_METRICS '+JSON.stringify(featureReport));
-// Track total transferred JS/CSS as well as lazy budgets so a shift to entry
-// cannot masquerade as a size reduction. Report only build asset names/sizes.
+// 同時核對總傳輸量與 lazy 預算，防止將程式搬至入口冒充節省。
 const totalJS=sizes(new Set([...js,...lazyJS])),totalCSS=sizes(new Set([...css,...lazyCSS]));
 const largestLazyJS=lazyJS.map(file=>({file,...sizes([file])})).sort((a,b)=>b.gzip-a.gzip||a.file.localeCompare(b.file)).slice(0,12);
+// 模組長度只用於定位；gzip 必須以完整輸出 chunk 實測，不能將模組估計相加當作壓縮量。
+const moduleGraph=JSON.parse(readFileSync(new URL('.vite/module-graph.json',root),'utf8'));
+const packageChunks=new Map();
+for(const chunk of moduleGraph){
+ for(const g of chunk.groups){if(g.group.startsWith('src/')||g.group==='(virtual/other)')continue;const prior=packageChunks.get(g.group)||{package:g.group,renderedBytes:0,chunks:[]};prior.renderedBytes+=g.renderedBytes;prior.chunks.push(chunk.file);packageChunks.set(g.group,prior);}
+}
+const largestPackages=[...packageChunks.values()].sort((a,b)=>b.renderedBytes-a.renderedBytes||a.package.localeCompare(b.package)).slice(0,20);
+console.log('BUNDLE_MODULE_GRAPH '+JSON.stringify({chunks:moduleGraph.map(c=>({...c,...sizes([c.file]),groups:c.groups.slice(0,8)})),largestPackages}));
 const figureSizes=sizes(figures.map(n=>'assets/'+n));
 if(figureSizes.raw>8192||figureSizes.gzip>4096)throw Error('Static demo figure budget exceeded');
 console.log('DEMO_STATIC_ASSET_DETAIL '+JSON.stringify({figures:figureSizes,count:figures.length,totalJSAndFigures:{raw:totalJS.raw+figureSizes.raw,gzip:totalJS.gzip+figureSizes.gzip}}));

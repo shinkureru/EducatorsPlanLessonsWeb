@@ -7,6 +7,7 @@ import {useNavSpotlight,animatePage,revealTheme,useNavSelection} from './motion'
 import ChunkBoundary from './ChunkBoundary';
 import {Skeleton} from './LoadingFeedback';
 import {publicDemo,staging} from './demoMode';
+// 依路由延遲載入各功能，避免首頁下載整站編輯器。
 const StagingMetrics=lazy(()=>import('./StagingMetrics'));
 const AnalyticsHome=lazy(()=>import('./features/analytics/AnalyticsHome'));
 import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
@@ -23,6 +24,7 @@ import ConnectionBanner from './ConnectionBanner';
 import {useCloudStatus} from './useCloudStatus';
 import {clamp} from './lib/policy.mjs';
 
+// 導覽與頁面標題的共用來源；簡報庫沿用教材元件，不建立另一套資料。
 const pages=[
  {path:'/',label:'備課分析',en:'Insights',Icon:LayoutGrid,desc:'掌握累積內容、準備方向與值得補充的素材'},
  {path:'/lessons',label:'教案規劃',en:'Lessons',Icon:BookOpen,desc:'整理教學目標與課堂流程'},
@@ -47,6 +49,7 @@ function AnalyticsEntry({kind,onCategory,onCourse,onTopic}:{kind:ReturnType<type
 }
 function readPref(key:string,fallback:string){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function writePref(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* appearance remains in memory */}}
+// 工作台外殼：負責路由、導覽、主題與跨頁捷徑，不直接管理教材內容。
 export default function App(){
  const cloud=useCloudStatus();
  const [theme,setTheme]=useState(()=>(document.documentElement.dataset.themeBoot==='true'?document.documentElement.dataset.theme:readPref('lesson-theme','light'))==='dark'?'dark':'light');
@@ -74,6 +77,7 @@ export default function App(){
  const [courseScope,setCourseScope]=useState<CourseScope|null>(null);
  const openCourse=useCallback((scope:CourseScope)=>{setCourseScope(scope);navigate('/calendar');},[navigate]);
  const clearCourse=useCallback(()=>setCourseScope(null),[]);
+ // 關聯建立請求只在目標頁有效，帳號狀態不允許時立即取消。
  const [linkedCreate,setLinkedCreate]=useState<LinkedCreate|null>(null);
  const canLink=cloud.kind==='ready'||cloud.kind==='demo';
  const openLinkedCreate=useCallback((path:LinkedCreate['path'],lessonId:string)=>{if(!canLink)return;setLinkedCreate({path,lessonId});navigate(path);},[navigate,canLink]);
@@ -83,6 +87,7 @@ export default function App(){
  useEffect(()=>{if(page.path!=='/calendar'||cloud.kind==='changed')setCourseScope(null);},[page.path,cloud.kind]);
  useEffect(()=>{setCategoryScope(s=>s&&(s.path!==page.path||cloud.kind==='changed')?null:s);},[page.path,cloud.kind]);
  const scopeFor=(path:string)=>page.path===path&&categoryScope?.path===path?categoryScope.category:null;
+ // 已造訪的頁面保持掛載以保留草稿；隱藏頁由 active 暫停讀取與監聽。
  const [visited,setVisited]=useState(()=>new Set([page.path]));
  const seen=(path:string)=>path===page.path||visited.has(path);
  useEffect(()=>{setVisited(old=>old.has(page.path)?old:new Set([...old,page.path]));},[page.path]);
@@ -104,6 +109,7 @@ export default function App(){
  useEffect(()=>{const timer=setTimeout(()=>writePref('lesson-left',String(left)),180);return()=>clearTimeout(timer);},[left]);
  useEffect(()=>()=>clearTimeout(toastTimer.current),[]);
  const notify=useCallback((msg:string,kind:'success'|'error'|'info'='success')=>{window.dispatchEvent(new CustomEvent('lesson:notice',{detail:{msg,kind}}));setToastKind(kind);setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3200);},[]);
+ // 拖曳側欄寬度：用指標捕獲與逐幀更新，結束時解除所有監聽。
  function resize(e:PointerEvent<HTMLDivElement>){if(e.button!==0||collapsed)return;const el=e.currentTarget,workspace=el.closest<HTMLElement>('.workspace');el.setPointerCapture(e.pointerId);workspace?.setAttribute('data-resizing','true');const start=e.clientX,base=left;let frame=0,next=left;const move=(ev:globalThis.PointerEvent)=>{next=clamp(base+ev.clientX-start,184,310);if(!frame)frame=requestAnimationFrame(()=>{frame=0;setLeft(next);});};const end=()=>{if(frame)cancelAnimationFrame(frame);setLeft(next);workspace?.removeAttribute('data-resizing');el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);el.removeEventListener('lostpointercapture',end);};el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);}
  function keyboard(e:KeyboardEvent<HTMLDivElement>){if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const d=e.key==='ArrowRight'?12:-12;setLeft(v=>clamp(v+d,184,310));}
  const mobileLinks=[{...pages[0],short:'分析'},{...pages[1],short:'教案'},{...pages[2],short:'課程'},{...pages[3],short:'教材'}];

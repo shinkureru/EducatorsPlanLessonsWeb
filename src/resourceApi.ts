@@ -9,14 +9,17 @@ import {boundedImage,canPreview,dimensions} from './lib/imagePreview.mjs';
 import {demo,ApiError} from './lessonApi';
 import {publicDemo} from './demoMode';
 import {sampleLessonId,sampleResources} from './demoSamples';
+// 教材資料契約：簡報是 material 的精確標籤檢視，不新增資料種類。
 export type Kind='material'|'film';
 export type Resource={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;url:string;favorite:number;lesson_id:string|null;revision:number};
 export type ResourceSummary=Pick<Resource,'id'|'kind'|'title_md'|'category_md'|'tags_md'|'favorite'|'revision'>;
 export type Attachment={id:string;filename:string;media_type:string;size_bytes:number;state:string};
+// Demo 的資料與附件只存在目前文件記憶體中，重新整理即重置。
 const created=new Map<string,string>();
 const records=new Map<string,Resource>(),files=new Map<string,{resource:string;file:File;meta:Attachment}>();
 if(publicDemo)sampleResources.forEach((s,i)=>{const id='00000000-0000-4000-8000-00000000020'+(i+1);records.set(id,{id,kind:s.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n示範教材'+(s.kind==='material'?'\n簡報':''),url:'',favorite:i===0?1:0,lesson_id:sampleLessonId,revision:2});created.set(id,new Date().toISOString());});
 const seeded=new Map<string,Promise<void>>();
+// 虛構附件延遲產生，同一筆資料共用進行中的工作。
 async function seedAttachment(r:Resource){
  if(!publicDemo||!['00000000-0000-4000-8000-000000000201','00000000-0000-4000-8000-000000000202'].includes(r.id))return;
  let job=seeded.get(r.id);
@@ -28,17 +31,20 @@ function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<stri
 
 const j=<T>(p:string,m:string,b:unknown)=>jsonBodyRequest<T>('/api/resources'+p,m,b,45000);
 export type AttachmentCapabilities={pptxUpload:boolean;pptxDownload:boolean};
+// 以伺服器回傳能力控制原檔上傳與下載；未確認時不開放。
 export async function attachmentCapabilities():Promise<AttachmentCapabilities>{
  if(import.meta.env.DEV||import.meta.env.MODE==='demo')return {pptxUpload:false,pptxDownload:false};
  try{const c=await request<AttachmentCapabilities>('attachment-capabilities');return {pptxUpload:c.pptxUpload===true&&c.pptxDownload===true,pptxDownload:c.pptxDownload===true};}
  catch(e){if(e instanceof ApiError&&e.status===404)return {pptxUpload:false,pptxDownload:false};throw e;}
 }
+// 備份使用原始位元組預檢；不表示已授權私人簡報渲染。
 export async function verifyPptxForBackup(bytes:Uint8Array){
  if(import.meta.env.DEV||import.meta.env.MODE==='demo')throw new ApiError(415,'unsupported_file');
  const r=await request<{valid:boolean}>('pptx/preflight','POST',new Blob([new Uint8Array(bytes)],{type:PPTX_MEDIA_TYPE}),{'Content-Type':PPTX_MEDIA_TYPE});
  if(r.valid!==true)throw new ApiError(415,'pptx_unsupported');
 }
 /** Owner-scoped original read, shared by explicit downloads and ZIP export. Never renders. */
+// 驗證下載格式、長度、帳號狀態與取消訊號，不解析或渲染簡報。
 export async function readAttachmentOriginal(f:Attachment):Promise<Blob>{
  if(import.meta.env.DEV||import.meta.env.MODE==='demo'){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('attachment_size_mismatch');return item.file;}
  if(!canDownloadOriginal(f))throw Error('attachment_download_failed');
@@ -49,6 +55,7 @@ export async function readAttachmentOriginal(f:Attachment):Promise<Blob>{
  if(getConnection().kind!=='ready')throw Error('connection_unconfirmed');
  return blob;
 }
+// 各操作依建置環境選擇記憶體或正式 API；正式寫入沿用版本與權限檢查。
 export const resourceApi={
  async list(kind:Kind,q:string,favorite:boolean,page:number,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources'+exactListQuery({kind,q,favorite:favorite?'1':'0',page:String(page)},exactCategory,exactTag),'GET',undefined,undefined,signal);const r=[...records.values()].filter(x=>x.kind===kind&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},
  async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');await seedAttachment(r);return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
@@ -59,6 +66,7 @@ export const resourceApi={
  async previewBlob(f:Attachment,signal:AbortSignal):Promise<Blob>{if(!canPreview(f))throw Error('preview_unavailable');if(import.meta.env.DEV||import.meta.env.MODE==='demo'){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('missing');return item.file;}const r=await authenticatedFetch('/api/files/'+f.id,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});return boundedImage(r,f);},
  async download(f:Attachment){downloadBlob(await readAttachmentOriginal(f),f.filename);}
 };
+// 上傳前保留 PPTX/PDF 原始內容，圖片才按條件縮小及轉檔。
 export async function prepareImage(f:File,keep:boolean):Promise<File>{
  if(import.meta.env.MODE!=='demo'&&(f.type===PPTX_MEDIA_TYPE||/\.pptx$/i.test(f.name)&&(!f.type||f.type==='application/octet-stream'))){
   if(demo||!(await attachmentCapabilities()).pptxUpload||!/\.pptx$/i.test(f.name))throw new ApiError(415,'unsupported_file');
@@ -71,4 +79,5 @@ export async function prepareImage(f:File,keep:boolean):Promise<File>{
  if(keep)return f;
  const image=await createImageBitmap(f);try{if(image.width*image.height>40000000)throw new Error('image_too_large');const scale=Math.min(1,1920/Math.max(image.width,image.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw new Error('canvas');ctx.drawImage(image,0,0,canvas.width,canvas.height);const b=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',.86));return b&&b.type==='image/webp'&&b.size<f.size?new File([b],f.name.replace(/\.[^.]+$/,'')+'.webp',{type:b.type}):f;}finally{image.close();}
 }
+// 統計取自相同資料集合，不因簡報庫視圖而重複計數。
 export function demoResourceAnalytics(){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))throw Error('demo_only');return [...records.values()].map(r=>({kind:r.kind,lesson_id:r.lesson_id,category:r.category_md,tags:r.tags_md,created_at:created.get(r.id)??null}));}

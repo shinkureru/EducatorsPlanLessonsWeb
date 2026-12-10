@@ -1,6 +1,7 @@
 import {PPTX_MEDIA_TYPE,validAttachmentName} from './attachmentPolicy.mjs';
 import {canDownloadOriginal} from './attachmentDownload.mjs';
 // Only a filename suggestion within the current resource, never an asserted conversion or version match.
+// 去除合法副檔名並正規化 Unicode，以同一教材內的檔名配對。
 function stem(f){
  if(!validAttachmentName(f?.filename))return null;
  const extension=f.media_type===PPTX_MEDIA_TYPE?'pptx':f.media_type==='application/pdf'?'pdf':null;
@@ -12,6 +13,7 @@ function stem(f){
  * @param {T[]} files
  * @returns {Map<string,T>}
  */
+// 只有唯一 PPTX 與唯一 PDF、兩者均可下載時才提出備援建議。
 export function presentationPdfMatches(files){
  const groups=new Map(),matches=new Map();
  for(const f of files){

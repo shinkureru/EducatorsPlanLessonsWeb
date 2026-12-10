@@ -660,3 +660,7 @@ main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/
 
 ## 2026-12-09｜使用者核准產品方向調整（優先於歷史 C2e 計畫）
 停止自製 PowerPoint 編輯器、自由物件、拖曳、動畫、文字槽與 Undo/Redo 路線；教師繼續使用原生 PowerPoint、Google 簡報、Canva 或其他工具，網站集中教學知識、原檔/外部連結、版本備註、搜尋、分類、標籤、關聯與重用。PR #88 已合併 main 41ebb63，原試作在 Git 歷史保留。PR #89 最終 f180ba5 同SHA Verify 48331763783/PPTX 48331763723 雙綠；lazy gzip104941/108898/108082，total203557/207302/206805，Demo餘1102B。因方向變更不合併#89；只保留已驗證的公開 Demo 私有API read coordinator 裁除及隔離測試，不帶入文字槽或清單重構。新分支 feat/presentation-asset-library 直接基於 main：移除 DemoPresentation/demoDeck 及專用測試，改為各環境簡報資產庫（原 /presentations 路由沿用）。以 material 的精確「簡報」標籤建立檢視，不增加資料表/重複紀錄或統計；新增自動填標籤，儲存時保留標籤，教材庫可管理同一筆；沿用原 HTTPS 連結、分類、關聯教案、收藏、附件與安全授權。示範素材僅標記現有虛構投影教材，非真正PPTX。版本備註為文字欄位，尚無自動版本控制、OneDrive OAuth/同步、內嵌編輯/原檔預覽或歷年整合。原檔上傳下載繼續遵循現有 capability，真實Staging與安全授權未完成不得開啟。下一批：強化簡報資產的版本與來源管理、從教案直接查看已關聯簡報、再評估外部連結工作流程；不重做Office。以資產回歸代替退役編輯器專用驗收，其他回歸及原容量門檻不變，待同SHA雙CI。不自行Merge/deploy。
+
+
+## 2026-12-10｜PR #90 合併與工程治理
+#90 main 0f150e7；Pages 48431234159 deploy job148759305497 成功，main Verify 48431234157 首輪合成 editor maxMs367 超標（Pages maxMs300通過），已觸發同SHA重跑，不放寬門檻。使用者要求所有自有程式繁中註解、大項 Issue、小項留言及版本歷史。新增 AGENTS.md、CHANGELOG.md、#91 工程治理與 #92 資產管理；首批18個核心前端模組加註解（非全站），package/lock 同步 0.10.22 候選，無刻意產品行為修改；其他 React/CSS、Workers/SQL、CI/測試逐批補齊。每批同SHA雙CI、容量與人工Merge；重要版本才由使用者決定tag/release。#92 下一功能批處理教案關聯資產，停止自製Office。

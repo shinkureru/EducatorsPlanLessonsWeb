@@ -668,3 +668,7 @@ main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/
 
 ## 2026-12-10｜v0.10.22 合併與 v0.10.23 教案反查資產
 #93 main af3d007be477689179343e0244d26473aa60881f；PR b42d20f Verify 48527342430/PPTX 48527342565 雙綠（180/180、23/23、5/5、4/4+4/4），main Verify 48532260171/Pages 48532260255 deploy job149103684266 成功。#90 main Verify 重跑成功（233ms，首輪367ms，根因未證實）。基線 lazy gzip105735/104460/108851，total204548/202863/207713，Staging餘1149B。新分支 feat/lesson-linked-assets：教案閱讀頁預設收合關聯資產，展開才按教案ID查material摘要、30筆分頁，簡報精確標籤分類、點選原資產閱讀（不重複紀錄）；Worker驗證教案及教材owner、SQL綁定、拒絕錯誤ID/他人教案，開啟再次核對關聯；沿用既有跨頁捷徑及草稿阻擋，無schema/依賴/備份或PPTX授權變更。新增Worker隔離/分頁及瀏覽器四寬度驗收；補教案、資產關聯、API、Worker、閱讀導覽及測試繁中註解。package/lock 0.10.23候選，CHANGELOG 更新合併與重跑。尚無版本自動控制、OneDrive OAuth、教案內直接播放PPTX或關聯影片反查；待雙CI與容量，不自行Merge/deploy。Issue #92 功能、#91 註解、#66索引。
+
+
+## 2026-12-10｜v0.10.23 合併與 v0.10.24 容量精簡
+#94 main c25bd23497b26c73a771a05b412d394f41f849a6；PR ea4191e Verify 48536851960/job149118347168、PPTX 48536851904/job149118347142 雙綠（181/181、23/23、5/5、4/4+4/4），main Verify 48539249269/job149126718637、Pages 48539249458 deploy149128061703 成功。LESSON_LINKED_DRAFT_QA 與資產反查通過。基線 lazy gzip106614/105277/109713、total205467/203721/208609，Staging餘287B，lazy CSS3885（餘115B）。新分支 perf/shared-reader-capacity：四庫共用離頁閱讀清理 hook（保留原依賴與各庫清理函式）、清單載入/錯誤回饋（不新增DOM）、三庫共用閱讀/編輯器骨架及取消、Staging診斷取消/匯出/狀態共用，原文字、DOM、權限、資料、依賴、功能、預算、測試與載入邊界不變。18個自有模組新增或翻譯繁中註解；package/lock 0.10.24候選、CHANGELOG更新。#95容量大項，#96重複已關閉，#91註解、#92資產、#66索引。待同SHA雙CI及實測Staging lazy/total同時下降（不搬到eager或素材）；若未達標繼續精簡。不自行Merge/deploy，真實Staging與私人渲染未授權。

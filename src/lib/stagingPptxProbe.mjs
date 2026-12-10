@@ -1,8 +1,9 @@
-// Staging diagnostics only. No attachment persistence, filename, hash or response body in reports.
+// 僅供 Staging 診斷，不保存附件；報告不含檔名、雜湊或回應正文。
 import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE} from './attachmentPolicy.mjs';
 /** @param {Blob} file
  * @param {(path:string, init:RequestInit)=>Promise<Response>} request
  * @param {{signal?:AbortSignal,now?:()=>number}} [options] */
+// 先核對能力，再量測原檔預檢；只回傳允許的結果欄位。
 export async function measurePptxPreflight(file,request,{signal,now=()=>performance.now()}={}){
  if(!(file instanceof Blob)||file.size<1||file.size>ATTACHMENT_LIMITS.fileBytes)throw Error('file_too_large');
  signal?.throwIfAborted();

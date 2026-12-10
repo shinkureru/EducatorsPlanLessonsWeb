@@ -1,5 +1,4 @@
-// Deliberately limited ZIP32 STORE format. No decompression, encryption, paths from filenames,
- // data descriptors, extra fields, ZIP64, comments, duplicate names or hidden trailing bytes.
+// 僅接受未壓縮 ZIP32 STORE；不允許解壓縮、加密、任意檔名路徑、資料描述符、額外欄位、ZIP64、註解、重複名稱及尾端隱藏位元組。
 export const ZIP_LIMIT=320*1024*1024, MANIFEST_LIMIT=48*1024*1024;
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const table=Uint32Array.from({length:256},(_,i)=>{let x=i;for(let j=0;j<8;j++)x=x&1?0xedb88320^(x>>>1):x>>>1;return x>>>0;});
@@ -10,6 +9,7 @@ const u16=(v,o,n)=>v.setUint16(o,n,true),u32=(v,o,n)=>v.setUint32(o,n,true);
 const g16=(v,o)=>v.getUint16(o,true),g32=(v,o)=>v.getUint32(o,true);
 const fail=()=>{throw Error('invalid_or_unsupported_zip');};
 const cap=n=>n==='manifest.json'?MANIFEST_LIMIT:10*1024*1024;
+// 逐檔建立本地標頭與中央目錄，限制檔數及容量並計算 CRC32。
 export async function makeZip(entries){
  if(entries.length<1||entries.length>501)fail();
  const parts=[],central=[],names=new Set();let offset=0,cs=0;
@@ -25,6 +25,7 @@ export async function makeZip(entries){
  return new Blob([...parts,...central,e],{type:'application/zip'});
 }
 async function read(blob,a,b){if(a<0||b<a||b>blob.size)fail();return new Uint8Array(await blob.slice(a,b).arrayBuffer());}
+// 開啟時嚴格檢查目錄、偏移、檔名及本地標頭一致性；每次讀取核對 CRC32。
 export async function openZip(blob){
  if(blob.size<22||blob.size>ZIP_LIMIT)fail();
  const end=view(await read(blob,blob.size-22,blob.size));

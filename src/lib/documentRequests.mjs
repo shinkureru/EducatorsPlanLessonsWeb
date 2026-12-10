@@ -1,5 +1,4 @@
-// Only construct the existing document API requests; authentication, caching,
- // account pinning, timeouts and single-attempt writes remain in the caller.
+// 僅組合文件 API 請求；登入、快取、固定帳號、逾時及單次寫入仍由呼叫端負責。
 /** @template T @param {(path:string,method:string,body:object)=>Promise<T>} call @param {string} id @param {number} revision @param {object} fields @returns {Promise<T>} */
 // revision 為 0 時建立新資料，其餘以指定版本更新。
 export function revisionedSave(call,id,revision,fields){

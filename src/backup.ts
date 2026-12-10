@@ -1,10 +1,8 @@
 import {lessonApi} from './lessonApi';
-import type {Draft} from './lessonApi';
+import {TEXT_FIELDS,RESOURCE_FIELDS,PLANNER_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {PPTX_MEDIA_TYPE} from './lib/attachmentPolicy.mjs';
 import {resourceApi,attachmentCapabilities,verifyPptxForBackup,readAttachmentOriginal} from './resourceApi';
-import type {Resource} from './resourceApi';
 import {plannerApi} from './plannerApi';
-import type {Entry} from './plannerApi';
 import {workspaceApi} from './workspaceApi';
 import type {Backup,Inventory} from './workspaceApi';
 import {makeZip,openZip,MANIFEST_LIMIT,ZIP_LIMIT} from './lib/zip.mjs';
@@ -13,12 +11,11 @@ import {getCategories,saveCategories} from './features/settings/categoryCatalog'
 export {ZIP_LIMIT};
 type Progress=(s:string)=>void;
 const enc=new TextEncoder();
-const core=(x:Draft)=>({id:x.id,title_md:x.title_md,body_md:x.body_md,category_md:x.category_md,tags_md:x.tags_md,revision:x.revision});
-const resource=(x:Resource):Resource=>({...core(x),kind:x.kind,url:x.url,favorite:x.favorite,lesson_id:x.lesson_id});
-const planner=(x:Entry):Entry=>({...core(x),kind:x.kind,scheduled_date:x.scheduled_date,start_time:x.start_time,end_time:x.end_time,status:x.status,lesson_id:x.lesson_id});
+// 備份與 API 共用欄位白名單；備份另外保留 ID 與 revision，不含伺服器額外欄位。
 function revision(expected:number,actual:number){if(expected!==actual)throw Error('workspace_changed');}
 import {downloadBlob} from './lib/download';
 export {downloadBlob};
+// 先確認附件可讀，逐筆下載並比對版本，最後重新確認庫存及分類，再驗證 ZIP。
 export async function exportBackup(progress:Progress){
  const i=await workspaceApi.inventory();if(i.files.some(f=>f.state!=='ready'||!f.resource_id))throw Error('incomplete_attachments');
  const catalogue=await getCategories();
@@ -26,14 +23,17 @@ export async function exportBackup(progress:Progress){
  if(hasPptx&&!(await attachmentCapabilities()).pptxDownload)throw Error('pptx_backup_disabled');
  const m:Backup={format:'lesson-studio',version:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
+ // 進度總數及原始順序不變；逐筆檢查版本與 manifest 大小，才加入備份。
  const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length+1;
  function tick(){progress('備份 '+(++n)+' / '+count);}
  function track(x:unknown){total+=enc.encode(JSON.stringify(x)).length+2;if(total>MANIFEST_LIMIT)throw Error('manifest_limit');}
  track(m.categories);tick();
- for(const x of i.lessons){const l=core(await lessonApi.get(x.id));revision(x.revision,l.revision);track(l);m.lessons.push(l);tick();}
- for(const x of i.resources){const r=resource((await resourceApi.get(x.id)).resource);revision(x.revision,r.revision);track(r);m.resources.push(r);tick();}
- for(const x of i.planner){const p=planner(await plannerApi.get(x.id));revision(x.revision,p.revision);track(p);m.planner.push(p);tick();}
- for(const x of i.history){const note=await workspaceApi.getHistory(x.id);revision(x.revision,note.revision);track(note);m.history!.push(note);tick();}
+ // 依序收集，不並行、不重試，避免改變原有版本快照及失敗順序。
+ async function collect<T extends {revision:number}>(refs:{id:string;revision:number}[],target:T[],read:(id:string)=>Promise<T>){for(const x of refs){const item=await read(x.id);revision(x.revision,item.revision);track(item);target.push(item);tick();}}
+ await collect(i.lessons,m.lessons,async id=>pickFields(await lessonApi.get(id),['id',...TEXT_FIELDS,'revision']));
+ await collect(i.resources,m.resources,async id=>pickFields((await resourceApi.get(id)).resource,['id',...RESOURCE_FIELDS,'revision']));
+ await collect(i.planner,m.planner,async id=>pickFields(await plannerApi.get(id),['id',...PLANNER_FIELDS,'revision']));
+ await collect(i.history,m.history!,id=>workspaceApi.getHistory(id));
  for(const f of i.files){
   const blob=await readAttachmentOriginal(f);
   const item={id:f.id,resource_id:f.resource_id!,filename:f.filename,media_type:f.media_type,size_bytes:f.size_bytes,state:f.state};m.files.push(item);track(item);parts.push({name:'files/'+f.id,blob});tick();
@@ -43,6 +43,7 @@ export async function exportBackup(progress:Progress){
  const z=await openZip(blob);await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
+// 匯入前嚴格解析 UTF-8、ZIP 及 manifest；v4 仍需明確上傳能力。
 export async function inspectBackup(file:File,progress:Progress){
  progress('驗證 ZIP、資料及附件…');const zip=await openZip(file);const e=zip.get('manifest.json');if(!e)throw Error('missing_manifest');
  const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await e.read())) as Backup;
@@ -54,7 +55,7 @@ export async function restoreBackup(checked:Checked,progress:Progress,completed:
  const {manifest:m,zip}=checked;const allow=m.version===4&&(await attachmentCapabilities()).pptxUpload;
  if(m.version===4&&!allow)throw Error('pptx_restore_disabled');
  assertBackupRestoreEnabled(m,allow);
- // Revalidate all v4 attachments before any write, including server admission.
+ // v4 在任何寫入前重新驗證全部附件及伺服器准入。
  if(m.version===4)await validateBackup(m,zip,verifyPptxForBackup);
  const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
  const categoryUpdate=m.version>=3?planCategoryRestore(m,await getCategories()):null;
@@ -64,7 +65,7 @@ export async function restoreBackup(checked:Checked,progress:Progress,completed:
  const related=(id:string|null)=>id?lessonIds.get(id.toLowerCase())!:null;
  let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+(m.history?.length||0)+m.files.length+(categoryUpdate?1:0);
  function tick(s:string){completed(s);progress('還原 '+(++done)+' / '+total);}
- // Apply catalogue first using the target revision; a conflict stops before document writes.
+ // 先用目標版本合併分類；衝突時停止，尚未寫入文件。
  if(categoryUpdate){await saveCategories(categoryUpdate);tick('分類清單（合併 '+categoryUpdate.names.length+' 個選項）');}
  for(const l of m.lessons){const id=lessonIds.get(l.id.toLowerCase())!;await lessonApi.save({...l,id,revision:0});tick('教案 '+id);}
  for(const r of m.resources){const id=resourceIds.get(r.id.toLowerCase())!;await resourceApi.save({...r,id,lesson_id:related(r.lesson_id),revision:0});tick('教材 '+id);}

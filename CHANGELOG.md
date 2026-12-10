@@ -2,13 +2,21 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.24（候選，尚未合併）
+## 0.10.25（候選，尚未合併）
+### 修改
+- API 儲存、Worker 文件驗證及 ZIP 備份共用固定欄位白名單；備份仍逐筆核對版本、容量與原檔。
+- 教案、教材及規劃編輯器共用標題與正文欄位，保留原有 Markdown、標籤、草稿及延遲載入。
+- 新增欄位投影契約測試、編輯器載入邊界檢查，補充或翻譯 20 個程式與測試檔案的繁中註解（[#91](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/91)）。
+### 驗收
+- [#95](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/95)：待同 SHA 雙 CI，Staging Lazy JS 與總 JS 必須低於 0.10.24；原容量預算不變。
+
+## 0.10.24（2026-12-10，main 5ec342f 已發布公開 Demo）
 ### 修改
 - 共用教案、教材、規劃與筆記的離頁閱讀清理、清單載入與錯誤回饋；共用閱讀及編輯器延遲載入畫面。
 - 共用 Staging 診斷取消、匯出及狀態呈現；保留所有量測、安全檢查與既有功能。
 - 補充 18 個模組的繁中註解（[#91](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/91)）。
 ### 驗收
-- 容量優化 [#95](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/95)：待同 SHA 雙 CI 與實測 Staging Lazy/總 JS 下降，原門檻及載入邊界不變。
+- 容量優化 [#95](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/95)：[PR #97](https://github.com/shinkureru/EducatorsPlanLessonsWeb/pull/97) `786c73c` 雙綠（181/181、23/23、5/5、8/8），[main Verify](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48542669812) 與 [Pages](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48542669770) 成功。Production/Demo/Staging lazy gzip 106169/104829/109348 B，總 JS 205127/203380/208355 B，Staging 餘 652 B；原門檻不變。
 
 ## 0.10.23（2026-12-10，main c25bd234 已發布公開 Demo）
 ### 新增

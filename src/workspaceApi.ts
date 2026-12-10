@@ -4,6 +4,7 @@ import {sampleNote,sampleQuickNote} from './demoSamples';
 import type {Draft} from './lessonApi';
 import type {Resource,Attachment} from './resourceApi';
 import type {Entry} from './plannerApi';
+// 筆記、歷史與庫存資料契約；備份只處理已儲存資料。
 export type Slot='home'|'focus';
 export type Note={body_md:string;revision:number};
 export type HistoryNote={id:string;slot:Slot;body_md:string;revision:number;created_at:string|null;updated_at:string};
@@ -13,8 +14,10 @@ export type Inventory={lessons:Ref[];resources:(Ref&Pick<Resource,'kind'|'lesson
 const local:Record<Slot,Note>={home:publicDemo?{body_md:sampleNote,revision:1}:{body_md:'',revision:0},focus:{body_md:'',revision:0}};
 function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonBodyRequest<T>('/api/'+p,m,body,30000,signal);}
 
+// Demo 歷史資料只存目前文件記憶體，不寫入雲端。
 const history=new Map<string,HistoryNote>();
 if(publicDemo){const id='00000000-0000-4000-8000-000000000401',now=new Date().toISOString();history.set(id,{id,slot:'home',body_md:sampleNote,revision:2,created_at:now,updated_at:now});const quick='00000000-0000-4000-8000-000000000402';history.set(quick,{id:quick,slot:'focus',body_md:sampleQuickNote,revision:1,created_at:'2026-11-26T08:00:00Z',updated_at:'2026-11-26T08:00:00Z'});}
+// 正式操作由已驗證的 API 處理；Demo 保留原本筆記版本與配額規則。
 export const workspaceApi={
  async listHistory(slot:Slot|'',q:string,page:number,signal?:AbortSignal):Promise<{items:HistorySummary[];hasMore:boolean}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call('notes/history?'+new URLSearchParams({slot,q,page:String(page)}),'GET',undefined,signal);const a=[...history.values()].filter(n=>(!slot||slot===n.slot)&&n.body_md.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)||b.id.localeCompare(a.id));return {items:a.slice((page-1)*20,page*20).map(({body_md,...n})=>({...n,excerpt:body_md.slice(0,200)})),hasMore:a.length>page*20};},
  async getHistory(id:string):Promise<HistoryNote>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{note:HistoryNote}>('notes/history/'+id)).note;const n=history.get(id);if(!n)throw new ApiError(404,'not_found');return {...n};},

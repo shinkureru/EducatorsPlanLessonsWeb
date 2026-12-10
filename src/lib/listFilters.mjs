@@ -1,4 +1,4 @@
-/** Preserve object identity for unchanged normalized filters; explicit search resets pagination.
+/** 正規化後篩選相同時保留物件識別；明確搜尋時重設頁碼。
  * @param {{q:string,category:string,tag:string,page:number}} current
  * @param {string} q
  * @param {string} category

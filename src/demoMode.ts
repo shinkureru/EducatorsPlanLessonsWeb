@@ -1,4 +1,4 @@
-// Build-time environment only; query parameters and localStorage cannot enable demo mode.
+// 模式由建置決定，網址參數或 localStorage 無法啟用 Demo。
 // DEV 為本機記憶體模式；公開 Pages 另以 demo 建置模式識別。
 export const demo=import.meta.env.DEV||import.meta.env.MODE==='demo';
 export const publicDemo=import.meta.env.MODE==='demo';

@@ -462,10 +462,13 @@ try{
    boundaries.push(await ev("performance.now()"));
    const frames=await ev("(()=>{cancelAnimationFrame(window.__motionRaf);const frames=window.__motionFrames;window.__motionFrames=null;return frames})()");
    motionSamples.push(summarizeFrames(frames));
-   // Diagnostic samples use the same rAF stream; omit gaps crossing phase boundaries.
+   // 各階段使用同一 rAF 樣本；略過跨階段的幀間隔。
    const labels=['darkSweep','collapse','expand','lightSweep'];
    phaseSamples.push(Object.fromEntries(labels.map((label,i)=>[label,{durationMs:Math.round(boundaries[i+1]-boundaries[i]),...summarizeFrames(frames.filter(t=>t>=boundaries[i]&&t<boundaries[i+1]))}])));
   }
+  // 先記錄三輪與各階段數據，即使效能斷言失敗也可定位；原門檻完全不變。
+  console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
+  console.log('AURORA_PHASE_METRICS '+JSON.stringify(phaseSamples));
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
@@ -505,8 +508,6 @@ try{
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await size(390,844);await click('[aria-label="開啟導覽"]');await wait(400);assert.equal(await compactSidebar(),true,'mobile sidebar compact');await overflow();await click('.sidebar .mobile-close');
   console.log('AURORA_SWEEP passed: native mask animation, fallback, compact desktop/mobile sidebar');
-  console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
-  console.log('AURORA_PHASE_METRICS '+JSON.stringify(phaseSamples));
   console.log('PRODUCT_POLISH: no-result clear, selected state, contained table, both themes verified');
   assert.equal(await visible('main textarea[aria-label="教案標題"]'),false);
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');

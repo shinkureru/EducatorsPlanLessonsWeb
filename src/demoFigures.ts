@@ -1,4 +1,4 @@
-// Fixed, app-authored SVG URLs only; never user-provided paths, SVG or remote URLs.
+// 僅允許本站固定 SVG 圖資，不接受使用者路徑、SVG 或遠端網址。
 import {figureKey} from './lib/demoFigureKey.mjs';
 export function demoFigure(url:string){
  const key=figureKey(url);

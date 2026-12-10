@@ -2,16 +2,16 @@ import {memo,useLayoutEffect,useRef,useState} from 'react';
 import type {RefObject} from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfmRead from './lib/remarkGfmRead.mjs';
-import {publicDemo} from './demoMode';
 import {demoFigure} from './demoFigures';
 import {safeLink} from './lib/policy.mjs';
 import {outlinePage,OUTLINE_PAGE_SIZE} from './lib/readerOutline.mjs';
 type Heading={element:HTMLElement;title:string;depth:number;index:number};
-// Outline query/pagination updates must not parse Markdown again or remount custom table/image renderers.
+// 目錄搜尋及分頁不可重新解析 Markdown 或重掛載表格、圖片元件。
 const MarkdownBody=memo(function MarkdownBody({value,content}:{value:string;content:RefObject<HTMLDivElement|null>}){
- return <div ref={content} className="markdown"><ReactMarkdown skipHtml remarkPlugins={[remarkGfmRead]} urlTransform={(url,key)=>key==='src'&&publicDemo&&demoFigure(url)?url:safeLink(url)} components={{
+ return <div ref={content} className="markdown"><ReactMarkdown skipHtml remarkPlugins={[remarkGfmRead]} urlTransform={(url,key)=>key==='src'&&import.meta.env.MODE==='demo'&&demoFigure(url)?url:safeLink(url)} components={{
  a:({href,children})=>href?<a href={href} target="_blank" rel="noopener noreferrer nofollow">{children}</a>:<span>{children}</span>,
- img:({alt,src})=>{const local=publicDemo&&typeof src==='string'?demoFigure(src):'';return local?<img className="demo-figure" src={local} alt={alt||'教學示意'} width={800} height={450} loading="lazy" decoding="async"/>:<span className="markdown-image-placeholder">圖片：{alt||'附件'}（外部圖片不自動載入）</span>;},
+ // 僅公開 Demo 可解析固定圖資；其他建置只顯示提示，不請求外部圖片。
+ img:({alt,src})=>{const local=import.meta.env.MODE==='demo'&&typeof src==='string'?demoFigure(src):'';return local?<img className="demo-figure" src={local} alt={alt||'教學示意'} width={800} height={450} loading="lazy" decoding="async"/>:<span className="markdown-image-placeholder">圖片：{alt||'附件'}（外部圖片不自動載入）</span>;},
  table:({children})=><div className="markdown-table-scroll" tabIndex={0} role="region" aria-label="表格內容"><table>{children}</table></div>,
  input:({checked})=><input type="checkbox" checked={!!checked} disabled aria-label="清單狀態"/>
  }}>{value}</ReactMarkdown></div>;
@@ -19,6 +19,7 @@ const MarkdownBody=memo(function MarkdownBody({value,content}:{value:string;cont
 export default memo(function MarkdownPreview({value,outline=false}:{value:string;outline?:boolean}){
  const content=useRef<HTMLDivElement>(null),details=useRef<HTMLDetailsElement>(null);
  const [headings,setHeadings]=useState<Heading[]>([]),[query,setQuery]=useState(''),[page,setPage]=useState(0);
+ // 正文改變才重建標題索引，保留目錄操作時原本的正文 DOM。
  useLayoutEffect(()=>{
   setQuery('');setPage(0);
   if(details.current)details.current.open=false;

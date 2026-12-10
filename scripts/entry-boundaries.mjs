@@ -9,7 +9,10 @@ export function assertEntryBoundaries(bundle,mode='production'){
  // 所有瀏覽器 chunk（包含備份）都不得含有 Worker 路由或 SQL 實作。
  const browserRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk').map(([file])=>file);
  const browserModules=entryModules(bundle,browserRoots);
+ // 環境專用模組必須在建置時裁除，不能只依靠執行期條件隱藏。
  if(mode==='demo'&&browserModules.some(id=>id.endsWith('/src/lib/readCoordinator.mjs')))throw Error('Private API read coordinator leaked into public Demo');
+ if(mode!=='demo'&&browserModules.some(id=>id.endsWith('/src/demoFigures.ts')))throw Error('Demo figure resolver leaked into private build');
+ if(mode!=='staging'&&browserModules.some(id=>/\/src\/(?:StagingMetrics\.tsx|StagingPptxProbe\.tsx|lib\/(?:useStagingMeasurement\.ts|stagingMetrics\.mjs|stagingPptxProbe\.mjs))$/.test(id)))throw Error('Staging-only diagnostics leaked into non-staging build');
  if(browserModules.some(id=>/\/src\/features\/presentation\/(?:DemoPresentation\.tsx|demoDeck\.mjs)$/.test(id)))throw Error('Retired native slide editor leaked into application build');
  const workerLeaks=browserModules.filter(id=>/\/worker\/(?:lessons|resources|planner)\.mjs$/.test(id));
  if(workerLeaks.length)throw Error('Worker route module leaked into browser bundle: '+workerLeaks.join(', '));

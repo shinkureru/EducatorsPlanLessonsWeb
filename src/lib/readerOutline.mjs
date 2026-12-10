@@ -1,10 +1,10 @@
-/** Match rendered heading titles without changing their document order or identity. */
+/** 比對已渲染標題，不改變原本文件順序或 DOM 識別。 */
 export const OUTLINE_PAGE_SIZE=20;
 /**
  * @template {{title:string}} T
  * @param {T[]} headings
  * @param {string} query
- * @param {number} page Zero-based page
+ * @param {number} page 從 0 開始的頁碼
  */
 export function outlinePage(headings,query,page){
  const needle=query.trim().normalize('NFKC').toLowerCase();

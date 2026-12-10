@@ -68,3 +68,18 @@ test('retired native slide editor must not appear in any application chunk',()=>
  const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['slide.js']),'slide.js':chunk(module('/repo/src/features/presentation/DemoPresentation.tsx'))};
  for(const mode of ['demo','production','staging'])assert.throws(()=>assertEntryBoundaries(bundle,mode),/Retired native slide editor/);
 });
+
+
+// 診斷只允許 Staging 的延遲 chunk；正式或公開 Demo 即使未開啟設定也不得含診斷實作。
+test('staging diagnostics are excluded from production and demo chunks',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['metrics.js']),'metrics.js':chunk(module('/repo/src/StagingMetrics.tsx'))};
+ for(const mode of ['production','demo'])assert.throws(()=>assertEntryBoundaries(bundle,mode),/Staging-only diagnostics/);
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'staging'));
+ for(const path of ['StagingPptxProbe.tsx','lib/useStagingMeasurement.ts','lib/stagingMetrics.mjs','lib/stagingPptxProbe.mjs']){
+  bundle['metrics.js'].modules=module('/repo/src/'+path);
+  assert.throws(()=>assertEntryBoundaries(bundle,'demo'),/Staging-only diagnostics/);
+  assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'staging'));
+ }
+ bundle['metrics.js'].modules=module('/repo/src/StagingMetrics.tsx',0);
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'production'));
+});

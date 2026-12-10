@@ -8,7 +8,8 @@ import ChunkBoundary from './ChunkBoundary';
 import {Skeleton} from './LoadingFeedback';
 import {publicDemo,staging} from './demoMode';
 // 依路由延遲載入各功能，避免首頁下載整站編輯器。
-const StagingMetrics=lazy(()=>import('./StagingMetrics'));
+// 僅 Staging 建置保留診斷的延遲載入入口；正式及公開 Demo 不產生此 chunk。
+const StagingMetrics=import.meta.env.MODE==='staging'?lazy(()=>import('./StagingMetrics')):null;
 const AnalyticsHome=lazy(()=>import('./features/analytics/AnalyticsHome'));
 import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
 import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,Layers3,StickyNote} from 'lucide-react';
@@ -128,7 +129,7 @@ export default function App(){
  <Route path="/presentations" element={null}/>
  <Route path="/notes" element={null}/><Route path="/lessons" element={null}/><Route path="/resources" element={null}/><Route path="/films" element={null}/>
  {plannerPages.map(p=><Route key={p.path} path={p.path} element={null}/>)}
- <Route path="/settings" element={<div className="settings"><div className="settings-quick"><section aria-label="外觀設定"><h2>外觀</h2><button className="secondary" data-theme-toggle="true" onClick={toggleTheme}>切換{theme==='dark'?'明亮':'深色'}模式</button></section><section aria-label="版面設定"><h2>版面</h2><button className="secondary" onClick={()=>{setLeft(232);setCollapsed(false);notify('已恢復預設版面');}}>恢復預設欄寬</button></section></div><ChunkBoundary><Suspense fallback={waitView}><CategorySettings notify={notify}/></Suspense></ChunkBoundary><section className="settings-account" aria-label="資料與登入"><h2>資料與登入</h2>{publicDemo&&<p>高三專題閱讀與研究示範資料僅存在記憶體，重新整理會恢復原始資料。</p>}<p>{cloud.detail}。教案、教材、附件與筆記可於登入後跨裝置使用。請勿輸入學生個資。</p></section>{staging&&<ChunkBoundary><Suspense fallback={waitView}><StagingMetrics/></Suspense></ChunkBoundary>}</div>}/>
+ <Route path="/settings" element={<div className="settings"><div className="settings-quick"><section aria-label="外觀設定"><h2>外觀</h2><button className="secondary" data-theme-toggle="true" onClick={toggleTheme}>切換{theme==='dark'?'明亮':'深色'}模式</button></section><section aria-label="版面設定"><h2>版面</h2><button className="secondary" onClick={()=>{setLeft(232);setCollapsed(false);notify('已恢復預設版面');}}>恢復預設欄寬</button></section></div><ChunkBoundary><Suspense fallback={waitView}><CategorySettings notify={notify}/></Suspense></ChunkBoundary><section className="settings-account" aria-label="資料與登入"><h2>資料與登入</h2>{publicDemo&&<p>高三專題閱讀與研究示範資料僅存在記憶體，重新整理會恢復原始資料。</p>}<p>{cloud.detail}。教案、教材、附件與筆記可於登入後跨裝置使用。請勿輸入學生個資。</p></section>{StagingMetrics&&<ChunkBoundary><Suspense fallback={waitView}><StagingMetrics/></Suspense></ChunkBoundary>}</div>}/>
  <Route path="*" element={<Navigate to="/" replace/>}/></Routes>
  {seen('/presentations')&&<div hidden={page.path!=='/presentations'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources presentation active={page.path==='/presentations'} scope={null} tagScope={false} clearScope={clearCategory} kind="material" linkedCreate={linkedFor('/presentations')} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}
  {seen('/notes')&&<div hidden={page.path!=='/notes'}><ChunkBoundary><Suspense fallback={waitView}><MemoNote slot="home" label="備課隨手記" active={page.path==='/notes'} notify={notify}/></Suspense></ChunkBoundary></div>}

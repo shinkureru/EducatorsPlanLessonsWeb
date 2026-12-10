@@ -11,6 +11,7 @@ const fileCols='id,filename,media_type,size_bytes,state,created_at';
 const json=(x,s=200)=>Response.json(x,{status:s}),err=(s,error)=>json({error},s);
 const first=(db,q,...v)=>db.prepare(q).bind(...v).first();
 const all=async(db,q,...v)=>(await db.prepare(q).bind(...v).all()).results;
+// 以串流限制請求大小，避免一次配置不受控的記憶體。
 export async function read(req,max){
  if(Number(req.headers.get('content-length'))>max||!req.body)return null;
  const reader=req.body.getReader();let n=0;const parts=[];
@@ -18,16 +19,20 @@ export async function read(req,max){
 }
 async function readJSON(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return null;const b=await read(req,1600000);try{return b?JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b)):null;}catch{return null;}}
 const owned=(db,id,owner)=>first(db,'SELECT '+columns+' FROM resources WHERE id=? AND owner_id=?',id,owner);
+// 教材與簡報共用 API；owner 必須來自已驗證的 Worker 身分。
 export async function handleResources(req,db,owner){
  const u=new URL(req.url),match=u.pathname.match(/^\/api\/resources\/([^/]+)$/),id=match?.[1];
  if(u.pathname!=='/api/resources'&&(!id||!ID.test(id)))return err(404,'not_found');
  if(req.method==='GET'){
   if(id){const r=await owned(db,id,owner);if(!r)return err(404,'not_found');return json({resource:r,files:await all(db,'SELECT '+fileCols+' FROM attachments WHERE resource_id=? AND owner_id=? ORDER BY created_at DESC',id,owner)});}
-  const kind=u.searchParams.get('kind')||'material',q=u.searchParams.get('q')||'',fav=u.searchParams.get('favorite')||'0',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory'),exactTag=u.searchParams.get('exactTag');
-  if(exactTag!==null&&!validExactTag(exactTag)||exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!['material','film'].includes(kind)||!['0','1'].includes(fav)||enc.encode(q).length>256||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
-  const rows=await all(db,'SELECT id,kind,title_md,category_md,tags_md,favorite,revision,updated_at FROM resources WHERE owner_id=? AND kind=? AND (?=0 OR favorite=1) AND (? IS NULL OR category_md=?) AND '+exactTagSQL+' AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,Number(fav),exactCategory,exactCategory,exactTag,exactTag,q,(page-1)*30);
+  const kind=u.searchParams.get('kind')||'material',q=u.searchParams.get('q')||'',fav=u.searchParams.get('favorite')||'0',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory'),exactTag=u.searchParams.get('exactTag'),lessonId=u.searchParams.get('lessonId');
+  if(lessonId!==null&&!ID.test(lessonId)||exactTag!==null&&!validExactTag(exactTag)||exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!['material','film'].includes(kind)||!['0','1'].includes(fav)||enc.encode(q).length>256||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
+  // 反查須先驗證教案屬於同一帳號；不存在與他人教案一律回傳 404。
+  if(lessonId!==null&&!await first(db,'SELECT id FROM lessons WHERE id=? AND owner_id=?',lessonId,owner))return err(404,'lesson_not_found');
+  const rows=await all(db,'SELECT id,kind,title_md,category_md,tags_md,favorite,revision,updated_at FROM resources WHERE owner_id=? AND kind=? AND (? IS NULL OR (lesson_id=? AND EXISTS(SELECT 1 FROM lessons WHERE id=? AND owner_id=?))) AND (?=0 OR favorite=1) AND (? IS NULL OR category_md=?) AND '+exactTagSQL+' AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,lessonId,lessonId,lessonId,owner,Number(fav),exactCategory,exactCategory,exactTag,exactTag,q,(page-1)*30);
   return json({items:rows.slice(0,30),hasMore:rows.length>30});
  }
+ // 寫入前驗證內容與關聯所有權，SQL 同時檢查版本與配額。
  if(req.method==='POST'&&!id||req.method==='PUT'&&id){
   const create=req.method==='POST',v=await readJSON(req);if(!validResource(v,create))return err(400,'invalid_resource');
   if(v.lesson_id&&!await first(db,'SELECT id FROM lessons WHERE id=? AND owner_id=?',v.lesson_id,owner))return err(404,'lesson_not_found');
@@ -49,11 +54,12 @@ export async function handleResources(req,db,owner){
 }
 function filename(raw,extension){let name;try{name=decodeURIComponent(raw||'');}catch{return null;}if(!validAttachmentName(name))return null;const stem=name.replace(/\.[^.]*$/,'').trim();const normalized=(stem||'attachment')+'.'+extension;return validAttachmentName(normalized)?normalized:null;}
 export async function handleFiles(req,db,bucket,owner,policy=null){return fileHandler(req,db,bucket,owner,policy);}
-// Explicit test harness dependency; never passed by worker/index.mjs or a request parameter.
+// 僅供明確的合成測試注入；正式入口與請求參數不能指定此驗證器。
 export function createSyntheticPptxFileHandler(verifyFixture){
  if(typeof verifyFixture!=='function')throw Error('fixture_verifier_required');
  return (req,db,bucket,owner)=>fileHandler(req,db,bucket,owner,{pptxUpload:true,pptxDownload:true,verify:verifyFixture});
 }
+// 附件只允許已授權格式；先保留 D1 索引，再寫入私人 R2，失敗留下可清理狀態。
 async function fileHandler(req,db,bucket,owner,policy){
  const extension=(type,upload=false)=>type===PPTX_MEDIA_TYPE?(upload?policy?.pptxUpload&&typeof policy.verify==='function':policy?.pptxDownload)?'pptx':null:activeAttachmentExtension(type);
  const path=new URL(req.url).pathname,match=path.match(/^\/api\/files\/([^/]+)$/);

@@ -828,6 +828,21 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await assetSearch('高三國語文');await until(async()=>(await assetRows()).some(r=>r.id===assetId));await assetSearch('');await until(async()=>(await assetRows()).length===2);
   await route('/resources');await until(()=>ev(`Array.from(document.querySelectorAll('main .lesson-row')).some(e=>e.getClientRects().length&&e.dataset.recordId===${JSON.stringify(assetId)})`));
   await route('/presentations');await until(()=>ev("Array.from(document.querySelectorAll('main [data-presentation-assets] .lesson-row')).some(e=>e.getClientRects().length&&e.textContent.includes('簡報資產回歸測試'))"));
+  // 由教案直接反查同一筆簡報及教材，驗證精確關聯、跨頁導覽與四種尺寸。
+  const lessonAssets='main [data-linked-assets]';
+  const openLinkedLesson=async()=>{await route('/lessons');await click('main .lesson-list [data-record-id="'+linkedId+'"]');await until(()=>visible(lessonAssets+' summary'));assert.equal(await ev("document.querySelector('main [data-linked-assets]').open"),false);await click(lessonAssets+' summary');await until(()=>visible(lessonAssets+' [data-asset-id="'+assetId+'"]'));};
+  await openLinkedLesson();
+  assert.equal(await ev("document.querySelector('main [data-linked-assets]').textContent.includes('閱讀角提案')"),false,'不同教案的教材不得混入');
+  await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  await click(lessonAssets+' [data-asset-id="'+assetId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'"));
+  await until(()=>ev("document.querySelector('main [data-presentation-assets] .reader-panel .reader-title')?.textContent.includes('簡報資產回歸測試')"));
+  await openLinkedLesson();await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
+  await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).find(b=>b.textContent.includes('關聯捷徑測試material')).click()");
+  await until(()=>ev("document.querySelector('main').dataset.route==='/resources'"));
+  await until(()=>ev("Array.from(document.querySelectorAll('main .reader-panel .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('關聯捷徑測試material'))"));
+  console.log('LESSON_LINKED_ASSETS_QA passed: collapsed by default, exact lesson, same asset ID, material and presentation direct readers, four widths');
+  await route('/presentations');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));
   assert.equal(await ev("!document.querySelector('main [data-presentation-assets] .collection-list').textContent.includes('簡報資產回歸測試')"),true);
   console.log('PRESENTATION_ASSET_QA passed: exact tag, identical record ID, search/category/linked lesson, invalid URL rejection, external link, four widths, reload reset, no native editor');

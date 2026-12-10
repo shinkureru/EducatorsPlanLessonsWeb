@@ -664,3 +664,7 @@ main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/
 
 ## 2026-12-10｜PR #90 合併與工程治理
 #90 main 0f150e7；Pages 48431234159 deploy job148759305497 成功，main Verify 48431234157 首輪合成 editor maxMs367 超標（Pages maxMs300通過），已觸發同SHA重跑，不放寬門檻。使用者要求所有自有程式繁中註解、大項 Issue、小項留言及版本歷史。新增 AGENTS.md、CHANGELOG.md、#91 工程治理與 #92 資產管理；首批18個核心前端模組加註解（非全站），package/lock 同步 0.10.22 候選，無刻意產品行為修改；其他 React/CSS、Workers/SQL、CI/測試逐批補齊。每批同SHA雙CI、容量與人工Merge；重要版本才由使用者決定tag/release。#92 下一功能批處理教案關聯資產，停止自製Office。
+
+
+## 2026-12-10｜v0.10.22 合併與 v0.10.23 教案反查資產
+#93 main af3d007be477689179343e0244d26473aa60881f；PR b42d20f Verify 48527342430/PPTX 48527342565 雙綠（180/180、23/23、5/5、4/4+4/4），main Verify 48532260171/Pages 48532260255 deploy job149103684266 成功。#90 main Verify 重跑成功（233ms，首輪367ms，根因未證實）。基線 lazy gzip105735/104460/108851，total204548/202863/207713，Staging餘1149B。新分支 feat/lesson-linked-assets：教案閱讀頁預設收合關聯資產，展開才按教案ID查material摘要、30筆分頁，簡報精確標籤分類、點選原資產閱讀（不重複紀錄）；Worker驗證教案及教材owner、SQL綁定、拒絕錯誤ID/他人教案，開啟再次核對關聯；沿用既有跨頁捷徑及草稿阻擋，無schema/依賴/備份或PPTX授權變更。新增Worker隔離/分頁及瀏覽器四寬度驗收；補教案、資產關聯、API、Worker、閱讀導覽及測試繁中註解。package/lock 0.10.23候選，CHANGELOG 更新合併與重跑。尚無版本自動控制、OneDrive OAuth、教案內直接播放PPTX或關聯影片反查；待雙CI與容量，不自行Merge/deploy。Issue #92 功能、#91 註解、#66索引。

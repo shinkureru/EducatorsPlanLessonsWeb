@@ -59,7 +59,8 @@ export default function ResourceLibrary({active,kind,notify,scope,tagScope,clear
  // 建立未儲存資產，預填分類、標籤及關聯教案。
  function startDraft(lessonId:string|null=null){original.current=editing?original.current:draft?{...draft}:null;if(!editing)originalAttachments.current=attachments;setEditing(true);setDraft({...blank(kind),...(presentation?{body_md:'## 使用方式與教學重點\n\n## 版本備註'}:{}),category_md:tagScope?'':scope??'',tags_md:presentation?PRESENTATION_TAG:tagScope?scope??'':'',lesson_id:lessonId});setAttachments([]);setDirty(true);setError('');}
  async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;startDraft();}
- async function open(id:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const r=await resourceApi.get(id);setDraft(r.resource);setAttachments(r.files);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
+ // 跨頁開啟時重新核對關聯，避免舊清單指向已移動的資產。
+ async function open(id:string,lessonId?:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const r=await resourceApi.get(id);if(lessonId&&(r.resource.lesson_id!==lessonId||r.resource.kind!==kind||presentation&&!splitTags(r.resource.tags_md).includes(PRESENTATION_TAG)))throw Error('linked_asset_changed');setDraft(r.resource);setAttachments(r.files);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
  // 儲存前驗證標題、簡報標籤及 HTTPS；成功後才更新閱讀狀態。
  async function save(){if(!draft||!draft.title_md.trim()){setError('請輸入標題。');return;}if(presentation&&!splitTags(draft.tags_md).includes(PRESENTATION_TAG)){setError('請保留「簡報」標籤，才能在簡報資產庫中找到這份資料。');return;}if(draft.url&&!safe(draft.url)){setError('只接受不含帳密的 HTTPS 網址。');return;}await run(async()=>{const r=await resourceApi.save(draft);setDraft(r);setDirty(false);original.current=null;setEditing(false);notify(name+'已儲存');setRefresh(x=>x+1);});}
  // Reader favorites persist immediately through the existing owner/revision-checked save path.
@@ -76,7 +77,8 @@ export default function ResourceLibrary({active,kind,notify,scope,tagScope,clear
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  const linkedBlocked=editing||dirty||busy||opening;
- function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;rememberList();startDraft(linkedCreate.lessonId);clearLinkedCreate();}
+ // 既有草稿或忙碌操作一律阻擋捷徑；資產開啟與新增共用一次性請求。
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {resourceId,lessonId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}rememberList();startDraft(lessonId);}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  function backToList(){if(lock.current||editing)return;setDraft(null);setAttachments([]);original.current=null;setError('');}
  return <section data-reading={reading} className="lesson-library" data-presentation-assets={presentation?true:undefined}>{presentation&&<p className="workspace-privacy">在 PowerPoint、Google 簡報或 Canva 製作；這裡收藏原檔、HTTPS 分享連結及教案關聯。保留「簡報」標籤即可在此顯示。原檔上傳與下載依環境授權開放。</p>}{!presentation&&!demo&&<p className="workspace-privacy">私人教材庫；影片僅收藏連結，不會下載或自動載入外部影片。</p>}

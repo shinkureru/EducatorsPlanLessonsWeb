@@ -2,6 +2,7 @@ import {writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {makeConfig} from './deploy-config.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,aud=/^[a-f0-9]{64}$/i;
+// 產生固定目的地的獨立測試站設定；拒絕共用正式 D1/AUD，bootstrap 強制關閉 PPTX。
 export function makeStagingConfig(env){
  const mode=env.STAGING_MODE;
  const pptx=env.STAGING_PPTX_ORIGINALS??'off';

@@ -1,4 +1,5 @@
 import {createRemoteJWKSet,jwtVerify} from 'jose';
+// 驗證 Cloudflare Access 發行者、應用 AUD、來源與允許帳號；缺任一設定即拒絕服務。
 const teamPattern=/^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.cloudflareaccess\.com$/;
 const keysets=new Map();
 export function config(env){
@@ -9,6 +10,7 @@ export function config(env){
  if(!allowed.length||allowed.some(x=>! /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(x)))return null;
  return {issuer,audience,origin,allowed};
 }
+// 每個發行者使用固定 JWKS 來源與有限快取；不接受請求提供任意金鑰網址。
 function keys(issuer){
  if(!keysets.has(issuer)){
   if(keysets.size>=4)keysets.clear();
@@ -16,6 +18,7 @@ function keys(issuer){
  }
  return keysets.get(issuer);
 }
+// JWT 簽章、必要 claims、應用類型及 email 白名單皆須通過；以 sub 作為資料 owner。
 export async function authenticate(request,cfg,resolveKeys=keys){
  const token=request.headers.get('Cf-Access-Jwt-Assertion');
  if(!token||token.length>16384)return null;
@@ -25,6 +28,7 @@ export async function authenticate(request,cfg,resolveKeys=keys){
   return {owner:payload.sub};
  }catch{return null;}
 }
+// 非唯讀方法必須符合原始來源且非跨站，阻止跨站寫入。
 export function sameOriginMutation(request,origin){
  if(['GET','HEAD','OPTIONS'].includes(request.method))return true;
  return request.headers.get('Origin')===origin&&request.headers.get('Sec-Fetch-Site')!=='cross-site';

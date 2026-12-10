@@ -1,5 +1,6 @@
 name: Deploy Lesson Studio Staging
 on:
+  # 只允許人工選擇操作；預設唯讀檢查，不隨 PR 或合併部署。
   workflow_dispatch:
     inputs:
       operation:
@@ -61,6 +62,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      # 關閉原檔前需核對零既有 PPTX；不可藉 off 回退隱藏既有檔案。
       - name: Guard PPTX off deployment
         if: inputs.operation == 'deploy' && inputs.pptx_originals == 'off'
         env:
@@ -82,6 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      # 使用獨立環境憑證，僅讀取指定資源 metadata；不保證完整政策或真實登入。
       - name: Read-only preflight of isolated resources
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -94,6 +97,7 @@ jobs:
         run: |
           echo '### Staging readiness: passed (read-only)' >> "$GITHUB_STEP_SUMMARY"
           echo 'Configuration and selected resource metadata checked. No migrations or deploy. Access policy, real login, token write scope and storage operations still require separate verification.' >> "$GITHUB_STEP_SUMMARY"
+      # 只有明確選 deploy 才遷移、部署與匿名探測；check 不寫遠端。
       - name: Apply isolated staging migrations
         if: inputs.operation == 'deploy'
         env:

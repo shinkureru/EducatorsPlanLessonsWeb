@@ -9,6 +9,7 @@ import {pptxCapabilities,validateOriginalPptx} from './pptx-admission.mjs';
 import {PPTX_MEDIA_TYPE,ATTACHMENT_LIMITS} from '../src/lib/attachmentPolicy.mjs';
 import {authenticate,config,sameOriginMutation} from './auth.mjs';
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';";
+// 統一套用 CSP、安全標頭與私人快取策略；不允許跨來源讀取。
 function secure(response,cacheStatic=false){
  const headers=new Headers(response.headers);
  headers.set('Content-Security-Policy',CSP);
@@ -23,7 +24,9 @@ function secure(response,cacheStatic=false){
 }
 const json=(data,status=200)=>secure(Response.json(data,{status}));
 const fail=(status,error)=>json({error},status);
+// 將發行者、AUD 與 owner 雜湊成分頁帳號識別；不傳回原始身份資料。
 async function accountKey(identity,cfg){const bytes=new TextEncoder().encode(JSON.stringify([cfg.issuer,cfg.audience,identity.owner]));return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');}
+// 先驗證設定、來源與身份，才進入 API 或靜態資產；測試可注入合成身份驗證器。
 export function createHandler(auth=authenticate){
  return async function handle(request,env){
   const cfg=config(env);
@@ -35,8 +38,7 @@ export function createHandler(auth=authenticate){
   if(!sameOriginMutation(request,cfg.origin))return fail(403,'origin_not_allowed');
   const path=url.pathname;
   if(path==='/api'||path.startsWith('/api/')){
-   // Older deployed clients did not send the header; authorization still uses verified JWT owner.
-   // A current client pins the document to one account to prevent accidental cross-account writes.
+   // 舊客戶端未帶帳號標頭仍須通過 JWT owner 驗證；目前客戶端固定分頁帳號，避免跨帳號誤寫。
    const expected=request.headers.get('X-Lesson-Account');
    if(expected!==null&&(!/^[a-f0-9]{64}$/.test(expected)||expected!==await accountKey(identity,cfg))){
     return secure(Response.json({error:'account_changed'},{status:409,headers:{'X-Lesson-Account-Changed':'1'}}));
@@ -95,8 +97,7 @@ export function createHandler(auth=authenticate){
   if(!['GET','HEAD'].includes(request.method))return fail(405,'method_not_allowed');
   if(!env.ASSETS)return fail(503,'assets_not_configured');
   const asset=await env.ASSETS.fetch(request);
-  // Only successful, fingerprinted build assets may be cached in the user's browser.
-  // Never cache HTML/SPA fallback, API, R2 attachments, errors, or shared responses.
+  // 僅成功且有雜湊檔名的建置資產可在私人瀏覽器快取；HTML、SPA 備援、API、R2、錯誤與共享回應均不快取。
   const type=(asset.headers.get('content-type')||'').split(';')[0].trim();
   const cacheStatic=request.method==='GET'&&asset.status===200&&!asset.headers.has('set-cookie')&&/^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|ttf)$/.test(path)&&['text/javascript','application/javascript','text/css','font/woff2','font/woff','font/ttf','application/font-woff'].includes(type);
   return secure(asset,cacheStatic);

@@ -5,6 +5,7 @@ const hex=/^[a-f0-9]{32}$/i,uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{
 const label=/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const aud=/^[a-f0-9]{64}$/i;
 function requireValue(name,value,pattern){if(typeof value!=='string'||!pattern.test(value))throw Error('Missing or invalid deployment setting: '+name);return value;}
+// 從限定的環境設定產生部署組態；bootstrap 刻意使用無效 AUD，正式模式需人工確認 Access。
 export function makeConfig(env,template=JSON.parse(readFileSync(new URL('wrangler.example.jsonc',root),'utf8'))){
  const mode=env.DEPLOY_MODE;
  if(mode!=='bootstrap'&&mode!=='production')throw Error('Invalid DEPLOY_MODE');
@@ -15,8 +16,7 @@ export function makeConfig(env,template=JSON.parse(readFileSync(new URL('wrangle
  if(mode==='production'&&env.ACCESS_CONFIRMED!=='true')throw Error('Confirm Access all-traffic protection before production deployment');
  const audience=mode==='bootstrap'?'BOOTSTRAP_ACCESS_DISABLED':requireValue('CF_ACCESS_AUD',env.CF_ACCESS_AUD,aud);
  if(mode==='production'&&/^0{64}$/.test(audience))throw Error('Invalid Access AUD placeholder');
- // Explicitly construct the deployable settings. Never accept a Worker name,
- // bucket name, arbitrary routes, an issuer URL, or asset routing from input.
+ // 明確建立部署欄位，不接受輸入任意 Worker、bucket、路由、issuer 或資產路由。
  return {$schema:template.$schema,name:'lesson-studio',main:'worker/index.mjs',compatibility_date:template.compatibility_date,account_id:account,workers_dev:true,preview_urls:false,assets:{directory:'./dist',binding:'ASSETS',not_found_handling:'single-page-application',run_worker_first:true},vars:{APP_ORIGIN:'https://lesson-studio.'+sub+'.workers.dev',ACCESS_ISSUER:'https://'+team+'.cloudflareaccess.com',ACCESS_AUD:audience},d1_databases:[{binding:'DB',database_name:'lesson-studio-db',database_id:db,migrations_dir:'migrations'}],r2_buckets:[{binding:'FILES',bucket_name:'lesson-studio-files'}]};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

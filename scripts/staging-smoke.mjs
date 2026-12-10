@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {smoke,isDenied} from './deploy-smoke.mjs';
 const fixedPaths=['/','/api/session','/api/health','/api/inventory','/api/attachment-capabilities','/api/pptx/preflight','/theme-init.js'];
 const safeName=/^[A-Za-z0-9_-]+\.(?:js|css|woff2)$/;
-/** Select real built entry, lazy JS (if present), CSS and WOFF2, not fictional filenames. */
+/** 由當次實際建置選取入口、可用的延遲 JS、CSS 與 WOFF2，不使用假檔名。 */
 export function stagingPaths(html,names){
  const files=names.filter(n=>typeof n==='string'&&safeName.test(n)).sort();
  const entry=html.match(/<script\b[^>]*\bsrc="\/assets\/([A-Za-z0-9_-]+\.js)"[^>]*>/)?.[1];
@@ -13,10 +13,11 @@ export function stagingPaths(html,names){
  const lazy=files.find(n=>n.endsWith('.js')&&n!==entry);
  return [...fixedPaths,...[entry,lazy,css,font].filter(Boolean).map(n=>'/assets/'+n)];
 }
+// 僅允許固定 Staging 目的地；測試匿名讀取與預檢拒絕，不存入附件。
 export async function smokeStaging(cfg,mode,html,names,fetcher=fetch){
  if(!['bootstrap','staging'].includes(mode)||cfg?.name!=='lesson-studio-staging'||!/^https:\/\/lesson-studio-staging\.[a-z0-9-]+\.workers\.dev$/.test(cfg?.vars?.APP_ORIGIN||''))throw Error('Refusing non-staging smoke destination');
  await smoke(cfg,mode,fetcher,stagingPaths(html,names));
- // Probe the actual mutation method too: no credentials, tiny inert invalid file, no persistence.
+ // 同時探測實際寫入方法：不帶憑證，使用無效的極小檔案，不持久化。
  const r=await fetcher(cfg.vars.APP_ORIGIN+'/api/pptx/preflight',{method:'POST',headers:{Origin:cfg.vars.APP_ORIGIN,'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:Uint8Array.of(80,75,3,4),redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(20000)});
  const body=mode==='bootstrap'&&r.status===503?await r.json().catch(()=>null):null;
  if(!isDenied(r.status,r.headers.get('location'),cfg.vars.ACCESS_ISSUER,mode,body))throw Error('Unexpected anonymous POST preflight response (HTTP '+r.status+')');

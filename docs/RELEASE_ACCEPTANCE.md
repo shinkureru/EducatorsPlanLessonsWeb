@@ -1,4 +1,6 @@
-# v0.10.1 正式交付前驗收（Release candidate）
+# 歷史正式交付驗收紀錄（v0.10.1 及先前批次）
+
+現行放行清單改由 [V1_RELEASE_CHECKLIST.md](V1_RELEASE_CHECKLIST.md) 統一管理。以下為歷史細項與原門檻，保留作測試追溯；不代表已執行真機/遠端驗收，不以舊功能限制取代現行版本。
 狀態：候選版，非正式上線。使用者 Merge 後只發布 GitHub Pages Demo；不得執行 Production workflow，直到使用者確認。正式站無變更。
 ## 自動驗證範圍
 - [ ] 最新 PR 的 npm test、Production/Demo build、bundle budget、npm audit、schema 7 migration、Worker dry run 全數成功。

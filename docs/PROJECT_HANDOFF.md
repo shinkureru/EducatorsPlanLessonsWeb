@@ -684,3 +684,7 @@ main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/
 
 ## v0.10.26 首輪模組圖與追加優化
 `d2a37e1` 同SHA Verify48551560113/job149169639329、PPTX48551560187/job149169641161成功，183/183、23/23、5/5、8/8；lazy gzip105953/104955/109174、total204908/203500/208180，Staging餘826B，Demo只追回26/146B，仍差120B。BUNDLE_MODULE_GRAPH確認Markdown parser群聚單一lazy chunk（Staging44940B），非各功能重複；lucide跨chunk不代表重複模組。發現非Staging仍含StagingMetrics chunk（Production501B、Demo486B）及未使用的診斷hook，故追加App建置條件裁除、五診斷模組守衛及測試，Staging保持原懶載入與功能。動效日誌三輪median17/p95 33/max167/233/217ms，原門檻不變。待新SHA雙CI及容量，維持0.10.26候選。
+
+
+## 2026-12-10｜#99 合併與 v1.0 交付收斂（使用者核准方向，不是部署批准）
+main ef2ce35e6272743e5e5dc11987483336ecb5bc1b；#99 118b04c 同SHA Verify48552739050重跑job149176969826（首輪Chromium啟動逾時）、PPTX48552738741/job149173750353 成功（184/184、23/23、5/5、8/8，audit0）。main Verify48555037374/job149181882518 成功，Production/Demo/Staging lazy gzip105259/103947/109197、total204134/202402/208225、initial98875/98455/99028，餘4741/6053/803B；CSS lazy3885餘115B。Pages48555037415首輪job149181882586 max333/383/383ms；重跑job149211508720 max283/283/350ms，兩輪工作未通過原max<350，deploy跳過；同SHA main max200/250/250ms通過，第二次失敗最長落在darkSweep，根因未證實。保留原門檻；公開Demo發布仍是阻塞，不能把build或main通過當deploy。#100主要方向、#95必要效能維護、#91繁中註解、#92真實來源/版本需求，#66索引。新分支 docs/v1-delivery-readiness：0.10.27候選，V1_RELEASE_CHECKLIST 單一放行清單G0–G7及教師合成流程、USER_GUIDE、BACKUP_RECOVERY、STAGING_SETUP精確參數/獨立資源/secret名稱/確認條件（check-only非deploy，PPTX off必須確認零既有原檔），修訂README/AGENTS/歷史指南與CHANGELOG；登入、路由、備份、附件與部署腳本/workflow 11個自有程式與建置檔繁中註解，無刻意行為變更；實際遠端check、雲端資源建立與部署、私人PPTX未批准/未執行。待同SHA雙CI及容量，人工Merge；v1.0正式發布須真實驗收及明確批准。

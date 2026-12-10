@@ -14,7 +14,7 @@ function validateRows(rows,fields,validator,max){
 }
 /** @param {((bytes: Uint8Array) => Promise<void>) | null} [verifyPptx] */
 export async function validateBackup(m,zip,verifyPptx=null){return validateManifest(m,zip,m?.version===4?verifyPptx:null);}
-// Explicit offline v4 rehearsal only. Does not authorize restore or upload.
+// 僅限離線 v4 演練，不授權還原或上傳。
 export async function validateBackupV4Candidate(m,zip,validatePptx){
  if(m?.version!==4||typeof validatePptx!=='function')fail();
  await validateManifest(m,zip,validatePptx);return {manifest:m,restoreAllowed:false};
@@ -22,6 +22,7 @@ export async function validateBackupV4Candidate(m,zip,validatePptx){
 export function assertBackupRestoreEnabled(m,pptxUpload=false){
  if(!(pptxUpload?[1,2,3,4]:[1,2,3]).includes(m?.version)||!Array.isArray(m.files)||m.files.some(f=>!isActiveAttachmentType(f?.media_type)&&!(pptxUpload&&m.version===4&&f?.media_type===PPTX_MEDIA_TYPE)))fail();
 }
+// 嚴格驗證版本、欄位、關聯、容量及每個附件內容；不寫入資料。
 async function validateManifest(m,zip,validatePptx){
  if(!keys(m,['format','version','createdAt','lessons','resources','planner','files','notes',...([2,3,4].includes(m?.version)?['history']:[]),...([3,4].includes(m?.version)?['categories']:[])])||m.format!=='lesson-studio'||!(validatePptx?[4]:[1,2,3]).includes(m.version)||typeof m.createdAt!=='string'||m.createdAt.length>40||!Number.isFinite(Date.parse(m.createdAt)))fail();
  const lessons=validateRows(m.lessons,textKeys,v=>validPayload(v,'create'),500);
@@ -42,7 +43,7 @@ async function validateManifest(m,zip,validatePptx){
   const bytes=await e.read();
   if(f.media_type===PPTX_MEDIA_TYPE){
    if(!validatePptx||!f.filename.toLowerCase().endsWith('.pptx'))fail();
-   // The callback is a candidate screen, never a permission to restore.
+   // 此回呼只負責候選檔案預檢，不代表取得還原權限。
    await validatePptx(bytes);
   }else if(detectType(bytes)!==f.media_type)fail();
  }
@@ -55,13 +56,12 @@ export function checkCapacity(m,i){
  for(const k of kinds)if(i.planner.filter(x=>x.kind===k).length+m.planner.filter(x=>x.kind===k).length>500)throw Error('restore_quota');
 }
 
-// Import only options, never the source account or its revision. Existing target names keep their order.
+// 僅匯入分類選項，不匯入來源帳號或版本；保留目標分類順序。
 export function planCategoryRestore(m,current){
  if(![3,4].includes(m.version))return null;
  if(!validCategoryList(m.categories)||!validCategoryUpdate(current))fail();
  const names=[...new Set([...current.names,...m.categories])];
  if(names.length>CATEGORY_LIMIT)throw Error('restore_category_quota');
- // A revision-zero catalogue is inferred from current documents. Freeze its merged options
- // before importing documents so archived legacy labels do not silently become new options.
+ // revision 0 分類由現有文件推導；先固定合併後選項，避免歷史標籤自動新增分類。
  return current.revision===0||names.length!==current.names.length?{names,revision:current.revision}:null;
 }

@@ -1,3 +1,4 @@
+import {RESOURCE_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {revisionedSave,revisionedRemove,exactListQuery} from './lib/documentRequests.mjs';
 import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE,isActiveAttachmentType} from './lib/attachmentPolicy.mjs';
 import {boundedOriginal,canDownloadOriginal} from './lib/attachmentDownload.mjs';
@@ -43,7 +44,7 @@ export async function verifyPptxForBackup(bytes:Uint8Array){
  const r=await request<{valid:boolean}>('pptx/preflight','POST',new Blob([new Uint8Array(bytes)],{type:PPTX_MEDIA_TYPE}),{'Content-Type':PPTX_MEDIA_TYPE});
  if(r.valid!==true)throw new ApiError(415,'pptx_unsupported');
 }
-/** Owner-scoped original read, shared by explicit downloads and ZIP export. Never renders. */
+// 原檔讀取共用於下載及 ZIP 匯出；不渲染簡報。
 // 驗證下載格式、長度、帳號狀態與取消訊號，不解析或渲染簡報。
 export async function readAttachmentOriginal(f:Attachment):Promise<Blob>{
  if(import.meta.env.DEV||import.meta.env.MODE==='demo'){const item=files.get(f.id);if(!item||item.file.size!==f.size_bytes||item.file.type!==f.media_type)throw Error('attachment_size_mismatch');return item.file;}
@@ -60,7 +61,7 @@ export const resourceApi={
  // 選用 lessonId 精確比對既有關聯；未指定時維持原清單行為。
  async list(kind:Kind,q:string,favorite:boolean,page:number,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null,lessonId:string|null=null):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources'+exactListQuery({kind,q,favorite:favorite?'1':'0',page:String(page)},exactCategory,exactTag,lessonId===null?{}:{lessonId}),'GET',undefined,undefined,signal);const r=[...records.values()].filter(x=>x.kind===kind&&(lessonId===null||x.lesson_id===lessonId)&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},
  async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');await seedAttachment(r);return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
- async save(r:Resource):Promise<Resource>{const {id,revision,kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id}=r;const data={kind,title_md,body_md,category_md,tags_md,url,favorite,lesson_id};if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await revisionedSave(j<{resource:Resource}>,id,revision,data)).resource;const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');const n={...r,revision:revision+1};records.set(id,n);if(!prior)created.set(id,new Date().toISOString());return n;},
+ async save(r:Resource):Promise<Resource>{const {id,revision}=r;const data=pickFields(r,RESOURCE_FIELDS);if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await revisionedSave(j<{resource:Resource}>,id,revision,data)).resource;const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');const n={...r,revision:revision+1};records.set(id,n);if(!prior)created.set(id,new Date().toISOString());return n;},
  async remove(r:Resource){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await revisionedRemove(j,r.id,r.revision);return;}if([...files.values()].some(f=>f.resource===r.id))throw new ApiError(409,'attachments_or_revision_conflict');records.delete(r.id);created.delete(r.id);},
  async upload(id:string,f:File):Promise<Attachment>{if(!isActiveAttachmentType(f.type)&&!(f.type===PPTX_MEDIA_TYPE&&import.meta.env.MODE!=='demo'&&!demo&&(await attachmentCapabilities()).pptxUpload))throw new ApiError(415,'unsupported_file');if(f.size>max)throw new Error('file_too_large');if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await request<{file:Attachment}>('files/'+id,'POST',f,{'Content-Type':f.type,'X-File-Name':encodeURIComponent(f.name)})).file;const meta={id:crypto.randomUUID(),filename:f.name,media_type:f.type,size_bytes:f.size,state:'ready'};files.set(meta.id,{resource:id,file:f,meta});return meta;},
  async deleteFile(id:string){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await request('files/'+id,'DELETE');return;}files.delete(id);},

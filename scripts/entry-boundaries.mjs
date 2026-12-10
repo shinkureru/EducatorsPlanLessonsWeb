@@ -1,4 +1,4 @@
-// Walk the actual Rollup output's static entry dependency graph, not source import text.
+// 走訪 Rollup 實際產物的靜態依賴圖，不依賴原始碼 import 字串。
 export function entryModules(bundle,roots=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&c.isEntry).map(([file])=>file)){
  const seen=new Set(),modules=new Set();
  function visit(file){if(seen.has(file))return;seen.add(file);const chunk=bundle[file];if(!chunk||chunk.type!=='chunk')return;for(const [id,meta] of Object.entries(chunk.modules||{}))if(meta.renderedLength>0)modules.add(id.replaceAll('\\','/').split('?')[0]);for(const imported of chunk.imports||[])visit(imported);}
@@ -6,7 +6,7 @@ export function entryModules(bundle,roots=Object.entries(bundle).filter(([,c])=>
  return [...modules].sort();
 }
 export function assertEntryBoundaries(bundle,mode='production'){
- // No rendered Worker route/SQL module in any browser chunk, including backup.
+ // 所有瀏覽器 chunk（包含備份）都不得含有 Worker 路由或 SQL 實作。
  const browserRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk').map(([file])=>file);
  const browserModules=entryModules(bundle,browserRoots);
  if(mode==='demo'&&browserModules.some(id=>id.endsWith('/src/lib/readCoordinator.mjs')))throw Error('Private API read coordinator leaked into public Demo');
@@ -19,7 +19,7 @@ export function assertEntryBoundaries(bundle,mode='production'){
  const analyticsRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&id.replaceAll('\\','/').split('?')[0].endsWith('/src/features/analytics/AnalyticsHome.tsx'))).map(([file])=>file);
  const analyticsLeaks=entryModules(bundle,analyticsRoots).filter(id=>forbidden.test(id)||id.endsWith('/src/features/analytics/demoAnalytics.ts'));
  if(analyticsLeaks.length)throw Error('Feature implementation leaked into analytics static graph: '+analyticsLeaks.map(x=>x.split('/src/').at(-1)).join(', '));
- const heavy=/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor|resources\/ResourceEditor|planner\/PlannerEditor)|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/;
+ const heavy=/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor|resources\/ResourceEditor|planner\/PlannerEditor)|components\/EditorFields|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/;
  const entryHeavy=entryModules(bundle).filter(id=>heavy.test(id)||/\/src\/features\/presentation\/(?:DemoPresentation\.tsx|demoDeck\.mjs)$/.test(id));if(entryHeavy.length)throw Error('Editor or preview leaked into static entry: '+entryHeavy.map(x=>x.split('/src/').at(-1)).join(', '));
  for(const [component,label] of [['CloudNote','note'],['LessonLibrary','lesson'],['ResourceLibrary','resource'],['Planner','planner']]){
   const roots=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&id.replaceAll('\\','/').split('?')[0].endsWith('/src/'+component+'.tsx'))).map(([file])=>file);

@@ -672,3 +672,7 @@ main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/
 
 ## 2026-12-10｜v0.10.23 合併與 v0.10.24 容量精簡
 #94 main c25bd23497b26c73a771a05b412d394f41f849a6；PR ea4191e Verify 48536851960/job149118347168、PPTX 48536851904/job149118347142 雙綠（181/181、23/23、5/5、4/4+4/4），main Verify 48539249269/job149126718637、Pages 48539249458 deploy149128061703 成功。LESSON_LINKED_DRAFT_QA 與資產反查通過。基線 lazy gzip106614/105277/109713、total205467/203721/208609，Staging餘287B，lazy CSS3885（餘115B）。新分支 perf/shared-reader-capacity：四庫共用離頁閱讀清理 hook（保留原依賴與各庫清理函式）、清單載入/錯誤回饋（不新增DOM）、三庫共用閱讀/編輯器骨架及取消、Staging診斷取消/匯出/狀態共用，原文字、DOM、權限、資料、依賴、功能、預算、測試與載入邊界不變。18個自有模組新增或翻譯繁中註解；package/lock 0.10.24候選、CHANGELOG更新。#95容量大項，#96重複已關閉，#91註解、#92資產、#66索引。待同SHA雙CI及實測Staging lazy/total同時下降（不搬到eager或素材）；若未達標繼續精簡。不自行Merge/deploy，真實Staging與私人渲染未授權。
+
+
+## 2026-12-10｜v0.10.24 合併與 v0.10.25 第二輪容量精簡
+#97 main 5ec342f4f73e3dc3098e420c835ffa841fe799c8；PR 786c73c Verify 48540969758/job149132716069、PPTX 48540969996/job149132717832 雙綠（181/181、23/23、5/5、4/4+4/4），main Verify 48542669812/job149138553315、Pages 48542669770 deploy149139760293 成功。基線 lazy gzip106169/104829/109348、total205127/203380/208355、initial98958/98551/99007，Staging餘652B，lazy CSS3885（餘115B）。新分支 perf/shared-document-fields：固定 TEXT/RESOURCE/PLANNER 欄位白名單與投影由純資料模組共用，Worker/離線ZIP驗證原契約不變，API不帶額外欄位，備份保留ID/revision、逐筆順序收集/版本與容量檢查；三編輯器共用標題與正文欄位，不變DOM/標籤/Markdown/草稿ID及延遲載入，新增邊界與契約測試。20個程式/測試檔繁中註解新增或翻譯；0.10.25候選、CHANGELOG/README更新。待同SHA雙CI及Staging lazy與total同時下降，不修改預算、依賴、資料表或授權，不自行Merge/deploy。#95/#91/#92留言、#66索引；真實Staging及私人PPTX渲染仍未授權。

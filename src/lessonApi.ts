@@ -1,3 +1,4 @@
+import {TEXT_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {revisionedSave,revisionedRemove,exactListQuery} from './lib/documentRequests.mjs';
 import {splitTags} from './lib/tags.mjs';
 // 教案草稿與已儲存資料型別；revision 用於避免舊版本覆蓋新資料。
@@ -25,14 +26,12 @@ export const lessonApi={
  },
  async get(id:string):Promise<Lesson>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{lesson:Lesson}>('/'+id)).lesson;const l=records.get(id);if(!l)throw new ApiError(404,'not_found');return {...l};},
  async save(d:Draft):Promise<Lesson>{
-  const {id,revision,title_md,body_md,category_md,tags_md}=d;
-  const fields={title_md,body_md,category_md,tags_md};
+  const {id,revision}=d;const fields=pickFields(d,TEXT_FIELDS);
   if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await revisionedSave(call<{lesson:Lesson}>,id,revision,fields)).lesson;
   const prior=records.get(id);if(prior&&!revision&&Object.entries(fields).every(([k,v])=>prior[k as keyof Lesson]===v))return {...prior};if((prior?.revision||0)!==revision)throw new ApiError(409,'revision_conflict');
   const l={...d,revision:revision+1,created_at:prior?.created_at||now(),updated_at:now()};records.set(id,l);return {...l};
  },
  async remove(d:Draft):Promise<void>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await revisionedRemove(call,d.id,d.revision);return;}if(records.get(d.id)?.revision!==d.revision)throw new ApiError(409,'revision_conflict');records.delete(d.id);}
 };
-// Demo-only metadata snapshot, from the same mutable records used by the editor.
 // 統計使用目前已儲存的教案快照，而非固定畫面數字。
 export function demoLessonAnalytics(){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))throw Error('demo_only');return [...records.values()].map(r=>({kind:'lesson',id:r.id,category:r.category_md,tags:r.tags_md,created_at:r.created_at}));}

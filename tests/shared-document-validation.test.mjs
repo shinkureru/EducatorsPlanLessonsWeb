@@ -33,3 +33,20 @@ test('resource and calendar rules and legacy signatures are not relaxed',()=>{
  assert.equal(validEntry({...planner,start_time:null,end_time:null},true),true);
  for(const [bytes,type] of [[[137,80,78,71,13,10,26,10],'image/png'],[[255,216,255,255,217],'image/jpeg'],[[82,73,70,70,0,0,0,0,87,69,66,80,0,0,0,0],'image/webp'],[[37,80,68,70,45,49,46,55],'application/pdf'],[[80,75,3,4],''],[[255,216,255,0],'']])assert.equal(detectType(Uint8Array.from(bytes)),type);
 });
+
+
+// API 與 ZIP 只選擇白名單，額外的伺服器欄位不得被帶入；驗證器仍拒絕不合法值。
+import {TEXT_FIELDS,RESOURCE_FIELDS,PLANNER_FIELDS,pickFields} from '../src/lib/documentFields.mjs';
+test('shared field projection preserves exact API and backup contracts',()=>{
+ for(const [value,fields,validate] of [[common,TEXT_FIELDS,(v,c)=>validPayload(v,c?'create':'update')],[resource,RESOURCE_FIELDS,validResource],[planner,PLANNER_FIELDS,validEntry]]){
+  const original={...value,revision:3,owner_id:'private',created_at:'date',updated_at:'date',files:[]};
+  const {id,...expected}=value;
+  const payload=pickFields(original,fields);
+  assert.deepEqual(payload,expected);assert.equal(validate({...payload,id},true),true);assert.equal(validate({...payload,revision:3},false),true);
+  const backup=pickFields(original,['id',...fields,'revision']);
+  assert.deepEqual(backup,{...value,revision:3});
+  assert.equal(original.owner_id,'private');assert.equal(original.revision,3);
+  assert.equal(validate({...payload,id,title_md:''},true),false);
+  assert.equal(Object.isFrozen(fields),true);
+ }
+});

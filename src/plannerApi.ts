@@ -1,3 +1,4 @@
+import {PLANNER_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {revisionedSave,revisionedRemove,exactListQuery} from './lib/documentRequests.mjs';
 import {splitTags} from './lib/tags.mjs';
 import {jsonBodyRequest} from './apiClient';
@@ -14,11 +15,13 @@ export type Entry={id:string;kind:Kind;title_md:string;body_md:string;category_m
 export type EntrySummary=Omit<Entry,'body_md'>;
 export type CourseFilter='total'|'unlinked'|'material'|'worksheet';
 export type CourseScope={from:string;to:string;filter:CourseFilter};
+// 示範資料僅存記憶體，重新整理後重設。
 const mem=new Map<string,Entry>(),created=new Map<string,string>();
 if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-00000000030'+(i+1),s=samplePlanner[p.kind];mem.set(id,{id,kind:p.kind,title_md:s.title,body_md:s.body,category_md:'高三國語文',tags_md:'專題閱讀\n展示資料',scheduled_date:p.kind==='calendar'?todayLocal():null,start_time:p.kind==='calendar'?'09:00':null,end_time:p.kind==='calendar'?'09:50':null,status:p.kind==='reflection'?'done':'planned',lesson_id:sampleLessonId,revision:2});created.set(id,new Date().toISOString());});
 function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonBodyRequest<T>('/api/planner'+p,m,body,15000,signal);}
 
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
+// 規劃文件的清單與版本化寫入；正式模式由固定 API 契約驗證。
 export const plannerApi={
  async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null,coverage?:CourseFilter,exactTag:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
   if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call(exactListQuery({kind,q,page:String(page),...(range||{})},exactCategory,exactTag,coverage?{coverage}:{}),'GET',undefined,signal);
@@ -28,8 +31,7 @@ export const plannerApi={
  },
  async get(id:string):Promise<Entry>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{entry:Entry}>('/'+id)).entry;const e=mem.get(id);if(!e)throw new ApiError(404,'not_found');return {...e};},
  async save(e:Entry):Promise<Entry>{
-  const {id,kind,title_md,body_md,category_md,tags_md,scheduled_date,start_time,end_time,status,lesson_id,revision}=e;
-  const v={kind,title_md,body_md,category_md,tags_md,scheduled_date,start_time,end_time,status,lesson_id};
+  const {id,revision}=e;const v=pickFields(e,PLANNER_FIELDS);
   if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await revisionedSave(call<{entry:Entry}>,id,revision,v)).entry;
   const old=mem.get(id);if((old?.revision||0)!==revision)throw new ApiError(409,'revision_conflict');const next={...v,id,revision:revision+1};mem.set(id,next);if(!old)created.set(id,new Date().toISOString());return {...next};
  },

@@ -9,9 +9,12 @@ import {demo} from '../../demoMode';
 import {PPTX_MEDIA_TYPE} from '../../lib/attachmentPolicy.mjs';
 import type {Kind,Resource,Attachment} from '../../resourceApi';
 import type {Summary} from '../../lessonApi';
+// 父層傳入資料及操作函式；此元件只呈現欄位，不直接發送 API。
 type Props={presentation?:boolean;pptxUpload:boolean;pptxDownload:boolean;active:boolean;kind:Kind;draft:Resource;busy:boolean;dirty:boolean;error:string;notify:(s:string,kind?:'success'|'error'|'info')=>void;change:(p:Partial<Resource>)=>void;cancelEdit:()=>Promise<void>;save:()=>Promise<void>;open:(id:string)=>Promise<void>;remove:()=>Promise<void>;safe:(v:string)=>string;optionsBusy:boolean;lessons:Summary[];lessonPage:number;lessonMore:boolean;previousLessons:()=>void;nextLessons:()=>void;keep:boolean;setKeep:(v:boolean)=>void;attachments:Attachment[];upload:(f:File)=>Promise<void>;deleteFile:(id:string)=>Promise<void>;download:(f:Attachment)=>Promise<void>};
 // Presentation only. The collection owns all draft, attachment and network state.
+// 教材、影片及簡報共用浮窗；簡報僅調整欄位名稱及用途。
 export default function ResourceEditor({presentation=false,pptxUpload,pptxDownload,active,kind,draft,busy,dirty,error,notify,change,cancelEdit,save,open,remove,safe,optionsBusy,lessons,lessonPage,lessonMore,previousLessons,nextLessons,keep,setKeep,attachments,upload,deleteFile,download}:Props){
+ // 原生檔案選擇器由按鈕開啟；可選格式取決於授權能力。
  const picker=useRef<HTMLInputElement>(null),name=presentation?'簡報':kind==='film'?'短片':'教材';
  return <EditDialog active={active} title={(draft.revision?'編輯':'新增')+name} busy={busy} onCancel={cancelEdit} actions={<EditorActions active={active} busy={busy} dirty={dirty} doc={draft} cancel={cancelEdit} save={()=>void save()} read={draft.revision>0?()=>void open(draft.id):undefined} remove={draft.revision>0?()=>void remove():undefined}/>}><div className="edit-dialog-content"><div className="section-heading"><h2>{(draft.revision?'編輯':'新增')+(presentation?'簡報':'教材')}</h2><FavoriteToggle pressed={draft.favorite===1} disabled={busy} onToggle={()=>change({favorite:draft.favorite?0:1})}/><span role="status">{dirty?'尚未儲存':demo?'展示模式':'已儲存或讀取'}{!draft.revision&&draft.lesson_id?' · 已選擇關聯教案':''}</span></div>
  {error&&<p role="alert" className="lesson-error">{error}</p>}

@@ -24,10 +24,12 @@ import type {Summary} from './lessonApi';
 import {resourceApi,prepareImage,attachmentCapabilities} from './resourceApi';
 import type {Kind,Resource,ResourceSummary,Attachment} from './resourceApi';
 const ResourceEditor=lazy(()=>import('./features/resources/ResourceEditor'));
+// 新教材預設資料；尚未儲存時 revision 為 0，簡報模式仍是 material。
 const blank=(kind:Kind):Resource=>({id:crypto.randomUUID(),kind,title_md:'',body_md:kind==='film'?'## 影片主題與長度\n\n## 課堂引導問題\n\n## 作文題目\n\n## 延伸活動':'## 教材用途\n\n## 教學引導',category_md:'',tags_md:'',url:'',favorite:0,lesson_id:null,revision:0});
 const msg=(e:unknown)=>e instanceof ApiError&&e.code==='pptx_unsupported'?'此 PowerPoint 含不支援的文件或圖片結構。請另存為 PDF 後上傳，原檔未儲存。':e instanceof ApiError&&e.status===409?'發生版本衝突、容量限制或仍有附件。保留原稿，請重新整理確認。':e instanceof ApiError&&[401,403].includes(e.status)?'登入或授權失效，請先匯出草稿。':'操作未確認，請檢查網路、檔案格式及容量；上傳失敗請先重新讀取附件再重試。';
 import {safeLink as safe} from './lib/policy.mjs';
 import {PRESENTATION_TAG,splitTags} from './lib/tags.mjs';
+// 共用教材、影片與簡報資產庫：負責清單、草稿、附件及資料請求。
 export default function ResourceLibrary({active,kind,notify,scope,tagScope,clearScope,linkedCreate,clearLinkedCreate,presentation=false}:{active:boolean;kind:Kind;presentation?:boolean;scope:string|null;tagScope:boolean;clearScope:()=>void;linkedCreate:LinkedCreate|null;clearLinkedCreate:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const name=presentation?'簡報':kind==='film'?'短片':'教材';
  const ask=useConfirm();const [opening,setOpening]=useState(false);
@@ -35,6 +37,7 @@ export default function ResourceLibrary({active,kind,notify,scope,tagScope,clear
  const [editing,setEditing]=useState(false);const original=useRef<Resource|null>(null);const originalAttachments=useRef<Attachment[]>([]);
  const [search,setSearch]=useState(''),[q,setQ]=useState(''),[fav,setFav]=useState(false),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[keep,setKeep]=useState(false);
  const lock=useRef(false);
+ // 依目前文件與編輯狀態確認 PPTX 能力；公開 Demo 不查詢私人 API。
  const capabilityKey=import.meta.env.MODE!=='demo'&&active&&!demo&&(editing||attachments.some(f=>f.media_type===PPTX_MEDIA_TYPE&&f.state==='ready'))?draft?.id+':'+editing:'';
  const [caps,setCaps]=useState<{key:string;upload:boolean;download:boolean}|null>(null);
  useEffect(()=>{let live=true;setCaps(null);if(import.meta.env.MODE!=='demo'&&capabilityKey)void attachmentCapabilities().then(c=>{if(live)setCaps({key:capabilityKey,upload:c.pptxUpload,download:c.pptxDownload});}).catch(()=>{});return()=>{live=false;};},[capabilityKey]);
@@ -42,27 +45,33 @@ export default function ResourceLibrary({active,kind,notify,scope,tagScope,clear
  const scopeKey=JSON.stringify([scope,tagScope]),[previousScope,setPreviousScope]=useState(scopeKey);
  if(scopeKey!==previousScope){setPreviousScope(scopeKey);setSearch('');setQ('');setFav(false);setPage(1);}
  useDebouncedQuery(active,search,q,setQ,setPage);
+ // 簡報庫只查精確「簡報」標籤，與教材庫使用相同紀錄及權限。
  const load=useCallback((signal:AbortSignal)=>resourceApi.list(kind,q,fav,page,signal,tagScope?null:scope,presentation?PRESENTATION_TAG:tagScope?scope:null),[kind,q,fav,page,scope,tagScope,presentation]);
  const {rows,more,loading:listBusy,listError,retaining}=useCollectionRead(active,JSON.stringify([kind,q,fav,page,scope,tagScope]),refresh,setRefresh,load,msg);
  const {lessons,more:lessonMore,optionsBusy}=useLinkedLessons(active&&!!draft&&editing,lessonPage,refresh);
  useDraftGuard(dirty);
  const leave=async()=>!dirty||await ask(discard());
+ // 只修改草稿；操作鎖定期間拒絕更動，避免與儲存或附件操作競態。
  function change(p:Partial<Resource>){if(lock.current)return;setDraft(d=>d?{...d,...p}:d);setDirty(true);}
  function edit(){if(!draft||lock.current)return;original.current={...draft};originalAttachments.current=attachments;setEditing(true);setError('');}
  async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);setAttachments(original.current?originalAttachments.current:[]);original.current=null;setEditing(false);setDirty(false);setError('');}
  const run=(fn:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,msg,fn);
+ // 建立未儲存資產，預填分類、標籤及關聯教案。
  function startDraft(lessonId:string|null=null){original.current=editing?original.current:draft?{...draft}:null;if(!editing)originalAttachments.current=attachments;setEditing(true);setDraft({...blank(kind),...(presentation?{body_md:'## 使用方式與教學重點\n\n## 版本備註'}:{}),category_md:tagScope?'':scope??'',tags_md:presentation?PRESENTATION_TAG:tagScope?scope??'':'',lesson_id:lessonId});setAttachments([]);setDirty(true);setError('');}
  async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;startDraft();}
  async function open(id:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const r=await resourceApi.get(id);setDraft(r.resource);setAttachments(r.files);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
+ // 儲存前驗證標題、簡報標籤及 HTTPS；成功後才更新閱讀狀態。
  async function save(){if(!draft||!draft.title_md.trim()){setError('請輸入標題。');return;}if(presentation&&!splitTags(draft.tags_md).includes(PRESENTATION_TAG)){setError('請保留「簡報」標籤，才能在簡報資產庫中找到這份資料。');return;}if(draft.url&&!safe(draft.url)){setError('只接受不含帳密的 HTTPS 網址。');return;}await run(async()=>{const r=await resourceApi.save(draft);setDraft(r);setDirty(false);original.current=null;setEditing(false);notify(name+'已儲存');setRefresh(x=>x+1);});}
  // Reader favorites persist immediately through the existing owner/revision-checked save path.
  async function toggleFavorite(){if(!draft?.revision||editing||dirty||lock.current)return;const favorite=draft.favorite?0:1;await run(async()=>{const r=await resourceApi.save({...draft,favorite});setDraft(r);setRefresh(x=>x+1);notify(favorite?'已加入收藏':'已取消收藏');});}
  async function remove(){if(!draft||!draft.revision||!await ask(deletion('教材將永久刪除；如有附件，請先移除附件。')))return;await run(async()=>{await resourceApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setAttachments([]);setDirty(false);setRefresh(x=>x+1);notify('已刪除教材');});}
+ // 附件必須關聯已儲存文件；上傳成功後重新讀取清單。
  async function upload(file:File){if(!draft?.revision||dirty)return;await run(async()=>{const f=await prepareImage(file,keep);await resourceApi.upload(draft.id,f);const r=await resourceApi.get(draft.id);setAttachments(r.files);originalAttachments.current=r.files;notify('附件已上傳');});}
  async function deleteFile(id:string){if(!draft||!await ask(deletion('此附件將永久刪除，無法復原。')))return;await run(async()=>{await resourceApi.deleteFile(id);setAttachments(a=>a.filter(f=>f.id!==id));originalAttachments.current=originalAttachments.current.filter(f=>f.id!==id);notify('附件已移除');});}
  // Reset the reader on departure, but preserve in-progress modal drafts and filters.
  const leftCollection=useRef(false);
  useLayoutEffect(()=>{if(!active)leftCollection.current=true;if(!leftCollection.current)return;if(editing){if(active&&!busy&&!opening)leftCollection.current=false;return;}if(busy||opening)return;setDraft(null);original.current=null;setError('');setAttachments([]);originalAttachments.current=[];leftCollection.current=false;},[active,editing,busy,opening]);
+ // 只提供同名 PDF 下載提示，不能據此判定版本一致。
  const pdfMatches=import.meta.env.MODE==='demo'?null:presentationPdfMatches(attachments);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);

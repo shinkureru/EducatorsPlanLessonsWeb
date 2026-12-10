@@ -2,7 +2,7 @@ import {useCallback,useLayoutEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {ArrowLeft,ArrowUp} from 'lucide-react';
 import MoreActions from './components/MoreActions';
-/** Restore the selected row's focus and the collection's document scroll position. */
+/** 返回清單時恢復原選取列焦點及文件捲動位置。 */
 export function useReadingNavigation(active:boolean,reading:boolean){
  const previous=useRef(false),listY=useRef(0),lastRow=useRef<HTMLElement|null>(null);
  const rememberList=useCallback((id?:string)=>{if(!reading){listY.current=window.scrollY;lastRow.current=id?Array.from(document.querySelectorAll<HTMLElement>('main .collection-list .lesson-row[data-record-id]')).find(e=>e.dataset.recordId===id&&e.getClientRects().length)||null:null;}},[reading]);

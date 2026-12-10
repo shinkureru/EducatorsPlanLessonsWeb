@@ -38,3 +38,21 @@ test('normalized attachment filename still fits contract before reservation',asy
  const r=await upload(db,bucket,'a',png,{'content-type':'image/png','x-file-name':encodeURIComponent(name)});
  assert.equal(r.status,400);assert.equal(objects.size,0);
 });
+
+// 教案反查只回傳同帳號、同關聯且符合種類的摘要；禁止以他人或無效教案查詢。
+test('linked material list validates lesson ownership, exact relation and pagination',async()=>{
+ const {db,sql}=setup();const other='00000000-0000-4000-8000-000000000003';
+ sql.prepare('INSERT INTO lessons(id,owner_id) VALUES(?,?)').run(lesson,'a');sql.prepare('INSERT INTO lessons(id,owner_id) VALUES(?,?)').run(other,'b');
+ const makeId=i=>'00000000-0000-4000-8000-'+String(100+i).padStart(12,'0');
+ for(let i=0;i<31;i++)assert.equal((await call(db,'','POST',{...data,id:makeId(i),kind:'material',lesson_id:lesson,tags_md:i===0?'簡報':'教材'})).status,201);
+ assert.equal((await call(db,'','POST',{...data,id:makeId(32),kind:'material',lesson_id:null})).status,201);
+ assert.equal((await call(db,'','POST',{...data,id:makeId(33),lesson_id:lesson})).status,201);
+ // 模擬異常歷史關聯，確認即使資料庫存在跨帳號參照也不會外洩。
+ sql.prepare('UPDATE resources SET owner_id=? WHERE id=?').run('b',makeId(1));
+ const q='?kind=material&lessonId='+lesson;
+ const a=await (await call(db,q,'GET')).json();assert.equal(a.items.length,30);assert.equal(a.hasMore,false);assert.ok(a.items.every(r=>r.kind==='material'&&!('body_md' in r)&&!('url' in r)));assert.ok(!a.items.some(r=>r.id===makeId(1)||r.id===makeId(32)||r.id===makeId(33)));
+ sql.prepare('UPDATE resources SET owner_id=? WHERE id=?').run('a',makeId(1));const p=await (await call(db,q,'GET')).json();assert.equal(p.hasMore,true);const next=await (await call(db,q+'&page=2','GET')).json();assert.equal(next.items.length,1);assert.equal(next.hasMore,false);assert.equal(new Set([...p.items,...next.items].map(r=>r.id)).size,31);
+ const slides=await (await call(db,q+'&exactTag='+encodeURIComponent('簡報'),'GET')).json();assert.deepEqual(slides.items.map(r=>r.id),[makeId(0)]);
+ assert.equal((await call(db,q,'GET',undefined,'b')).status,404);assert.equal((await call(db,'?lessonId='+other,'GET')).status,404);assert.equal((await call(db,'?lessonId=bad','GET')).status,400);
+ sql.prepare('DELETE FROM lessons WHERE id=?').run(lesson);assert.equal((await call(db,q,'GET')).status,404);
+});

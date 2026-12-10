@@ -5,7 +5,7 @@ import {PlainField,CategoryTags} from '../../components/DocumentFields';
 import EditorActions from '../../components/EditorActions';
 import type {Draft} from '../../lessonApi';
 type Props={active:boolean;draft:Draft;busy:boolean;dirty:boolean;saved:string;error:string;notify:(s:string,kind?:'success'|'error'|'info')=>void;change:(k:keyof Pick<Draft,'title_md'|'body_md'|'category_md'|'tags_md'>,v:string)=>void;cancelEdit:()=>Promise<void>;save:(copy?:boolean)=>Promise<void>;open:(id:string)=>Promise<void>;remove:()=>Promise<void>};
-// View only: the collection retains all draft, confirmation and persistence state.
+// 教案編輯器只負責呈現；草稿、確認視窗與持久化由父層教案庫管理。
 export default function LessonEditor({active,draft,busy,dirty,saved,error,notify,change,cancelEdit,save,open,remove}:Props){
  return <EditDialog active={active} title={draft.revision?'編輯教案':'新增教案'} busy={busy} onCancel={cancelEdit} actions={<EditorActions active={active} busy={busy} dirty={dirty} doc={draft} cancel={cancelEdit} save={()=>void save()} saveLabel="儲存教案" copy={()=>void save(true)} read={draft.revision>0?()=>void open(draft.id):undefined} remove={draft.revision>0?()=>void remove():undefined}/>}><div className="edit-dialog-content"><div className="section-heading"><h2>{draft.revision?'編輯教案':'新增教案'}</h2><span role="status">{dirty?'尚未儲存':saved}</span></div>
  

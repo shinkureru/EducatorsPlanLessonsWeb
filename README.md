@@ -1,5 +1,5 @@
 # Lesson Studio · 教師備課工作台
-v0.10.22（候選） · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
+v0.10.23（候選） · Aurora Glass / 教案庫。完成 Cloudflare 設定及 migrations 後，教案與教材可儲存至 D1，附件儲存至私人 R2；課程行事曆與教學文件亦可儲存；獨立筆記庫中的隨手記與快速筆記亦可雲端儲存。Vite dev 提供獨立記憶體展示，重整清除，不連接正式資料。
 Node.js 22 LTS：
 ```sh
 npm ci
@@ -125,3 +125,5 @@ Markdown 生命週期：編輯器預覽使用 React Activity，背景隱藏與�
 
 ## 開發與版本紀錄
 [繁體中文開發規範](AGENTS.md) · [各版本變更](CHANGELOG.md) · [工程治理 #91](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/91) · [資產管理 #92](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/92)。大項用 Issue，小項用留言，PR 保留程式碼審查；版本候選不代表已發布。
+
+教案閱讀頁新增可展開的關聯簡報與教材；點選前往既有資產庫閱讀，不新增重複紀錄。

@@ -2,9 +2,10 @@ import {readUncachedJson} from './apiClient';
 import {measurePairs} from './lib/stagingMetrics.mjs';
 import {staging} from './demoMode';
 import {useStagingMeasurement} from './lib/useStagingMeasurement';
-import StagingPptxProbe from './StagingPptxProbe';
+import StagingPptxProbe,{MeasurementActions,MeasurementStatus} from './StagingPptxProbe';
 const names:Record<string,string>={session:'登入狀態',health:'資料庫及附件健康檢查',lessons:'教案清單',resources:'教材清單',notes:'筆記清單'};
 type Result={navigationMs:number|null;rows:Awaited<ReturnType<typeof measurePairs>>};
+// Staging 專用讀取效能診斷，保留首次及重複各三次，不存取私人正文。
 export default function StagingMetrics(){
  const {progress,report,error,run,cancel,exportReport}=useStagingMeasurement<Result>('lesson-studio-staging-metrics.json');
  const start=()=>run(async(signal,setProgress)=>{
@@ -13,5 +14,5 @@ export default function StagingMetrics(){
   return {navigationMs:nav&&nav.loadEventEnd>0?Math.round(nav.loadEventEnd):null,rows};
  },(_,aborted)=>aborted?'已取消量測。':'量測中止，請確認登入與連線；不自動重試。');
  if(!staging)return null;
- return <section className="settings staging-metrics" aria-label="雲端效能量測"><h2>雲端效能量測</h2><p>每項首次／重複各三次，共30次。無快取、無寫入；非冷啟動或 R2 傳檔。</p><div className="lesson-actions"><button className="primary" disabled={!!progress} onClick={()=>void start()}>開始量測</button>{progress&&<button className="secondary" onClick={cancel}>取消量測</button>}{report&&<button className="secondary" onClick={exportReport}>匯出量測報告</button>}</div>{progress&&<p role="status">{progress}</p>}{error&&<p role="alert" className="lesson-error">{error}</p>}{report&&<div className="markdown" style={{width:'100%',minWidth:0}}><p>版本：{report.version} · 目前頁面導覽完成：{report.navigationMs===null?'未取得':report.navigationMs+' ms'}</p><div className="markdown-table-scroll" tabIndex={0}><table><thead><tr><th>項目</th><th>首次中位數</th><th>重複中位數</th></tr></thead><tbody>{report.rows.map(row=><tr key={row.name}><td>{names[row.name]}</td><td>{row.first.median} ms</td><td>{row.repeat.median} ms</td></tr>)}</tbody></table></div><p>報告僅含時間、樣本、版本；無帳號、內容、憑證。</p></div>}<StagingPptxProbe/></section>;
+ return <section className="settings staging-metrics" aria-label="雲端效能量測"><h2>雲端效能量測</h2><p>每項首次／重複各三次，共30次。無快取、無寫入；非冷啟動或 R2 傳檔。</p><div className="lesson-actions"><button className="primary" disabled={!!progress} onClick={()=>void start()}>開始量測</button><MeasurementActions busy={!!progress} ready={!!report} cancel={cancel} exportReport={exportReport} cancelLabel="取消量測" exportLabel="匯出量測報告"/></div><MeasurementStatus progress={progress} error={error}/>{report&&<div className="markdown" style={{width:'100%',minWidth:0}}><p>版本：{report.version} · 目前頁面導覽完成：{report.navigationMs===null?'未取得':report.navigationMs+' ms'}</p><div className="markdown-table-scroll" tabIndex={0}><table><thead><tr><th>項目</th><th>首次中位數</th><th>重複中位數</th></tr></thead><tbody>{report.rows.map(row=><tr key={row.name}><td>{names[row.name]}</td><td>{row.first.median} ms</td><td>{row.repeat.median} ms</td></tr>)}</tbody></table></div><p>報告僅含時間、樣本、版本；無帳號、內容、憑證。</p></div>}<StagingPptxProbe/></section>;
 }

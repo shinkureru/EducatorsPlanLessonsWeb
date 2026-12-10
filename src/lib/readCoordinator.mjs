@@ -1,7 +1,8 @@
-// Only list metadata, bounded to a single document. No persistent storage.
-// Shared transport belongs to all live consumers, not to any one component.
+// 只快取清單摘要，限目前文件，不持久儲存。
+// 共用請求屬於所有仍在等待的呼叫端，不由單一元件獨占。
 export function createReadCoordinator({ttl=10000,max=32,now=Date.now}={}){
  const values=new Map(),pending=new Map();let generation=0;
+ // 世代編號阻止清除前的舊請求重新填入快取。
  function clear(){generation++;values.clear();pending.clear();}
  /**
   * @param {string} key
@@ -27,6 +28,7 @@ export function createReadCoordinator({ttl=10000,max=32,now=Date.now}={}){
   const entry=task;entry.users++;
   return new Promise((resolve,reject)=>{
    let done=false;
+   // 最後一個等待者離開才取消底層請求，避免影響其他元件。
    const release=()=>{if(done)return false;done=true;signal?.removeEventListener('abort',abort);entry.users--;if(!entry.users&&!entry.settled){if(pending.get(key)===entry)pending.delete(key);entry.controller.abort();}return true;};
    const abort=()=>{if(release())reject(signal.reason);};
    entry.promise.then(value=>{if(release()){try{resolve(structuredClone(value));}catch(e){reject(e);}}},error=>{if(release())reject(error);});
@@ -47,6 +49,7 @@ function abortableDelay(ms,signal){
  });
 }
 /** @param {()=>Promise<any>} load @param {{sleep?:(ms:number,signal?:AbortSignal)=>Promise<any>,signal?:AbortSignal}} [options] */
+// 只對暫時性讀取錯誤重試一次；取消與其他錯誤直接傳回。
 export async function retryRead(load,{sleep=abortableDelay,signal}={}){
  signal?.throwIfAborted();
  try{return await load();}catch(e){signal?.throwIfAborted();if(!(e instanceof TypeError)&&![502,503,504].includes(e?.status))throw e;await sleep(250,signal);signal?.throwIfAborted();return load();}

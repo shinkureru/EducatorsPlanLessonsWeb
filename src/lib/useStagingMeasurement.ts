@@ -2,10 +2,11 @@ import {useEffect,useRef,useState} from 'react';
 import {downloadBlob} from './download';
 import packageInfo from '../../package.json';
 import {staging} from '../demoMode';
-// Both diagnostics use the same cancellable lifecycle and allowlisted report envelope.
+// 兩種診斷共用可取消的生命週期及限定欄位報告；卸載時取消量測。
 export function useStagingMeasurement<T>(filename:string){
  const controller=useRef<AbortController|null>(null),[progress,setProgress]=useState(''),[report,setReport]=useState<(T&{version:string;recordedAt:string})|null>(null),[error,setError]=useState('');
  useEffect(()=>()=>controller.current?.abort(),[]);
+ // 單次量測鎖與逾時控制；成功才產生包含版本及時間的報告。
  async function run(task:(signal:AbortSignal,progress:(s:string)=>void)=>Promise<T>,message:(e:unknown,aborted:boolean)=>string,timeout?:number){
   if(!staging||controller.current)return;
   const ac=new AbortController();controller.current=ac;setError('');setReport(null);setProgress('準備量測…');

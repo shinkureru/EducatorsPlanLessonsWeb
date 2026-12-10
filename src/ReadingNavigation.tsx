@@ -21,3 +21,10 @@ export function ReaderToolbar({onBack,backLabel,busy=false,children,more}:{onBac
 export function ReaderEnd({onBack,backLabel,busy=false}:{onBack:()=>void;backLabel?:string;busy?:boolean}){
  return <footer className="reader-end"><BackToCollection onClick={onBack} label={backLabel} disabled={busy}/><button className="secondary" type="button" onClick={()=>{window.scrollTo({top:0,behavior:'instant'});const back=Array.from(document.querySelectorAll<HTMLButtonElement>('main .reader-toolbar .reader-back')).find(e=>e.getClientRects().length);back?.focus({preventScroll:true});}}><ArrowUp size={16}/>回到頂部</button></footer>;
 }
+
+// 離開功能後清理閱讀狀態；編輯中或操作尚未完成時保留原狀態。
+// editing 保留原始依賴值（筆記草稿物件或編輯布林值），reset 只在這些狀態改變時執行。
+export function useResetReaderOnDeparture(active:boolean,editing:unknown,busy:boolean,opening:boolean,reset:()=>void){
+ const left=useRef(false);
+ useLayoutEffect(()=>{if(!active)left.current=true;if(!left.current)return;if(editing){if(active&&!busy&&!opening)left.current=false;return;}if(busy||opening)return;reset();left.current=false;},[active,editing,busy,opening]);
+}

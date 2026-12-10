@@ -2,13 +2,21 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.23（候選，尚未合併）
+## 0.10.24（候選，尚未合併）
+### 修改
+- 共用教案、教材、規劃與筆記的離頁閱讀清理、清單載入與錯誤回饋；共用閱讀及編輯器延遲載入畫面。
+- 共用 Staging 診斷取消、匯出及狀態呈現；保留所有量測、安全檢查與既有功能。
+- 補充 18 個模組的繁中註解（[#91](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/91)）。
+### 驗收
+- 容量優化 [#95](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/95)：待同 SHA 雙 CI 與實測 Staging Lazy/總 JS 下降，原門檻及載入邊界不變。
+
+## 0.10.23（2026-12-10，main c25bd234 已發布公開 Demo）
 ### 新增
 - 教案閱讀頁可展開關聯簡報與教材，按教案 ID 精確分頁查詢；點選開啟原有資產，保留既有草稿與授權（[#92](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/92)）。
 - Worker 驗證教案及教材所有權，新增跨帳號、分頁與瀏覽器測試。
 - 持續補充教案閱讀、關聯捷徑、教材 API、Worker 及測試繁中註解（[#91](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/91)）。
 ### 驗收
-- 原資料表、備份格式、容量門檻與 PPTX capability 不變；待同 SHA 雙 CI。
+- 原資料表、備份格式、容量門檻與 PPTX capability 不變。[PR #94](https://github.com/shinkureru/EducatorsPlanLessonsWeb/pull/94) `ea4191e` 雙綠（181/181、23/23、5/5、8/8）；草稿衝突專屬測試通過；[main Verify](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48539249269) 與 [Pages](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48539249458) 成功。Staging lazy/total gzip 109713/208609 B，餘287 B；Demo 105277/203721 B。
 
 ## 0.10.22（2026-12-10，main af3d007 已發布公開 Demo）
 ### 新增

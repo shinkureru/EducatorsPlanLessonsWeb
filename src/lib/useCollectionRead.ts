@@ -1,7 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Dispatch,SetStateAction} from 'react';
 import {invalidateLists} from '../apiClient';
-// Each mounted collection owns its own state and cancellation signal.
 // 各清單獨立管理狀態；依查詢鍵避免將舊結果顯示為新條件的資料。
 export function useCollectionRead<T>(active:boolean,key:string,refresh:number,setRefresh:Dispatch<SetStateAction<number>>,load:(signal:AbortSignal)=>Promise<{items:T[];hasMore:boolean}>,describe:(e:unknown)=>string,keepOnError=false,initialLoading=false){
  const [rows,setRows]=useState<T[]>([]),[more,setMore]=useState(false),[loading,setLoading]=useState(initialLoading),[listError,setListError]=useState(''),[retaining,setRetaining]=useState(false);

@@ -424,18 +424,20 @@ try{
   const sidebarMotionProperties=()=>ev("(()=>({width:getComputedStyle(document.querySelector('.sidebar')).transitionProperty,label:getComputedStyle(document.querySelector('.sidebar nav a span')).transitionProperty,account:getComputedStyle(document.querySelector('.sidebar .account div')).transitionProperty}))()");
   const desktopMotion=await sidebarMotionProperties();assert.deepEqual(desktopMotion,{width:'width',label:'opacity',account:'opacity'},'single sidebar width transition; labels fade without independent layout tween');
   await click('[aria-label="切換明暗主題"]');
-  await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>a.animationName==='aurora-sweep')"));
+  await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>['aurora-sweep','aurora-viewport-sweep'].includes(a.animationName))"));
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');
   await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   // Pause the active CSS sweep so interruption assertions cannot pass merely by waiting for completion.
-  const pauseSweep=async()=>{await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>a.animationName==='aurora-sweep')"));await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').forEach(a=>a.pause())");};
+  const pauseSweep=async()=>{await until(()=>ev("document.documentElement.dataset.themeReveal==='sweep'&&document.getAnimations().some(a=>['aurora-sweep','aurora-viewport-sweep'].includes(a.animationName))"));await ev("document.getAnimations().filter(a=>['aurora-sweep','aurora-viewport-sweep'].includes(a.animationName)).forEach(a=>a.pause())");};
   // Scoped suppression applies only during native snapshots, not ordinary control motion.
   const normalControlTransition=await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty");
   assert.notEqual(normalControlTransition,'none','ordinary desktop control transitions remain enabled');
   await click('[aria-label="切換明暗主題"]');await pauseSweep();
   assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),'none','snapshot suppresses redundant live control transitions');
-  assert.equal(await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').length"),2,'both Aurora masks remain animated');
+  assert.equal(await ev("document.getAnimations().filter(a=>['aurora-sweep','aurora-viewport-sweep'].includes(a.animationName)).length"),2,'both Aurora masks remain animated');
+  // 確認 Chromium 實際採用新遮罩動畫，而非 fallback；原雙遮罩及時間不變。
+  assert.equal(await ev("document.getAnimations().filter(a=>a.animationName==='aurora-viewport-sweep'&&a.effect.getTiming().duration===720).length"),2,'viewport-sized masks retain both 720ms animations');
   await ev("window.dispatchEvent(new WheelEvent('wheel',{deltaY:80,bubbles:true}))");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),normalControlTransition,'interruption restores normal control transitions');
@@ -525,7 +527,7 @@ try{
   // Rapid intent changes must settle on the final requested theme and remove reveal styles.
   await ev("(()=>{const b=document.querySelector('[aria-label=切換明暗主題]');b.click();b.click();b.click()})()");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
-  assert.equal(await ev("!document.documentElement.dataset.themeReveal&&!document.getAnimations().some(a=>a.animationName==='aurora-sweep')"),true,'no stale sweep animation');
+  assert.equal(await ev("!document.documentElement.dataset.themeReveal&&!document.getAnimations().some(a=>['aurora-sweep','aurora-viewport-sweep'].includes(a.animationName))"),true,'no stale sweep animation');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));

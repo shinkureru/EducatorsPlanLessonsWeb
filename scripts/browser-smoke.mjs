@@ -475,8 +475,9 @@ try{
   console.log('AURORA_LIFECYCLE_METRICS '+JSON.stringify(lifecycle.map((x,i)=>({cycle:Math.floor(i/2)+1,direction:i%2?'light':'dark',callbackWaitMs:Math.round(x.callback-x.start),updateMs:Math.round(x.updated-x.callback),readyWaitMs:Math.round(x.ready-x.start),animationMs:Math.round(x.finished-x.ready)}))));
   assert.equal(lifecycle.length,6,'six native sweep lifecycle samples');
   assert.ok(lifecycle.every(x=>[x.start,x.callback,x.updated,x.ready,x.finished].every(Number.isFinite)&&x.callback>=x.start&&x.updated>=x.callback&&x.ready>=x.start&&x.finished>=x.ready),'completed native sweep lifecycle');
-  assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
-  // 獨立追蹤輪：原三輪 gate 已完成；不以追蹤樣本取代原效能驗收。
+  // 原三輪樣本已固定；先輸出獨立追蹤，再執行原 gate，不以追蹤輪取代原樣本。
+  let traceError;
+  try{
   traceEvents=[];traceComplete=false;traceLost=false;
   await cdp('Tracing.start',{categories:'devtools.timeline,blink,cc,viz,disabled-by-default-devtools.timeline',transferMode:'ReportEvents'});
   let traced;
@@ -494,6 +495,10 @@ try{
   const aligned=marker?gaps.map(g=>{const start=marker.ts+(g.start-traced.clock)*1000,end=marker.ts+(g.end-traced.clock)*1000;return {gapMs:Math.round(g.end-g.start),events:Object.fromEntries(names.map(name=>{const matches=events.filter(e=>e.name===name&&Number.isFinite(e.dur)&&e.ts<end&&e.ts+e.dur>start);return [name,{count:matches.length,overlapMs:Math.round(matches.reduce((n,e)=>n+Math.max(0,Math.min(end,e.ts+e.dur)-Math.max(start,e.ts)),0)/1000)}]}))}}):[];
   console.log('AURORA_RENDER_TRACE '+JSON.stringify({aligned:!!marker,dataLoss:traceLost,frames:traced.frames.length,eventCounts:Object.fromEntries(names.map(name=>[name,events.filter(e=>e.name===name).length])),gaps:aligned}));
   // 事件可能跨執行緒重疊，累計時間不是 wall time；缺少事件不等於零渲染成本。
+  }catch(error){traceError=error;console.log('AURORA_RENDER_TRACE '+JSON.stringify({aligned:false,diagnosticError:String(error?.message||error)}));}
+  finally{traceEvents=null;}
+  assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
+  if(traceError)throw traceError;
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
   const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");

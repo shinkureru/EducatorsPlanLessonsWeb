@@ -698,3 +698,8 @@ main ef2ce35e6272743e5e5dc11987483336ecb5bc1b；#99 118b04c 同SHA Verify4855273
 ## Aurora CDP 渲染追蹤候選
 5a9da5a：Verify 48686872067/job149651830663、PPTX 48686872130/job149651830510 均成功，原容量 gate 通過；Aurora max283/283/283ms，六次 callback 等待5–18ms、update 2ms、ready 46–83ms、動畫732–749ms。不能據此確定 GPU/paint 根因。
 追加獨立追蹤輪（原三輪 gate 不變）：console.timeStamp 對齊 CDP 微秒時間與頁面 rAF，最長八個間隔統計 Paint/RasterTask/CompositeLayers/DrawFrame/Commit/Layout 等重疊事件；跨執行緒累計非 wall time，缺少事件不代表無成本，dataLoss/marker 缺失明示。僅合成測試、無產品資料及 raw trace 發布；待新 SHA CI 與 trace 證據才決定渲染修正。
+
+
+### Aurora 追蹤失敗路徑修正
+5d33cd6：PPTX 48688771919 成功；Verify 48688771916/job149658417953 失敗，原三輪 max417/300/400ms，ready 25–140ms、update 2–3ms；Production/Demo 容量通過，Staging 尚未執行。原斷言先於獨立 trace，故失敗時無 AURORA_RENDER_TRACE。修正順序，保留原樣本及原斷言；追蹤錯誤也須輸出狀態且不可掩蓋原 gate 失敗。獨立追蹤仍非同一失敗影格，產品渲染根因未證實。
+待新 SHA 雙 CI、原容量及有效追蹤；不自行 Merge 或部署。

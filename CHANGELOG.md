@@ -3,6 +3,7 @@
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
 ## 後續候選（Aurora 診斷；尚未合併）
+- 5d33cd6：PPTX 48688771919 成功；Verify 48688771916/job149658417953 失敗，原三輪 max417/300/400ms，ready 25–140ms、update 2–3ms；Production/Demo 容量通過，Staging 尚未執行。原斷言先於獨立 trace，故失敗時無 AURORA_RENDER_TRACE。修正順序，保留原樣本及原斷言；追蹤錯誤也須輸出狀態且不可掩蓋原 gate 失敗。獨立追蹤仍非同一失敗影格，產品渲染根因未證實。
 - 5a9da5a：Verify 48686872067/job149651830663、PPTX 48686872130/job149651830510 均成功，原容量 gate 通過；Aurora max283/283/283ms，六次 callback 等待5–18ms、update 2ms、ready 46–83ms、動畫732–749ms。不能據此確定 GPU/paint 根因。
 - 新增獨立 CDP trace 輪，使用 console.timeStamp 對齊 rAF，彙總 Paint/RasterTask/CompositeLayers 等事件與最長八個影格間隔；不替代原 gate，未取得新 trace 前不宣稱修復。
 - 合成 Chromium 測試新增六次 native transition lifecycle 診斷，區分快照等待與動畫時間；不改產品 bundle、視覺或原門檻。根因及效能改善待證據，不宣稱修復。

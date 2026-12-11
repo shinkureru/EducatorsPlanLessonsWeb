@@ -49,3 +49,18 @@ Zero Trust Workers Access 對 lesson-studio-staging 單一 Worker、All traffic�
 
 ## 8. 部署後實際資產匿名探測（v0.7.9）
 僅 operation=deploy 觸發：從當次 dist/index.html 與 dist/assets 選取實際入口 JS、另一個 JS（若有）、入口 CSS、抽樣 WOFF2，連同首頁及既有 API 以匿名 GET 檢查拒絕；缺少必要打包檔直接失敗，不用虛構 URL。仍只檢查抽樣路徑，不能證明所有資產、Access policy 或實際登入均安全。check-only 不執行匿名探測。正式 workflow 不改。效能報告及 session 版本取 package.json，請核對驗收版本，舊分頁須重新開啟後量測。
+
+
+## 9. G2 核准及前置驗收紀錄（尚未核對）
+本表僅記錄非秘密狀態，不貼 ID、token、email 或政策截圖中的個資。先由使用者確認是否允許建立獨立資源；再確認是否允許唯讀 check。部署另行批准。
+
+| 核對項 | 可提交證據 | 狀態 |
+| --- | --- | --- |
+| 建立資源的批准 | 使用者確認日期與範圍 | 未批准 |
+| Worker/D1/R2 名稱、D1 不同於正式、R2 private | 人工核對通過/失敗；不公開實際 ID | 未核對 |
+| 專用 token、GitHub Environment、secret/variable 名稱 | 僅記錄存在及 main-only；不讀取秘密值 | 未核對 |
+| G2 check-only 批准 | 使用者確認日期與範圍 | 未批准 |
+| 首次 workflow | main；check/bootstrap/off/false/false；run URL | 未執行 |
+| 停止條件 | 任何資源、權限或環境不符即停止；不借用正式 token | 待核對 |
+
+check 成功仍不能授權 deploy。G3–G7 不勾選，直到對應人工/真實驗收完成。

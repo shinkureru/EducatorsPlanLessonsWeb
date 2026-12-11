@@ -693,3 +693,8 @@ main ef2ce35e6272743e5e5dc11987483336ecb5bc1b；#99 118b04c 同SHA Verify4855273
 ## 2026-12-11｜#101 發布及 Aurora 診斷候選
 2026-12-11：#101 cf273c6 雙 CI 通過並合併；main 923663d Verify 48673644982 成功；Pages 48673644993 首輪 max367/267/283ms（lightSweep 367ms）失敗，第二輪 build149643650995/deploy149644686562 成功，max217/233/200ms，原嚴格 <350ms 不變。#99 Pages 第三輪已成功。間歇性根因未證實。
 新分支 fix/aurora-render-diagnostics：只在 Chromium 合成 smoke 量測 native transition callback、updateCallbackDone、ready、finished，保留六次原掃掠、三輪 rAF、原 gate、720ms 雙遮罩及產品 bundle。這些 Promise 時間不能單獨證實 GPU/paint 根因；待同 SHA 雙 CI 及必要 trace，再決定效能修正。G1–G7 未測/未授權；不自行 Merge 或部署。
+
+
+## Aurora CDP 渲染追蹤候選
+5a9da5a：Verify 48686872067/job149651830663、PPTX 48686872130/job149651830510 均成功，原容量 gate 通過；Aurora max283/283/283ms，六次 callback 等待5–18ms、update 2ms、ready 46–83ms、動畫732–749ms。不能據此確定 GPU/paint 根因。
+追加獨立追蹤輪（原三輪 gate 不變）：console.timeStamp 對齊 CDP 微秒時間與頁面 rAF，最長八個間隔統計 Paint/RasterTask/CompositeLayers/DrawFrame/Commit/Layout 等重疊事件；跨執行緒累計非 wall time，缺少事件不代表無成本，dataLoss/marker 缺失明示。僅合成測試、無產品資料及 raw trace 發布；待新 SHA CI 與 trace 證據才決定渲染修正。

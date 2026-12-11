@@ -66,13 +66,13 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+prefix+'/',profile=mkdtempSync(join(tmpdir(),'lesson-chrome-'));
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let ws;let seq=0;const pending=new Map(),nativeDialogs=[];
+let ws;let seq=0;const pending=new Map(),nativeDialogs=[];let traceEvents=null,traceComplete=false,traceLost=false;
 async function until(f,ms=25000){const start=Date.now();while(Date.now()-start<ms){const v=await f();if(v)return v;await wait(100);}throw Error('timed out waiting for browser condition');}
 try{
  const port=await until(()=>existsSync(join(profile,'DevToolsActivePort'))&&readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Page.javascriptDialogOpening'){nativeDialogs.push(m.params.type);ws.send(JSON.stringify({id:++seq,method:'Page.handleJavaScriptDialog',params:{accept:false}}));return;}if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Tracing.dataCollected'){if(traceEvents)for(const x of m.params.value||[])if(x.ph==='X'&&/^(Paint|RasterTask|CompositeLayers|DrawFrame|Commit|UpdateLayerTree|Layout|PrePaint|AnimationFrame)$/.test(x.name))traceEvents.push({name:x.name,ts:x.ts,dur:x.dur,pid:x.pid,tid:x.tid});else if(x.name==='TimeStamp'&&x.args?.data?.message==='aurora-clock')traceEvents.push({name:'clock',ts:x.ts});return;}if(m.method==='Tracing.tracingComplete'){traceComplete=true;traceLost=!!m.params?.dataLossOccurred;return;}if(m.method==='Page.javascriptDialogOpening'){nativeDialogs.push(m.params.type);ws.send(JSON.stringify({id:++seq,method:'Page.handleJavaScriptDialog',params:{accept:false}}));return;}if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};
  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  // Navigation acknowledgements can precede the new HTML document and its root.
@@ -476,6 +476,24 @@ try{
   assert.equal(lifecycle.length,6,'six native sweep lifecycle samples');
   assert.ok(lifecycle.every(x=>[x.start,x.callback,x.updated,x.ready,x.finished].every(Number.isFinite)&&x.callback>=x.start&&x.updated>=x.callback&&x.ready>=x.start&&x.finished>=x.ready),'completed native sweep lifecycle');
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
+  // 獨立追蹤輪：原三輪 gate 已完成；不以追蹤樣本取代原效能驗收。
+  traceEvents=[];traceComplete=false;traceLost=false;
+  await cdp('Tracing.start',{categories:'devtools.timeline,blink,cc,viz,disabled-by-default-devtools.timeline',transferMode:'ReportEvents'});
+  let traced;
+  try{
+   const clock=await ev("(()=>{const t=performance.now();console.timeStamp('aurora-clock');const frames=[];window.__traceFrames=frames;function sample(t){frames.push(t);window.__traceRaf=requestAnimationFrame(sample)}window.__traceRaf=requestAnimationFrame(sample);return t})()");
+   for(const theme of ['dark','light']){await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==="+JSON.stringify(theme)+"&&!document.documentElement.dataset.themeReveal"));}
+   const frames=await ev("(()=>{cancelAnimationFrame(window.__traceRaf);const f=window.__traceFrames;delete window.__traceFrames;delete window.__traceRaf;return f})()");
+   traced={clock,frames};
+  }finally{await cdp('Tracing.end');await until(()=>traceComplete);}
+  const events=traceEvents;traceEvents=null;
+  const marker=events.find(x=>x.name==='clock');
+  // CDP timestamps 為微秒；以同一頁 console.timeStamp 對齊 rAF 相對時間，僅輸出合成數字。
+  const gaps=traced.frames.slice(1).map((end,i)=>({start:traced.frames[i],end})).sort((a,b)=>(b.end-b.start)-(a.end-a.start)).slice(0,8);
+  const names=['Paint','RasterTask','CompositeLayers','DrawFrame','Commit','UpdateLayerTree','Layout','PrePaint','AnimationFrame'];
+  const aligned=marker?gaps.map(g=>{const start=marker.ts+(g.start-traced.clock)*1000,end=marker.ts+(g.end-traced.clock)*1000;return {gapMs:Math.round(g.end-g.start),events:Object.fromEntries(names.map(name=>{const matches=events.filter(e=>e.name===name&&Number.isFinite(e.dur)&&e.ts<end&&e.ts+e.dur>start);return [name,{count:matches.length,overlapMs:Math.round(matches.reduce((n,e)=>n+Math.max(0,Math.min(end,e.ts+e.dur)-Math.max(start,e.ts)),0)/1000)}]}))}}):[];
+  console.log('AURORA_RENDER_TRACE '+JSON.stringify({aligned:!!marker,dataLoss:traceLost,frames:traced.frames.length,eventCounts:Object.fromEntries(names.map(name=>[name,events.filter(e=>e.name===name).length])),gaps:aligned}));
+  // 事件可能跨執行緒重疊，累計時間不是 wall time；缺少事件不等於零渲染成本。
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
   const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");

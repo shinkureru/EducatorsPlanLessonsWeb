@@ -52,3 +52,7 @@
 ## 5. 上線界線
 
 先完成最低可用備課流程，#92 依使用者回饋決定來源/版本歷史是否需擴充；不重做 PowerPoint。#95 保留容量、安全及實際效能退步修復，不要求每個文件批次縮小 JS。#91 繁中程式註解逐批完成，未稽核不得宣稱全站完成。歷史驗收細節見 [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md)，變更與 CI 見 [CHANGELOG](../CHANGELOG.md)、[永久交接](PROJECT_HANDOFF.md)。
+
+### Aurora 診斷進度
+5a9da5a：Verify 48686872067/job149651830663、PPTX 48686872130/job149651830510 均成功，原容量 gate 通過；Aurora max283/283/283ms，六次 callback 等待5–18ms、update 2ms、ready 46–83ms、動畫732–749ms。不能據此確定 GPU/paint 根因。
+追加獨立 CDP 追蹤輪待 CI 驗證；原 gate、產品視覺與 G1–G7 不變。

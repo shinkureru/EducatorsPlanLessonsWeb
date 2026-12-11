@@ -448,6 +448,8 @@ try{
   await cdp('Emulation.setEmulatedMedia',{features:[]});
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('SWEEP_INTERRUPT passed: wheel, pointer, live reduced motion');
+  // 僅在合成瀏覽器測試中記錄 native transition Promise 邊界；不加入產品 bundle。
+  await ev(`(()=>{const original=document.startViewTransition;window.__auroraLifecycle=[];window.__restoreAurora=()=>{document.startViewTransition=original;delete window.__restoreAurora};document.startViewTransition=function(callback){const sample={start:performance.now()};window.__auroraLifecycle.push(sample);const t=original.call(this,()=>{sample.callback=performance.now();return callback()});t.updateCallbackDone.then(()=>sample.updated=performance.now(),()=>sample.updateRejected=true);t.ready.then(()=>sample.ready=performance.now(),()=>sample.readyRejected=true);t.finished.then(()=>sample.finished=performance.now(),()=>sample.finishRejected=true);return t}})()`);
   const motionSamples=[],phaseSamples=[];
   for(let cycle=0;cycle<3;cycle++){
    await ev("(()=>{cancelAnimationFrame(window.__motionRaf||0);const frames=[];window.__motionFrames=frames;function sample(t){if(window.__motionFrames!==frames)return;frames.push(t);window.__motionRaf=requestAnimationFrame(sample)}window.__motionRaf=requestAnimationFrame(sample)})()");
@@ -469,6 +471,10 @@ try{
   // 先記錄三輪與各階段數據，即使效能斷言失敗也可定位；原門檻完全不變。
   console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
   console.log('AURORA_PHASE_METRICS '+JSON.stringify(phaseSamples));
+  const lifecycle=await ev("(()=>{window.__restoreAurora();const samples=window.__auroraLifecycle;delete window.__auroraLifecycle;return samples})()");
+  console.log('AURORA_LIFECYCLE_METRICS '+JSON.stringify(lifecycle.map((x,i)=>({cycle:Math.floor(i/2)+1,direction:i%2?'light':'dark',callbackWaitMs:Math.round(x.callback-x.start),updateMs:Math.round(x.updated-x.callback),readyWaitMs:Math.round(x.ready-x.start),animationMs:Math.round(x.finished-x.ready)}))));
+  assert.equal(lifecycle.length,6,'six native sweep lifecycle samples');
+  assert.ok(lifecycle.every(x=>[x.start,x.callback,x.updated,x.ready,x.finished].every(Number.isFinite)&&x.callback>=x.start&&x.updated>=x.callback&&x.ready>=x.start&&x.finished>=x.ready),'completed native sweep lifecycle');
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);

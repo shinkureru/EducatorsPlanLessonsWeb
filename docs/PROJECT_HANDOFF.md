@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-08｜v0.10.21｜共用版面與閱讀密度精修
+更新：2026-12-11｜v0.10.27 已發布｜Aurora 診斷候選
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -688,3 +688,8 @@ main `d60bcf619e8ca594d4cdf981f6eb318878a1d6c2`；PR 95bcba8 Verify 48303706236/
 
 ## 2026-12-10｜#99 合併與 v1.0 交付收斂（使用者核准方向，不是部署批准）
 main ef2ce35e6272743e5e5dc11987483336ecb5bc1b；#99 118b04c 同SHA Verify48552739050重跑job149176969826（首輪Chromium啟動逾時）、PPTX48552738741/job149173750353 成功（184/184、23/23、5/5、8/8，audit0）。main Verify48555037374/job149181882518 成功，Production/Demo/Staging lazy gzip105259/103947/109197、total204134/202402/208225、initial98875/98455/99028，餘4741/6053/803B；CSS lazy3885餘115B。Pages48555037415首輪job149181882586 max333/383/383ms；重跑job149211508720 max283/283/350ms，兩輪工作未通過原max<350，deploy跳過；同SHA main max200/250/250ms通過，第二次失敗最長落在darkSweep，根因未證實。保留原門檻；公開Demo發布仍是阻塞，不能把build或main通過當deploy。#100主要方向、#95必要效能維護、#91繁中註解、#92真實來源/版本需求，#66索引。新分支 docs/v1-delivery-readiness：0.10.27候選，V1_RELEASE_CHECKLIST 單一放行清單G0–G7及教師合成流程、USER_GUIDE、BACKUP_RECOVERY、STAGING_SETUP精確參數/獨立資源/secret名稱/確認條件（check-only非deploy，PPTX off必須確認零既有原檔），修訂README/AGENTS/歷史指南與CHANGELOG；登入、路由、備份、附件與部署腳本/workflow 11個自有程式與建置檔繁中註解，無刻意行為變更；實際遠端check、雲端資源建立與部署、私人PPTX未批准/未執行。待同SHA雙CI及容量，人工Merge；v1.0正式發布須真實驗收及明確批准。
+
+
+## 2026-12-11｜#101 發布及 Aurora 診斷候選
+2026-12-11：#101 cf273c6 雙 CI 通過並合併；main 923663d Verify 48673644982 成功；Pages 48673644993 首輪 max367/267/283ms（lightSweep 367ms）失敗，第二輪 build149643650995/deploy149644686562 成功，max217/233/200ms，原嚴格 <350ms 不變。#99 Pages 第三輪已成功。間歇性根因未證實。
+新分支 fix/aurora-render-diagnostics：只在 Chromium 合成 smoke 量測 native transition callback、updateCallbackDone、ready、finished，保留六次原掃掠、三輪 rAF、原 gate、720ms 雙遮罩及產品 bundle。這些 Promise 時間不能單獨證實 GPU/paint 根因；待同 SHA 雙 CI 及必要 trace，再決定效能修正。G1–G7 未測/未授權；不自行 Merge 或部署。

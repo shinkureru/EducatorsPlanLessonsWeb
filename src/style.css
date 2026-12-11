@@ -185,15 +185,6 @@ html[data-theme-reveal=sweep]::view-transition-old(root),html[data-theme-reveal=
 html[data-theme-reveal=sweep]::view-transition-old(root){z-index:0;mask-image:linear-gradient(to bottom right,transparent 46%,#000 58%)}
 html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:linear-gradient(to bottom right,#000 42%,transparent 54%)}
 @keyframes aurora-sweep{from{mask-position:100% 100%}to{mask-position:0% 0%}}::view-transition{pointer-events:none}
-/* 同一斜向漸層的座標換算：300% mask 在位置 p 時，viewport stop = 3s - 2p。
-   改以 viewport 大小的 mask 移動 stop，避免配置三倍寬高遮罩；未支援註冊屬性時保留原動畫。 */
-@property --aurora-offset{syntax:"<percentage>";inherits:false;initial-value:0%}
-@supports (mask-image:linear-gradient(black calc(138% + 0%),transparent)) and (animation-timeline:auto){
- html[data-theme-reveal=sweep]::view-transition-old(root),html[data-theme-reveal=sweep]::view-transition-new(root){animation-name:aurora-viewport-sweep;mask-size:100% 100%;mask-position:0 0}
- html[data-theme-reveal=sweep]::view-transition-old(root){mask-image:linear-gradient(to bottom right,transparent calc(138% + var(--aurora-offset)),#000 calc(174% + var(--aurora-offset)))}
- html[data-theme-reveal=sweep]::view-transition-new(root){mask-image:linear-gradient(to bottom right,#000 calc(126% + var(--aurora-offset)),transparent calc(162% + var(--aurora-offset)))}
- @keyframes aurora-viewport-sweep{from{--aurora-offset:-200%}to{--aurora-offset:0%}}
-}
 @media(prefers-reduced-motion:reduce){.sidebar,.sidebar.mobile-open,.sidebar :is(a,.theme-btn)::before,.sidebar a span,.theme-btn span,.sidebar .account div,.sidebar .nav-label{transition:none!important}.sidebar :is(a,.theme-btn)::before{display:none}.sidebar a.active{animation:none!important}}
 
 .demo-figure{display:block;width:100%;max-width:800px;height:auto;border-radius:12px;margin:12px auto;object-fit:contain}.note-collection .section-heading h3{font-size:17px}

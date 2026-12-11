@@ -1,6 +1,6 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.27 候選，v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.27 已發布公開 Demo；Aurora 診斷候選待驗，v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
 ## 1. 已完成與尚待驗收
 
@@ -15,7 +15,7 @@
 
 ## 2. 放行閘門（依序執行）
 
-- [ ] G0｜候選版 PR 同一 SHA 雙 CI 全綠、原容量門檻、無衝突，使用者 Merge；核對 main Verify 與 Pages 發布。#99 PR 118b04c 雙綠，main ef2ce35 Verify 成功；Pages 首次及重跑動效超標，仍待成功發布，不能以 Demo build 成功代替 deploy 成功。
+- [ ] G0｜目前已發布基線：2026-12-11：#101 cf273c6 雙 CI 通過並合併；main 923663d Verify 48673644982 成功；Pages 48673644993 首輪 max367/267/283ms（lightSweep 367ms）失敗，第二輪 build149643650995/deploy149644686562 成功，max217/233/200ms，原嚴格 <350ms 不變。#99 Pages 第三輪已成功。間歇性根因未證實。 新診斷候選仍須同 SHA 雙 CI、原容量門檻、人工 Merge 及 main/Pages 確認。
 - [ ] G1｜在公開 Demo 以虛構教材走完下方教師流程與真機表；不輸入私人或學生資料、Demo 重整重置，不用於日常資料保存。記錄裝置與實際可用性。
 - [ ] G2｜經使用者批准後，按 [Staging 前置準備](STAGING_SETUP.md) 完成獨立 Worker、D1、R2、專用 token、GitHub Environment；先執行 operation=check、mode=bootstrap、pptx_originals=off。保存 read-only readiness run，不視為部署。
 - [ ] G3｜另經批准才執行鎖定 bootstrap deploy；核對專用 Access、測試 allowlist、Secret、私有 R2、獨立 DB/AUD；再做 staging check 與經批准的 staging deploy。不得動正式 Worker/DB/R2 或其他網站。PPTX 預設 off；deploy off 必須確認零既有 PPTX，不可假勾。
@@ -52,3 +52,26 @@
 ## 5. 上線界線
 
 先完成最低可用備課流程，#92 依使用者回饋決定來源/版本歷史是否需擴充；不重做 PowerPoint。#95 保留容量、安全及實際效能退步修復，不要求每個文件批次縮小 JS。#91 繁中程式註解逐批完成，未稽核不得宣稱全站完成。歷史驗收細節見 [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md)，變更與 CI 見 [CHANGELOG](../CHANGELOG.md)、[永久交接](PROJECT_HANDOFF.md)。
+
+### Aurora 診斷進度
+5a9da5a：Verify 48686872067/job149651830663、PPTX 48686872130/job149651830510 均成功，原容量 gate 通過；Aurora max283/283/283ms，六次 callback 等待5–18ms、update 2ms、ready 46–83ms、動畫732–749ms。不能據此確定 GPU/paint 根因。
+追加獨立 CDP 追蹤輪待 CI 驗證；原 gate、產品視覺與 G1–G7 不變。
+
+
+### Aurora 追蹤失敗路徑修正
+5d33cd6：PPTX 48688771919 成功；Verify 48688771916/job149658417953 失敗，原三輪 max417/300/400ms，ready 25–140ms、update 2–3ms；Production/Demo 容量通過，Staging 尚未執行。原斷言先於獨立 trace，故失敗時無 AURORA_RENDER_TRACE。修正順序，保留原樣本及原斷言；追蹤錯誤也須輸出狀態且不可掩蓋原 gate 失敗。獨立追蹤仍非同一失敗影格，產品渲染根因未證實。
+待新 SHA 雙 CI、原容量及有效追蹤；不自行 Merge 或部署。
+
+
+### Aurora 點陣化改善候選
+48d2a33 雙綠：Verify48694176673/job149676944504、PPTX48694176707/job149676945309，184/23/5/8；原三輪 max183/233/200ms；Production/Demo/Staging lazy105259/103947/109133、total204134/202402/208154 B。Trace aligned=true（單一 marker，非獨立時鐘驗證）、dataLoss=false、70 frames、RasterTask3473/Paint217/Layout13；200/183ms gap 分別有70/73 raster tasks、累計398/364ms，Paint各1ms。跨執行緒重疊非 wall time；非原失敗輪，根因未證實。候選將300%遮罩換成100%遮罩並以註冊百分比移動等價漸層停止點；保留原色帶、方向、720ms easing、雙遮罩及舊實作 fallback。待新 SHA CI、容量、trace 與視覺驗證，不宣稱已改善。
+
+
+### Aurora 遮罩實驗結果與撤回
+716d3db 雙綠：Verify48695642708/job149681943854、PPTX48695642693/job149681943655，184/23/5/8、audit0；三環境 lazy105180/103960/109211、total204046/202416/208233 B，原 gate 通過。Trace marker存在、dataLoss=false，62 frames、RasterTask2994/Paint187，較48d2a33 3473/217少約13.8%，但原三輪max283/283/283、p95 83/83/67ms，基準max183/233/200、p95皆33ms；追蹤最大gap283ms raster重疊561ms（基準200ms/398ms）。不同runner，不證實因果或改善；每取樣影格raster約48.3對49.6。撤回100%遮罩實驗，產品CSS逐字恢復基準（未宣稱候選像素等價）；保留診斷、原720ms雙遮罩及門檻，追加原動畫時長/關鍵影格及遮罩能力缺失的fallback測試。間歇性效能風險仍開放，後續需同runner對照與真機驗收；不以無證據重構阻塞交付，不宣稱根因修復。
+待新 SHA 雙 CI 及原容量確認；不自行 Merge/deploy。
+
+
+### Aurora 關鍵影格回歸斷言修正
+8519a31：PPTX48696523551/job149685002033 成功；Verify48696523462/job149685001821 在 browser-smoke.mjs:442 新增關鍵影格斷言失敗，getKeyframes() 未回傳 maskPosition shorthand（序列化為 [null,null]）。Production/Demo 容量通過，Staging/原動效三輪/fallback 尚未執行。main、48d2a33、8519a31 的 src/style.css blob 均為 3883344e708e38c9bc11644627f5af7cfcc96a02，產品CSS逐位元一致。改以 CSSOM 讀取原 @keyframes 的 mask-position，並保留兩組實際動畫720ms、實際 effect 關鍵影格 offset 0/1、原三輪與 fallback 斷言；不放寬原門檻。#95 間歇性效能風險仍開放，不宣稱永久修復。
+待新 SHA 同一版本雙 CI 及容量；不自行 Merge/deploy。

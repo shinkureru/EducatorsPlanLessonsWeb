@@ -2,16 +2,25 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.27（候選，尚未合併；v1.0 交付準備）
+## 後續候選（Aurora 診斷；尚未合併）
+- 8519a31：PPTX48696523551/job149685002033 成功；Verify48696523462/job149685001821 在 browser-smoke.mjs:442 新增關鍵影格斷言失敗，getKeyframes() 未回傳 maskPosition shorthand（序列化為 [null,null]）。Production/Demo 容量通過，Staging/原動效三輪/fallback 尚未執行。main、48d2a33、8519a31 的 src/style.css blob 均為 3883344e708e38c9bc11644627f5af7cfcc96a02，產品CSS逐位元一致。改以 CSSOM 讀取原 @keyframes 的 mask-position，並保留兩組實際動畫720ms、實際 effect 關鍵影格 offset 0/1、原三輪與 fallback 斷言；不放寬原門檻。#95 間歇性效能風險仍開放，不宣稱永久修復。
+- 716d3db 雙綠：Verify48695642708/job149681943854、PPTX48695642693/job149681943655，184/23/5/8、audit0；三環境 lazy105180/103960/109211、total204046/202416/208233 B，原 gate 通過。Trace marker存在、dataLoss=false，62 frames、RasterTask2994/Paint187，較48d2a33 3473/217少約13.8%，但原三輪max283/283/283、p95 83/83/67ms，基準max183/233/200、p95皆33ms；追蹤最大gap283ms raster重疊561ms（基準200ms/398ms）。不同runner，不證實因果或改善；每取樣影格raster約48.3對49.6。撤回100%遮罩實驗，產品CSS逐字恢復基準（未宣稱候選像素等價）；保留診斷、原720ms雙遮罩及門檻，追加原動畫時長/關鍵影格及遮罩能力缺失的fallback測試。間歇性效能風險仍開放，後續需同runner對照與真機驗收；不以無證據重構阻塞交付，不宣稱根因修復。
+- 48d2a33 雙綠：Verify48694176673/job149676944504、PPTX48694176707/job149676945309，184/23/5/8；原三輪 max183/233/200ms；Production/Demo/Staging lazy105259/103947/109133、total204134/202402/208154 B。Trace aligned=true（單一 marker，非獨立時鐘驗證）、dataLoss=false、70 frames、RasterTask3473/Paint217/Layout13；200/183ms gap 分別有70/73 raster tasks、累計398/364ms，Paint各1ms。跨執行緒重疊非 wall time；非原失敗輪，根因未證實。候選將300%遮罩換成100%遮罩並以註冊百分比移動等價漸層停止點；保留原色帶、方向、720ms easing、雙遮罩及舊實作 fallback。待新 SHA CI、容量、trace 與視覺驗證，不宣稱已改善。
+- 5d33cd6：PPTX 48688771919 成功；Verify 48688771916/job149658417953 失敗，原三輪 max417/300/400ms，ready 25–140ms、update 2–3ms；Production/Demo 容量通過，Staging 尚未執行。原斷言先於獨立 trace，故失敗時無 AURORA_RENDER_TRACE。修正順序，保留原樣本及原斷言；追蹤錯誤也須輸出狀態且不可掩蓋原 gate 失敗。獨立追蹤仍非同一失敗影格，產品渲染根因未證實。
+- 5a9da5a：Verify 48686872067/job149651830663、PPTX 48686872130/job149651830510 均成功，原容量 gate 通過；Aurora max283/283/283ms，六次 callback 等待5–18ms、update 2ms、ready 46–83ms、動畫732–749ms。不能據此確定 GPU/paint 根因。
+- 新增獨立 CDP trace 輪，使用 console.timeStamp 對齊 rAF，彙總 Paint/RasterTask/CompositeLayers 等事件與最長八個影格間隔；不替代原 gate，未取得新 trace 前不宣稱修復。
+- 合成 Chromium 測試新增六次 native transition lifecycle 診斷，區分快照等待與動畫時間；不改產品 bundle、視覺或原門檻。根因及效能改善待證據，不宣稱修復。
+
+## 0.10.27（2026-12-11，main 923663d 已發布公開 Demo；v1.0 交付準備）
 ### 新增
 - [#100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 現行 v1.0 交付清單、教師繁中操作指南、備份與復原指南；區分實作、自動測試、真實裝置與遠端驗收，包含放行閘門及合成案例。
 ### 修改
 - 修訂 Staging 前置條件與 workflow 選項（check/deploy、bootstrap/staging、PPTX off 確認），同步 README、歷史驗收文件、正式架設指南與 AGENTS。
 - 補登入、路由、備份、附件、安全驗證、部署及 Staging 腳本與 workflow 繁中註解；不刻意更動執行邏輯、資料契約、安全或容量門檻。
 ### 驗收
-- 待同 SHA 雙 CI，原容量門檻不變；#99 Pages 尚待成功發布。未建立/修改雲端資源、未執行遠端 check/deploy，未正式發布 v1.0。
+- 2026-12-11：#101 cf273c6 雙 CI 通過並合併；main 923663d Verify 48673644982 成功；Pages 48673644993 首輪 max367/267/283ms（lightSweep 367ms）失敗，第二輪 build149643650995/deploy149644686562 成功，max217/233/200ms，原嚴格 <350ms 不變。#99 Pages 第三輪已成功。間歇性根因未證實。未建立/修改雲端資源、未執行遠端 check/deploy，未正式發布 v1.0。
 
-## 0.10.26（2026-12-10，main ef2ce35 已合併；公開 Demo 發布待確認）
+## 0.10.26（2026-12-10，main ef2ce35 已發布公開 Demo）
 ### 修改
 - 依實際大型 chunk 分布精簡四庫共用清單列；保留紀錄 ID、焦點、選取、收藏、摘要、操作鎖及原 DOM。
 - Markdown 固定圖資使用建置時環境條件，私人建置不包含 Demo 圖資解析器；保留 GFM、安全連結及外部圖片阻擋。
@@ -20,7 +29,7 @@
 ### 修正
 - 主題/側欄動效三輪與各階段數據於原效能斷言之前輸出，門檻及測試輪數不變。
 ### 驗收
-- [#95](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/95)：[PR #99](https://github.com/shinkureru/EducatorsPlanLessonsWeb/pull/99) `118b04c` 同 SHA 雙綠（184/184、23/23、5/5、8/8），Verify 48552739050 首輪 Chromium DevToolsActivePort 啟動逾時，重跑 job149176969826 成功，PPTX 48552738741 成功。[main Verify](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48555037374) job149181882518 成功。Production/Demo/Staging lazy gzip 105259/103947/109197 B，總 JS 204134/202402/208225 B，Staging 餘803 B；Demo 較 0.10.24 再減978 B。非 Staging 無診斷模組。[Pages](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48555037415) 首輪 job149181882586 動效 max 333/383/383 ms、重跑 job149211508720 max 283/283/350 ms，未達嚴格 <350 ms，deploy 未執行；main 同 SHA max200/250/250 ms 通過。根因未證實，門檻未放寬，尚未宣稱 v0.10.26 已公開發布。
+- [#95](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/95)：[PR #99](https://github.com/shinkureru/EducatorsPlanLessonsWeb/pull/99) `118b04c` 同 SHA 雙綠（184/184、23/23、5/5、8/8），Verify 48552739050 首輪 Chromium DevToolsActivePort 啟動逾時，重跑 job149176969826 成功，PPTX 48552738741 成功。[main Verify](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48555037374) job149181882518 成功。Production/Demo/Staging lazy gzip 105259/103947/109197 B，總 JS 204134/202402/208225 B，Staging 餘803 B；Demo 較 0.10.24 再減978 B。非 Staging 無診斷模組。[Pages](https://github.com/shinkureru/EducatorsPlanLessonsWeb/actions/runs/48555037415) 首輪 job149181882586 動效 max 333/383/383 ms、重跑 job149211508720 max 283/283/350 ms，未達嚴格 <350 ms，deploy 未執行；main 同 SHA max200/250/250 ms 通過。根因未證實，門檻未放寬，其後第三輪 build149219732015/deploy149221351977 成功發布，根因仍未證實。
 
 ## 0.10.25（2026-12-10，main f64d1a0 已發布公開 Demo）
 ### 修改

@@ -66,13 +66,13 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+prefix+'/',profile=mkdtempSync(join(tmpdir(),'lesson-chrome-'));
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let ws;let seq=0;const pending=new Map(),nativeDialogs=[];
+let ws;let seq=0;const pending=new Map(),nativeDialogs=[];let traceEvents=null,traceComplete=false,traceLost=false;
 async function until(f,ms=25000){const start=Date.now();while(Date.now()-start<ms){const v=await f();if(v)return v;await wait(100);}throw Error('timed out waiting for browser condition');}
 try{
  const port=await until(()=>existsSync(join(profile,'DevToolsActivePort'))&&readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Page.javascriptDialogOpening'){nativeDialogs.push(m.params.type);ws.send(JSON.stringify({id:++seq,method:'Page.handleJavaScriptDialog',params:{accept:false}}));return;}if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Tracing.dataCollected'){if(traceEvents)for(const x of m.params.value||[])if(x.ph==='X'&&/^(Paint|RasterTask|CompositeLayers|DrawFrame|Commit|UpdateLayerTree|Layout|PrePaint|AnimationFrame)$/.test(x.name))traceEvents.push({name:x.name,ts:x.ts,dur:x.dur,pid:x.pid,tid:x.tid});else if(x.name==='TimeStamp'&&x.args?.data?.message==='aurora-clock')traceEvents.push({name:'clock',ts:x.ts});return;}if(m.method==='Tracing.tracingComplete'){traceComplete=true;traceLost=!!m.params?.dataLossOccurred;return;}if(m.method==='Page.javascriptDialogOpening'){nativeDialogs.push(m.params.type);ws.send(JSON.stringify({id:++seq,method:'Page.handleJavaScriptDialog',params:{accept:false}}));return;}if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};
  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  // Navigation acknowledgements can precede the new HTML document and its root.
@@ -436,6 +436,15 @@ try{
   await click('[aria-label="切換明暗主題"]');await pauseSweep();
   assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),'none','snapshot suppresses redundant live control transitions');
   assert.equal(await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').length"),2,'both Aurora masks remain animated');
+  // 保留正式動效的兩組原始關鍵影格與720ms時長，避免診斷改動改變視覺契約。
+  // WAAPI 不保證序列化 shorthand；由 CSSOM 驗證宣告，並核對實際 effect 的端點與時長。
+  const maskContract=await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').map(a=>({duration:a.effect.getTiming().duration,offsets:a.effect.getKeyframes().map(k=>k.computedOffset)}))");
+  assert.equal(maskContract.length,2);
+  for(const m of maskContract){assert.equal(m.duration,720);assert.deepEqual(m.offsets,[0,1]);}
+  const maskRules=await ev("(()=>{const found=[];function scan(rules){for(const r of rules){if(r instanceof CSSKeyframesRule&&r.name==='aurora-sweep')found.push(Array.from(r.cssRules,k=>({key:k.keyText,position:k.style.getPropertyValue('mask-position')})));else if(r.cssRules)scan(r.cssRules)}}for(const sheet of document.styleSheets)scan(sheet.cssRules);return found})()");
+  assert.equal(maskRules.length,1,'one original Aurora keyframes rule');
+  assert.deepEqual(maskRules[0].map(r=>r.key),['0%','100%']);
+  assert.deepEqual(maskRules[0].map(r=>((p)=>p.length===1?[p[0],p[0]]:p)(r.position.trim().split(/\\s+/).map(Number.parseFloat))),[[100,100],[0,0]],'original mask-position endpoints');
   await ev("window.dispatchEvent(new WheelEvent('wheel',{deltaY:80,bubbles:true}))");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),normalControlTransition,'interruption restores normal control transitions');
@@ -448,6 +457,8 @@ try{
   await cdp('Emulation.setEmulatedMedia',{features:[]});
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('SWEEP_INTERRUPT passed: wheel, pointer, live reduced motion');
+  // 僅在合成瀏覽器測試中記錄 native transition Promise 邊界；不加入產品 bundle。
+  await ev(`(()=>{const original=document.startViewTransition;window.__auroraLifecycle=[];window.__restoreAurora=()=>{document.startViewTransition=original;delete window.__restoreAurora};document.startViewTransition=function(callback){const sample={start:performance.now()};window.__auroraLifecycle.push(sample);const t=original.call(this,()=>{sample.callback=performance.now();return callback()});t.updateCallbackDone.then(()=>sample.updated=performance.now(),()=>sample.updateRejected=true);t.ready.then(()=>sample.ready=performance.now(),()=>sample.readyRejected=true);t.finished.then(()=>sample.finished=performance.now(),()=>sample.finishRejected=true);return t}})()`);
   const motionSamples=[],phaseSamples=[];
   for(let cycle=0;cycle<3;cycle++){
    await ev("(()=>{cancelAnimationFrame(window.__motionRaf||0);const frames=[];window.__motionFrames=frames;function sample(t){if(window.__motionFrames!==frames)return;frames.push(t);window.__motionRaf=requestAnimationFrame(sample)}window.__motionRaf=requestAnimationFrame(sample)})()");
@@ -469,7 +480,34 @@ try{
   // 先記錄三輪與各階段數據，即使效能斷言失敗也可定位；原門檻完全不變。
   console.log('AURORA_MOTION_METRICS '+JSON.stringify(motionSamples));
   console.log('AURORA_PHASE_METRICS '+JSON.stringify(phaseSamples));
+  const lifecycle=await ev("(()=>{window.__restoreAurora();const samples=window.__auroraLifecycle;delete window.__auroraLifecycle;return samples})()");
+  console.log('AURORA_LIFECYCLE_METRICS '+JSON.stringify(lifecycle.map((x,i)=>({cycle:Math.floor(i/2)+1,direction:i%2?'light':'dark',callbackWaitMs:Math.round(x.callback-x.start),updateMs:Math.round(x.updated-x.callback),readyWaitMs:Math.round(x.ready-x.start),animationMs:Math.round(x.finished-x.ready)}))));
+  assert.equal(lifecycle.length,6,'six native sweep lifecycle samples');
+  assert.ok(lifecycle.every(x=>[x.start,x.callback,x.updated,x.ready,x.finished].every(Number.isFinite)&&x.callback>=x.start&&x.updated>=x.callback&&x.ready>=x.start&&x.finished>=x.ready),'completed native sweep lifecycle');
+  // 原三輪樣本已固定；先輸出獨立追蹤，再執行原 gate，不以追蹤輪取代原樣本。
+  let traceError;
+  try{
+  traceEvents=[];traceComplete=false;traceLost=false;
+  await cdp('Tracing.start',{categories:'devtools.timeline,blink,cc,viz,disabled-by-default-devtools.timeline',transferMode:'ReportEvents'});
+  let traced;
+  try{
+   const clock=await ev("(()=>{const t=performance.now();console.timeStamp('aurora-clock');const frames=[];window.__traceFrames=frames;function sample(t){frames.push(t);window.__traceRaf=requestAnimationFrame(sample)}window.__traceRaf=requestAnimationFrame(sample);return t})()");
+   for(const theme of ['dark','light']){await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==="+JSON.stringify(theme)+"&&!document.documentElement.dataset.themeReveal"));}
+   const frames=await ev("(()=>{cancelAnimationFrame(window.__traceRaf);const f=window.__traceFrames;delete window.__traceFrames;delete window.__traceRaf;return f})()");
+   traced={clock,frames};
+  }finally{await cdp('Tracing.end');await until(()=>traceComplete);}
+  const events=traceEvents;traceEvents=null;
+  const marker=events.find(x=>x.name==='clock');
+  // CDP timestamps 為微秒；以同一頁 console.timeStamp 對齊 rAF 相對時間，僅輸出合成數字。
+  const gaps=traced.frames.slice(1).map((end,i)=>({start:traced.frames[i],end})).sort((a,b)=>(b.end-b.start)-(a.end-a.start)).slice(0,8);
+  const names=['Paint','RasterTask','CompositeLayers','DrawFrame','Commit','UpdateLayerTree','Layout','PrePaint','AnimationFrame'];
+  const aligned=marker?gaps.map(g=>{const start=marker.ts+(g.start-traced.clock)*1000,end=marker.ts+(g.end-traced.clock)*1000;return {gapMs:Math.round(g.end-g.start),events:Object.fromEntries(names.map(name=>{const matches=events.filter(e=>e.name===name&&Number.isFinite(e.dur)&&e.ts<end&&e.ts+e.dur>start);return [name,{count:matches.length,overlapMs:Math.round(matches.reduce((n,e)=>n+Math.max(0,Math.min(end,e.ts+e.dur)-Math.max(start,e.ts)),0)/1000)}]}))}}):[];
+  console.log('AURORA_RENDER_TRACE '+JSON.stringify({aligned:!!marker,dataLoss:traceLost,frames:traced.frames.length,eventCounts:Object.fromEntries(names.map(name=>[name,events.filter(e=>e.name===name).length])),gaps:aligned}));
+  // 事件可能跨執行緒重疊，累計時間不是 wall time；缺少事件不等於零渲染成本。
+  }catch(error){traceError=error;console.log('AURORA_RENDER_TRACE '+JSON.stringify({aligned:false,diagnosticError:String(error?.message||error)}));}
+  finally{traceEvents=null;}
   assert.ok(motionSamples.every(x=>x.frames>10&&x.nonIncreasing===0&&x.medianMs>0&&x.medianMs<=34&&x.p95Ms<=150&&x.maxMs<350),'theme/collapse synthetic frame budget');
+  if(traceError)throw traceError;
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
   const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");
@@ -505,6 +543,11 @@ try{
   // Unsupported native transitions must still switch themes without leaving an overlay.
   await ev("(()=>{const b=document.querySelector('[aria-label=切換明暗主題]'),old=document.startViewTransition;try{document.startViewTransition=undefined;b.click()}finally{document.startViewTransition=old}})()");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
+  // 模擬支援原生轉場但不支援漸層遮罩；不得建立快照或留下掃掠狀態。
+  await ev("(()=>{const b=document.querySelector('[aria-label=切換明暗主題]'),old=CSS.supports;try{CSS.supports=function(...args){return args[0]==='mask-image'?false:old.apply(this,args)};b.click()}finally{CSS.supports=old}})()");
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+  assert.equal(await ev("document.getAnimations().some(a=>a.animationName==='aurora-sweep')"),false,'unsupported mask uses live fallback');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await size(390,844);await click('[aria-label="開啟導覽"]');await wait(400);assert.equal(await compactSidebar(),true,'mobile sidebar compact');await overflow();await click('.sidebar .mobile-close');
   console.log('AURORA_SWEEP passed: native mask animation, fallback, compact desktop/mobile sidebar');

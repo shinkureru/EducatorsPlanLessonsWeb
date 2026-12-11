@@ -437,9 +437,14 @@ try{
   assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),'none','snapshot suppresses redundant live control transitions');
   assert.equal(await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').length"),2,'both Aurora masks remain animated');
   // 保留正式動效的兩組原始關鍵影格與720ms時長，避免診斷改動改變視覺契約。
-  const maskContract=await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').map(a=>({duration:a.effect.getTiming().duration,positions:a.effect.getKeyframes().map(k=>k.maskPosition)}))");
+  // WAAPI 不保證序列化 shorthand；由 CSSOM 驗證宣告，並核對實際 effect 的端點與時長。
+  const maskContract=await ev("document.getAnimations().filter(a=>a.animationName==='aurora-sweep').map(a=>({duration:a.effect.getTiming().duration,offsets:a.effect.getKeyframes().map(k=>k.computedOffset)}))");
   assert.equal(maskContract.length,2);
-  for(const m of maskContract){assert.equal(m.duration,720);assert.deepEqual(m.positions,['100% 100%','0% 0%']);}
+  for(const m of maskContract){assert.equal(m.duration,720);assert.deepEqual(m.offsets,[0,1]);}
+  const maskRules=await ev("(()=>{const found=[];function scan(rules){for(const r of rules){if(r instanceof CSSKeyframesRule&&r.name==='aurora-sweep')found.push(Array.from(r.cssRules,k=>({key:k.keyText,position:k.style.getPropertyValue('mask-position')})));else if(r.cssRules)scan(r.cssRules)}}for(const sheet of document.styleSheets)scan(sheet.cssRules);return found})()");
+  assert.equal(maskRules.length,1,'one original Aurora keyframes rule');
+  assert.deepEqual(maskRules[0].map(r=>r.key),['0%','100%']);
+  assert.deepEqual(maskRules[0].map(r=>((p)=>p.length===1?[p[0],p[0]]:p)(r.position.trim().split(/\\s+/).map(Number.parseFloat))),[[100,100],[0,0]],'original mask-position endpoints');
   await ev("window.dispatchEvent(new WheelEvent('wheel',{deltaY:80,bubbles:true}))");
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
   assert.equal(await ev("getComputedStyle(document.querySelector('[aria-label=切換明暗主題]')).transitionProperty"),normalControlTransition,'interruption restores normal control transitions');

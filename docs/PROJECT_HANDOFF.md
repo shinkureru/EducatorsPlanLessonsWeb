@@ -764,3 +764,6 @@ P4 完成後優先收斂至 P5 教師試走及 #100 G1–G7；不再增加非必
 
 ### P4 必要容量修正
 324a9a4：PPTX49096518453/job151024679049 成功；Verify49096518468/job151024679492 的188/188、audit0、PPT_COURSE_REFLECTION、P1–P3、草稿、四尺寸與 Aurora max183/183/183ms、p95皆33ms 通過。Production/Demo/Staging lazy106040/104748/110003、total205093/203417/209214 B，Staging 超原110000 B 3 B，後續 Staging smoke 未執行。必要容量修正限定 LessonAssets：合併相同素材標籤、備課/上課選項一次產生，保留選項順序、顯示名稱、關聯與原功能，不改 Worker、CSS、安全或容量門檻，待同 SHA 雙 CI。
+
+### P4 返回回歸及必要容量修正
+2b9ec63：PPTX49097402514/job151027472092 成功；Verify49097402565/job151027471812 的188/188、audit0、Production/Demo lazy106081/104751、total205143/203422 B，Aurora max267/250/250ms、p95皆50ms、P1/P2與原閱讀回歸通過。P4 在 browser-smoke.mjs:1017 取消反思後分兩次 CDP 讀取列表（先看到原 ID，隨後 count=0）失敗，符合返回後重新載入骨架的競態可能，未取得中間 trace，不能宣稱唯一根因；Staging 未執行。修正測試先確認浮窗關閉，以同次 DOM 快照確認可見、非載入且含原 ID，再嚴格比對唯一 ID；追加跨課既有反思 ID305 原文開啟、返回及不改綁確認。容量僅在 LessonLibrary 共用搜尋重置與快速建立空正文初始化，簡化精確簡報判定（依資產 kind 及原精確標籤），不改資料/安全/容量門檻。待新 SHA 雙 CI。

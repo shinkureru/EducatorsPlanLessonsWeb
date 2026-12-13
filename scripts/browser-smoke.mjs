@@ -1012,9 +1012,15 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await click(lessonAssets+' [data-record-id="'+reflectionId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/reflection'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('P4 赤壁賦課後反思'))"));
   await until(()=>ev("Array.from(document.querySelectorAll('main .reader-body')).some(e=>e.getClientRects().length&&e.textContent.includes('增加分組討論'))"));
   await textButton('返回原課程');await until(()=>visible(lessonAssets+' [data-record-id="'+reflectionId+'"]'));
-  await textButton('新增關聯教學反思',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="教學反思標題"]'));await textButton('取消編輯','dialog[open]');await confirmChoice();
-  await textButton('返回原課程');await until(()=>visible(lessonAssets+' [data-record-id="'+reflectionId+'"]'));
-  assert.equal(await ev("document.querySelectorAll('main [data-linked-assets] button[data-record-id]').length"),1);
+  await textButton('新增關聯教學反思',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="教學反思標題"]'));await textButton('取消編輯','dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog[open]')"));
+  await textButton('返回原課程');
+  // 返回會重新讀取摘要；同一次 DOM 快照驗證可見原 ID 與總數，避免兩次 CDP 之間切換載入骨架。
+  const reflectionRows=()=>ev(`(()=>{const a=document.querySelector('main [data-linked-assets]');if(document.querySelector('main').dataset.route!=='/lessons'||!a?.getClientRects().length||a.querySelector('.skeleton'))return false;const ids=Array.from(a.querySelectorAll('button[data-record-id]')).filter(b=>b.getClientRects().length).map(b=>b.dataset.recordId);return ids.includes(${JSON.stringify(reflectionId)})?ids:false;})()`);
+  assert.deepEqual(await until(reflectionRows),[reflectionId],'取消不得增加反思或遺失原紀錄');
+  await textButton('已關聯素材',lessonAssets);await searchAsset('雙文本討論節奏');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000305"]'));
+  await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000305"]');await until(()=>ev("document.querySelector('main').dataset.route==='/reflection'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('雙文本討論節奏'))"));
+  await textButton('返回原課程');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000305"]'));
+  await textButton('全部素材（查閱）',lessonAssets);await searchAsset('');assert.deepEqual(await until(reflectionRows),[reflectionId],'跨課反思只讀，不改綁');
   await textButton('已關聯素材',lessonAssets);await searchAsset('課後反思');await until(()=>visible(lessonAssets+' [data-record-id="'+reflectionId+'"]'));
   await searchAsset('P4 不存在的反思');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('沒有符合的素材')"));
   await selectLinked('material');await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));

@@ -529,9 +529,10 @@ try{
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
   const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");
-  const centers=await collapsedCenters();assert.ok(centers.length>=10&&centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
+  // 四核心入口加設定及主題共六個控制項；數量精確核對，原幾何門檻不變。
+  const centers=await collapsedCenters();assert.equal(centers.length,6,'four core entries plus settings and theme');assert.ok(centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
-  assert.ok((await collapsedCenters()).every(c=>c.x<=1&&c.y<=1&&c.rail<=2),'dark collapsed alignment');
+  const darkCenters=await collapsedCenters();assert.equal(darkCenters.length,6);assert.ok(darkCenters.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'dark collapsed alignment');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);
   console.log('COLLAPSED_ALIGNMENT passed: all icon centers, square highlight and rail in both themes');

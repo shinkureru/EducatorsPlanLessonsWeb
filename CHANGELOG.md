@@ -2,7 +2,14 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.30 候選（#104 P2b；尚未合併）
+## 0.10.31 候選（#104 P3a；尚未合併）
+- 09f9788：PPTX49089013015/job151001028813 成功；Verify49089013013/job151001028999 的187/187、audit0、PPT_CLASSROOM_MODE、P1/P2、PROJECTION_READER、DEMO_ATTACHMENT、READER_DENSITY（六尺寸）、草稿及 Aurora max250/233/233ms、p95皆50ms 通過。Production/Demo/Staging lazy106119/104798/110075、total205178/203466/209276 B；較794ff9a lazy減80/83/66 B，Staging仍超原110000 B 75 B，後續 Staging smoke 未執行。保留已驗 ReaderFrame/ReaderStatus，第三次必要整合三庫編輯外框及既有版本操作，維持原欄位、浮窗、附件、日期、確認、狀態、DOM與操作順序；不改安全、容量或原測試。待最新 SHA 雙 CI。
+- 794ff9a：PPTX49088501057/job150999415659 成功；Verify49088501049/job150999415356 的187/187、audit0、PPT_CLASSROOM_MODE（含無網址教材/影片）、P1/P2、草稿及 Aurora max317/283/317ms、p95皆50ms 通過。Production/Demo/Staging lazy106199/104881/110141、total205247/203552/209354 B，Staging gzip 較02bc104增加29 B，超原 gate141 B；Staging smoke 未執行，不能宣稱前次共用化有效。第二次必要整合三庫重複閱讀框架、工具列、錯誤狀態與背後閱讀器，保留原 DOM、操作順序、附件、投影、草稿與各庫專屬功能；原門檻不變，待新 SHA 驗收。
+- 02bc104：PPTX49086237499/job150992205627 成功；Verify49086237478/job150992205517 的187/187、audit0、PPT_CLASSROOM_MODE、P1/P2、草稿、四尺寸及 Aurora max217/200/200ms、p95皆33ms通過。Production/Demo/Staging lazy106196/104907/110112、total205248/203575/209316 B；Staging 超原110000 B gate112 B，後續 Staging smoke 未執行。共用既有 lazy 閱讀器的安全來源連結及三庫分類範圍重置，保留原摘要限制、草稿與所有驗收門檻；追加無網址教材、影片原紀錄回退測試。待修正 SHA 雙 CI，不移動至入口規避容量。
+- 2026-12-13｜#104 P3a：既有課程工作空間新增上課模式，進入即以本教案精確簡報標籤查詢，按種類切換簡報、教材、學習單、影片、授課安排；保留正文及原投影大字，收起備課搜尋/新增/全部素材/提示詞。選用 sources=1 僅可與同帳號 lessonId 一起取得既有資產 HTTPS 來源摘要；一般 API 不回傳 URL，無新 schema/寫入，外部來源由使用者主動開新分頁且不傳 referrer。無來源或需查附件、版本及全文時開啟原紀錄，沿用返回原課程與草稿保護；不是站內 PPTX 播放。單類型按需分頁，不預載所有教材；退出上課模式回備課預設素材。候選 v0.10.31，待雙 CI、原容量及人工 Merge。
+
+## 0.10.30（#104 P2b；已合併並發布公開 Demo）
+- 2026-12-13｜#107 3f027a1 同 SHA Verify49070681672/job150943282226、PPTX49070681711/job150943282075 全綠，187/23/5/4/4、audit0，PPT_PREPARATION_RETURN/REUSE 通過；f5e5af0 逾時本輪未再現，唯一根因未證實。人工合併 main e240d40，Verify49085445005/job150989707639、Pages49085445036/build150989707593/deploy150990333250 成功；main max183/183/183、p95皆33；Pages max284/267/283、p95皆67ms。三環境 lazy105952/104626/109869、total205011/203291/209072 B，Staging JS餘131 B、CSS餘115 B。P2 已發布 Demo，永久多課程共用待教師需求，#95 仍 open，真實教師/雲端未測。
 - f5e5af0：PPTX49070248088/job150941911591 成功；Verify49070248093/job150941911499 的187/187、Production/Demo lazy105914/104619 B、Aurora max250/233/250ms、P1與既有草稿保護通過；P2b 首次 returnCourse 在 browser-smoke.mjs:936 等待可見原課程逾時，Staging 未執行。程式盤點發現 Router 延後切頁可能先更新返回目的地、使隱藏教案被提前清理；尚無中間狀態 trace 證明此為唯一根因。修正返回過渡期保留教案、捷徑顯示仍精確目標頁，測試以可見教案標題核對、追加從素材頁一般切回教案庫不保留閱讀器。原 gate 未改，待新 SHA 雙 CI。
 - 2026-12-13｜#104 P2b：從課程工作空間開啟既有素材或關聯草稿後，在目標頁提供「返回原課程」。只在本次記憶體導覽有效，保留原教案閱讀及素材類型、範圍、搜尋、頁碼，隱藏期間停止素材查詢，返回重新查詢摘要；一般側欄／其他頁面不保留此捷徑，登入狀態不允許時清除。返回保留已讀教案快照（非強制重新讀取正文），原頁重新讀取操作仍可用。沿用既有草稿、權限與關聯契約，不新增儲存、路由參數或資料表。合併教案/Planner 重複錯誤訊息及素材類型映射，避免因新增功能超容量；不移動 lazy 功能至入口。候選 v0.10.30，待同 SHA 雙 CI、容量及人工 Merge。
 

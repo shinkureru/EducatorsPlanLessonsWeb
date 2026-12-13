@@ -53,6 +53,12 @@ test('linked material list validates lesson ownership, exact relation and pagina
  const a=await (await call(db,q,'GET')).json();assert.equal(a.items.length,30);assert.equal(a.hasMore,false);assert.ok(a.items.every(r=>r.kind==='material'&&!('body_md' in r)&&!('url' in r)));assert.ok(!a.items.some(r=>r.id===makeId(1)||r.id===makeId(32)||r.id===makeId(33)));
  sql.prepare('UPDATE resources SET owner_id=? WHERE id=?').run('a',makeId(1));const p=await (await call(db,q,'GET')).json();assert.equal(p.hasMore,true);const next=await (await call(db,q+'&page=2','GET')).json();assert.equal(next.items.length,1);assert.equal(next.hasMore,false);assert.equal(new Set([...p.items,...next.items].map(r=>r.id)).size,31);
  const slides=await (await call(db,q+'&exactTag='+encodeURIComponent('簡報'),'GET')).json();assert.deepEqual(slides.items.map(r=>r.id),[makeId(0)]);
+ // 上課摘要可讀同教案的原始 HTTPS 來源，維持原分頁、所有權、精確標籤及最小欄位。
+ const sourceQuery=q+'&sources=1&exactTag='+encodeURIComponent('簡報');
+ const source=await (await call(db,sourceQuery,'GET')).json();assert.deepEqual(source.items.map(r=>r.id),[makeId(0)]);assert.equal(source.items[0].url,data.url);assert.ok(!('body_md' in source.items[0])&&!('owner_id' in source.items[0]));
+ const film=await (await call(db,'?kind=film&lessonId='+lesson+'&sources=1','GET')).json();assert.equal(film.items[0].url,data.url);
+ assert.equal((await call(db,sourceQuery,'GET',undefined,'b')).status,404);assert.equal((await call(db,'?sources=1','GET')).status,400);assert.equal((await call(db,q+'&sources=0','GET')).status,400);
+ sql.prepare('UPDATE resources SET url=? WHERE id=?').run('javascript:alert(1)',makeId(0));assert.equal((await (await call(db,sourceQuery,'GET')).json()).items[0].url,'');
  assert.equal((await call(db,q,'GET',undefined,'b')).status,404);assert.equal((await call(db,'?lessonId='+other,'GET')).status,404);assert.equal((await call(db,'?lessonId=bad','GET')).status,400);
  sql.prepare('DELETE FROM lessons WHERE id=?').run(lesson);assert.equal((await call(db,q,'GET')).status,404);
 });

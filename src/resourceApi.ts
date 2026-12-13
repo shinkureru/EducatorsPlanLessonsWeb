@@ -13,7 +13,7 @@ import {sampleLessonId,sampleResources} from './demoSamples';
 // 教材資料契約：簡報是 material 的精確標籤檢視，不新增資料種類。
 export type Kind='material'|'film';
 export type Resource={id:string;kind:Kind;title_md:string;body_md:string;category_md:string;tags_md:string;url:string;favorite:number;lesson_id:string|null;revision:number};
-export type ResourceSummary=Pick<Resource,'id'|'kind'|'title_md'|'category_md'|'tags_md'|'favorite'|'revision'>;
+export type ResourceSummary=Pick<Resource,'id'|'kind'|'title_md'|'category_md'|'tags_md'|'favorite'|'revision'>&{url?:string};
 export type Attachment={id:string;filename:string;media_type:string;size_bytes:number;state:string};
 // Demo 的資料與附件只存在目前文件記憶體中，重新整理即重置。
 const created=new Map<string,string>();
@@ -58,8 +58,8 @@ export async function readAttachmentOriginal(f:Attachment):Promise<Blob>{
 }
 // 各操作依建置環境選擇記憶體或正式 API；正式寫入沿用版本與權限檢查。
 export const resourceApi={
- // 選用 lessonId 精確比對既有關聯；未指定時維持原清單行為。
- async list(kind:Kind,q:string,favorite:boolean,page:number,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null,lessonId:string|null=null):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources'+exactListQuery({kind,q,favorite:favorite?'1':'0',page:String(page)},exactCategory,exactTag,lessonId===null?{}:{lessonId}),'GET',undefined,undefined,signal);const r=[...records.values()].filter(x=>x.kind===kind&&(lessonId===null||x.lesson_id===lessonId)&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30),hasMore:r.length>page*30};},
+ // 上課時可選用 sources 取得已關聯來源，其他清單維持原摘要，不讀正文。
+ async list(kind:Kind,q:string,favorite:boolean,page:number,signal?:AbortSignal,exactCategory:string|null=null,exactTag:string|null=null,lessonId:string|null=null,sources=false):Promise<{items:ResourceSummary[];hasMore:boolean}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources'+exactListQuery({kind,q,favorite:favorite?'1':'0',page:String(page)},exactCategory,exactTag,{...(lessonId===null?{}:{lessonId}),...(sources?{sources:'1'}:{})}),'GET',undefined,undefined,signal);const r=[...records.values()].filter(x=>x.kind===kind&&(lessonId===null||x.lesson_id===lessonId)&&(exactCategory===null||x.category_md===exactCategory)&&(exactTag===null||splitTags(x.tags_md).includes(exactTag))&&(!favorite||x.favorite===1)&&[x.title_md,x.body_md,x.category_md,x.tags_md].join('\n').toLowerCase().includes(q.toLowerCase())).reverse();return {items:r.slice((page-1)*30,page*30).map(({body_md,lesson_id,url,...item})=>sources&&lessonId?{...item,url}:item),hasMore:r.length>page*30};},
  async get(id:string):Promise<{resource:Resource;files:Attachment[]}>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return request('resources/'+id);const r=records.get(id);if(!r)throw new ApiError(404,'not_found');await seedAttachment(r);return {resource:{...r},files:[...files.values()].filter(f=>f.resource===id).map(f=>f.meta)};},
  async save(r:Resource):Promise<Resource>{const {id,revision}=r;const data=pickFields(r,RESOURCE_FIELDS);if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await revisionedSave(j<{resource:Resource}>,id,revision,data)).resource;const prior=records.get(id);if(prior&&prior.revision!==revision)throw new ApiError(409,'revision_conflict');const n={...r,revision:revision+1};records.set(id,n);if(!prior)created.set(id,new Date().toISOString());return n;},
  async remove(r:Resource){if(!(import.meta.env.DEV||import.meta.env.MODE==='demo')){await revisionedRemove(j,r.id,r.revision);return;}if([...files.values()].some(f=>f.resource===r.id))throw new ApiError(409,'attachments_or_revision_conflict');records.delete(r.id);created.delete(r.id);},

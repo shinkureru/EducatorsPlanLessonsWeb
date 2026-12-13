@@ -25,12 +25,14 @@ export async function handleResources(req,db,owner){
  if(u.pathname!=='/api/resources'&&(!id||!ID.test(id)))return err(404,'not_found');
  if(req.method==='GET'){
   if(id){const r=await owned(db,id,owner);if(!r)return err(404,'not_found');return json({resource:r,files:await all(db,'SELECT '+fileCols+' FROM attachments WHERE resource_id=? AND owner_id=? ORDER BY created_at DESC',id,owner)});}
-  const kind=u.searchParams.get('kind')||'material',q=u.searchParams.get('q')||'',fav=u.searchParams.get('favorite')||'0',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory'),exactTag=u.searchParams.get('exactTag'),lessonId=u.searchParams.get('lessonId');
+  const kind=u.searchParams.get('kind')||'material',q=u.searchParams.get('q')||'',fav=u.searchParams.get('favorite')||'0',page=Number(u.searchParams.get('page')||'1'),exactCategory=u.searchParams.get('exactCategory'),exactTag=u.searchParams.get('exactTag'),lessonId=u.searchParams.get('lessonId'),sources=u.searchParams.get('sources');
+  // 僅明確指定同帳號教案的上課摘要可額外讀取來源；不擴大一般清單欄位。
+  if(sources!==null&&(sources!=='1'||lessonId===null))return err(400,'invalid_sources_query');
   if(lessonId!==null&&!ID.test(lessonId)||exactTag!==null&&!validExactTag(exactTag)||exactCategory!==null&&(enc.encode(exactCategory).length>512||exactCategory.includes('\u0000'))||!['material','film'].includes(kind)||!['0','1'].includes(fav)||enc.encode(q).length>256||!Number.isInteger(page)||page<1||page>17)return err(400,'invalid_query');
   // 反查須先驗證教案屬於同一帳號；不存在與他人教案一律回傳 404。
   if(lessonId!==null&&!await first(db,'SELECT id FROM lessons WHERE id=? AND owner_id=?',lessonId,owner))return err(404,'lesson_not_found');
-  const rows=await all(db,'SELECT id,kind,title_md,category_md,tags_md,favorite,revision,updated_at FROM resources WHERE owner_id=? AND kind=? AND (? IS NULL OR (lesson_id=? AND EXISTS(SELECT 1 FROM lessons WHERE id=? AND owner_id=?))) AND (?=0 OR favorite=1) AND (? IS NULL OR category_md=?) AND '+exactTagSQL+' AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,lessonId,lessonId,lessonId,owner,Number(fav),exactCategory,exactCategory,exactTag,exactTag,q,(page-1)*30);
-  return json({items:rows.slice(0,30),hasMore:rows.length>30});
+  const rows=await all(db,'SELECT id,kind,title_md,category_md,tags_md,favorite,revision,updated_at'+(sources?',url':'')+' FROM resources WHERE owner_id=? AND kind=? AND (? IS NULL OR (lesson_id=? AND EXISTS(SELECT 1 FROM lessons WHERE id=? AND owner_id=?))) AND (?=0 OR favorite=1) AND (? IS NULL OR category_md=?) AND '+exactTagSQL+' AND instr(lower(title_md||char(10)||body_md||char(10)||category_md||char(10)||tags_md),lower(?))>0 ORDER BY updated_at DESC,id DESC LIMIT 31 OFFSET ?',owner,kind,lessonId,lessonId,lessonId,owner,Number(fav),exactCategory,exactCategory,exactTag,exactTag,q,(page-1)*30);
+  return json({items:rows.slice(0,30).map(r=>sources&&!safeURL(r.url)?{...r,url:''}:r),hasMore:rows.length>30});
  }
  // 寫入前驗證內容與關聯所有權，SQL 同時檢查版本與配額。
  if(req.method==='POST'&&!id||req.method==='PUT'&&id){

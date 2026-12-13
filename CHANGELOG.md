@@ -2,7 +2,12 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.29 候選（#104 P2a；尚未合併）
+## 0.10.30 候選（#104 P2b；尚未合併）
+- f5e5af0：PPTX49070248088/job150941911591 成功；Verify49070248093/job150941911499 的187/187、Production/Demo lazy105914/104619 B、Aurora max250/233/250ms、P1與既有草稿保護通過；P2b 首次 returnCourse 在 browser-smoke.mjs:936 等待可見原課程逾時，Staging 未執行。程式盤點發現 Router 延後切頁可能先更新返回目的地、使隱藏教案被提前清理；尚無中間狀態 trace 證明此為唯一根因。修正返回過渡期保留教案、捷徑顯示仍精確目標頁，測試以可見教案標題核對、追加從素材頁一般切回教案庫不保留閱讀器。原 gate 未改，待新 SHA 雙 CI。
+- 2026-12-13｜#104 P2b：從課程工作空間開啟既有素材或關聯草稿後，在目標頁提供「返回原課程」。只在本次記憶體導覽有效，保留原教案閱讀及素材類型、範圍、搜尋、頁碼，隱藏期間停止素材查詢，返回重新查詢摘要；一般側欄／其他頁面不保留此捷徑，登入狀態不允許時清除。返回保留已讀教案快照（非強制重新讀取正文），原頁重新讀取操作仍可用。沿用既有草稿、權限與關聯契約，不新增儲存、路由參數或資料表。合併教案/Planner 重複錯誤訊息及素材類型映射，避免因新增功能超容量；不移動 lazy 功能至入口。候選 v0.10.30，待同 SHA 雙 CI、容量及人工 Merge。
+
+## 0.10.29（#104 P2a；已合併並發布公開 Demo）
+- 2026-12-13｜#106 bdf823a 同 SHA Verify49066546875/job150930103405、PPTX49066546889/job150930103523 全綠，187/23/5/4/4、audit0，PPT_PREPARATION_REUSE 與原回歸通過。人工合併 main 53c6a2e，Verify49068954207/job150937787150、Pages49068954186/build150937787232/deploy150938387804 成功；main max167/167/167、Pages max200/200/183ms、p95皆33ms。Production/Demo/Staging lazy106051/104780/109948、total204996/203304/209047 B；Staging JS 餘52 B、CSS餘115 B；原 gate 不變。P2a 已發布 Demo；#95 風險仍開放，真實教師及雲端未測。
 - 6adeb1e：PPTX49064514144/job150923563395 成功；Verify49064514164/job150923563674 的 187/187、audit0、PPT_PREPARATION_REUSE、PPT_COURSE_WORKSPACE 與原 Aurora max333/283/250ms、p95皆50ms 通過；Production/Demo/Staging lazy106218/104916/110170、total205157/203445/209268 B，Staging 超原110000 B gate 170 B，後續 Staging smoke 未執行。修正採用既有 CollectionRow 與 collectionFeedback、整合搜尋表單、精簡重複清單分支/待處理捷徑；保留所有功能、驗收及安全 gate，不搬移至入口規避容量。待修正 SHA 雙 CI。
 - 2026-12-13｜#104 P2a：課程工作空間新增影片、靈感／提示詞類型及已關聯／全部素材查閱切換、關鍵字搜尋；按需分頁、開啟原紀錄，既有關聯不變，不複製或自動改綁其他課程的教材。從工作空間新增關聯靈感與影片草稿；靈感文件使用可選 Markdown 備課清單，沿用原提示詞複製與 MD 匯出。沒有多對多資料表、AI API、PPTX 編輯、部署或新依賴。此批不提供永久多課程同一資產關聯；若教師實測需要，再設計安全與 ZIP 契約。候選 v0.10.29，待同 SHA 雙 CI、原容量及人工 Merge。
 

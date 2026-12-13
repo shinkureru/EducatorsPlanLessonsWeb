@@ -969,14 +969,16 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await until(()=>ev("document.querySelector('dialog[open] textarea[aria-label=\"靈感／提示詞內容\"]')?.value.includes('備課清單')"));
   await setText('dialog[open] textarea[aria-label="靈感／提示詞標題"]','P2 赤壁賦備課清單');
   await textButton('儲存','dialog[open]');await until(()=>ev("!document.querySelector('dialog[open]')"));
-  await returnCourse();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
+  await returnCourse();
+  // 同一可見、非載入快照取得新儲存的唯一備課清單 ID；返回取消後仍須完全相同。
+  const prepRows=()=>ev("(()=>{const a=document.querySelector('main [data-linked-assets]');if(document.querySelector('main').dataset.route!=='/lessons'||!a?.getClientRects().length||a.querySelector('.skeleton')||a.querySelector('[aria-label=課程關聯類型]')?.value!=='idea')return false;const rows=Array.from(a.querySelectorAll('button[data-record-id]')).filter(b=>b.getClientRects().length);return rows.some(b=>b.textContent.includes('P2 赤壁賦備課清單'))?rows.map(b=>b.dataset.recordId):false;})()");
+  const prepIds=await until(prepRows);assert.equal(prepIds.length,1,'儲存只建立一筆關聯備課清單');assert.ok(prepIds[0],'備課清單須有原紀錄 ID');
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
   // 原課程已保存；再開啟關聯草稿並取消，不得留下額外紀錄或改綁。
   await textButton('新增關聯靈感／提示詞',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="靈感／提示詞標題"]'));
   await textButton('取消編輯','dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog[open]')"));
-  await returnCourse();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
+  await returnCourse();const afterPrepIds=await until(prepRows);console.log('PPT_PREPARATION_IDS '+JSON.stringify({before:prepIds,after:afterPrepIds}));assert.deepEqual(afterPrepIds,prepIds,'取消不得新增備課清單或改變原紀錄 ID');
   console.log('PPT_PREPARATION_RETURN passed: source reader, query/type/scope, original resource and prompt, save/cancel linked drafts, ordinary navigation reset, four widths');
-  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-record-id]')).length"),1);
   console.log('PPT_PREPARATION_REUSE passed: cross-course original read, search/no-result, prompt copy adapter, linked preparation checklist, four widths');
   // P3a：由教案進入唯讀上課清單；精確簡報、直接 HTTPS 來源及無來源回退原紀錄。
   await route('/resources');await openLinkedLesson();await textButton('上課模式',lessonAssets);

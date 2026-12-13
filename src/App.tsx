@@ -84,7 +84,8 @@ export default function App(){
  // 關聯捷徑只留在記憶體；帶資產 ID 時開啟現有文件，不另建紀錄。
  const openLinkedCreate=useCallback((path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>{if(!canLink||!lessonId&&!resourceId)return;setCourseRoute(page.path==='/lessons'?path:null);setLinkedCreate({path,lessonId,resourceId});navigate(path);},[navigate,canLink,page.path]);
  // 僅本次由課程發起的捷徑可返回原讀取畫面；一般導覽或失去授權即清除。
- const keepCourse=canLink&&courseRoute===page.path;
+ // 返回時路由可能延後提交；目的地已改為教案庫時仍保留來源，避免中途清理。
+ const keepCourse=canLink&&(courseRoute===page.path||courseRoute==='/lessons');
  const clearLinkedCreate=useCallback(()=>setLinkedCreate(null),[]);
  useEffect(()=>{setLinkedCreate(r=>r&&(!canLink||r.path!==page.path)?null:r);setCourseRoute(r=>canLink&&r===page.path?r:null);},[page.path,canLink]);
  const linkedFor=(path:string)=>canLink&&page.path===path&&linkedCreate?.path===path?linkedCreate:null;
@@ -126,7 +127,7 @@ export default function App(){
  {drawerOpen&&<button className="scrim" tabIndex={-1} aria-hidden="true" onClick={()=>closeDrawer()}/>}
  <div className="resizer left-resizer" aria-hidden={collapsed?true:undefined} tabIndex={collapsed?-1:0} role="separator" aria-label="調整左欄寬度" aria-orientation="vertical" aria-valuemin={184} aria-valuemax={310} aria-valuenow={left} onPointerDown={e=>resize(e)} onKeyDown={e=>keyboard(e)}/>
  <main className="main" inert={drawerOpen} data-route={page.path}><header className="topbar"><div className="breadcrumb"><button className="icon mobile-menu" onClick={openDrawer} aria-label="開啟導覽" aria-controls="workspace-navigation" aria-expanded={drawerOpen}><Menu size={20}/></button><span>Workspace</span><span>/</span><span>{page.en}</span></div><div className="top-actions"><span className="mode-pill"><span className="dot"/> {cloud.label}</span><button className="icon" data-theme-toggle="true" onClick={toggleTheme} aria-label="切換明暗主題">{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button><button className="icon notes-shortcut" onPointerEnter={()=>warmRoute('/notes')} onFocus={()=>warmRoute('/notes')} onClick={()=>navigate('/notes')} aria-label="前往筆記庫" title="筆記庫"><StickyNote size={19}/></button></div></header>
- <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div>{keepCourse&&page.path!=='/lessons'&&<button type="button" className="secondary" onClick={()=>{setCourseRoute('/lessons');clearLinkedCreate();navigate('/lessons');}}>返回原課程</button>}</div>
+ <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div>{canLink&&courseRoute===page.path&&page.path!=='/lessons'&&<button type="button" className="secondary" onClick={()=>{setCourseRoute('/lessons');clearLinkedCreate();navigate('/lessons');}}>返回原課程</button>}</div>
  <Routes><Route path="/" element={<AnalyticsEntry kind={cloud.kind} onCategory={openCategory} onCourse={openCourse} onTopic={openTopic}/>}/>
  <Route path="/presentations" element={null}/>
  <Route path="/notes" element={null}/><Route path="/lessons" element={null}/><Route path="/resources" element={null}/><Route path="/films" element={null}/>

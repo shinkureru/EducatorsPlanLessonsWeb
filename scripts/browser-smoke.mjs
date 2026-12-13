@@ -933,12 +933,16 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
   await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&document.querySelector('main [data-presentation-assets] .reader-title')?.textContent.includes('閱讀角提案')"));
   // P2b：明確返回保留原課程、搜尋及查閱範圍；一般切頁仍清除閱讀器。
-  const returnCourse=async()=>{await textButton('返回原課程');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'&&document.querySelector('main .reader-title')?.textContent.includes('P1 赤壁賦快速課程')"));};
+  const returnCourse=async()=>{await textButton('返回原課程');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'&&Array.from(document.querySelectorAll('main .lesson-library[aria-label=教案庫] .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('P1 赤壁賦快速課程'))"));};
   await returnCourse();
   await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
   assert.equal(await ev("document.querySelector('main [aria-label=搜尋課程素材]').value"),'閱讀角提案');
   assert.equal(await ev("document.querySelector('main [data-linked-assets] button[aria-pressed=true]')?.textContent"),'全部素材（查閱）');
-  await route('/resources');await until(()=>ev("!Array.from(document.querySelectorAll('main button')).some(b=>b.getClientRects().length&&b.textContent==='返回原課程')"));
+  // 先再次開啟原素材，再透過一般路由返回；不得將一般導覽誤當明確返回。
+  await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&Array.from(document.querySelectorAll('main [data-presentation-assets] .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('閱讀角提案'))"));
+  await route('/lessons');await until(()=>visible('main .lesson-list'));
+  assert.equal(await visible(lessonAssets),false,'一般切回教案庫必須清理原閱讀器');
+  assert.equal(await ev("Array.from(document.querySelectorAll('main button')).some(b=>b.getClientRects().length&&b.textContent==='返回原課程')"),false);
   await openQuick();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
   await selectLinked('idea');await textButton('已關聯素材',lessonAssets);
   await searchAsset('多觀點閱讀提問');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000304"]'));

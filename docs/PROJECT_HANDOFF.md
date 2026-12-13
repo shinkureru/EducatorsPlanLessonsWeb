@@ -753,3 +753,6 @@ P3a 不新增資料表、播放器、外部平台 OAuth 或自動播放；P4 尚
 
 ### P3a 第二次容量修正
 794ff9a：PPTX49088501057/job150999415659 成功；Verify49088501049/job150999415356 的187/187、audit0、PPT_CLASSROOM_MODE（含無網址教材/影片）、P1/P2、草稿及 Aurora max317/283/317ms、p95皆50ms 通過。Production/Demo/Staging lazy106199/104881/110141、total205247/203552/209354 B，Staging gzip 較02bc104增加29 B，超原 gate141 B；Staging smoke 未執行，不能宣稱前次共用化有效。第二次必要整合三庫重複閱讀框架、工具列、錯誤狀態與背後閱讀器，保留原 DOM、操作順序、附件、投影、草稿與各庫專屬功能；原門檻不變，待新 SHA 驗收。
+
+### P3a 第三次必要容量修正
+09f9788：PPTX49089013015/job151001028813 成功；Verify49089013013/job151001028999 的187/187、audit0、PPT_CLASSROOM_MODE、P1/P2、PROJECTION_READER、DEMO_ATTACHMENT、READER_DENSITY（六尺寸）、草稿及 Aurora max250/233/233ms、p95皆50ms 通過。Production/Demo/Staging lazy106119/104798/110075、total205178/203466/209276 B；較794ff9a lazy減80/83/66 B，Staging仍超原110000 B 75 B，後續 Staging smoke 未執行。保留已驗 ReaderFrame/ReaderStatus，第三次必要整合三庫編輯外框及既有版本操作，維持原欄位、浮窗、附件、日期、確認、狀態、DOM與操作順序；不改安全、容量或原測試。待最新 SHA 雙 CI。

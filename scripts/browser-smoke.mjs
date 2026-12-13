@@ -932,6 +932,13 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await searchAsset('no-reuse-zz-106');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('沒有符合的素材')"));
   await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
   await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&document.querySelector('main [data-presentation-assets] .reader-title')?.textContent.includes('閱讀角提案')"));
+  // P2b：明確返回保留原課程、搜尋及查閱範圍；一般切頁仍清除閱讀器。
+  const returnCourse=async()=>{await textButton('返回原課程');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'&&document.querySelector('main .reader-title')?.textContent.includes('P1 赤壁賦快速課程')"));};
+  await returnCourse();
+  await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
+  assert.equal(await ev("document.querySelector('main [aria-label=搜尋課程素材]').value"),'閱讀角提案');
+  assert.equal(await ev("document.querySelector('main [data-linked-assets] button[aria-pressed=true]')?.textContent"),'全部素材（查閱）');
+  await route('/resources');await until(()=>ev("!Array.from(document.querySelectorAll('main button')).some(b=>b.getClientRects().length&&b.textContent==='返回原課程')"));
   await openQuick();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
   await selectLinked('idea');await textButton('已關聯素材',lessonAssets);
   await searchAsset('多觀點閱讀提問');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000304"]'));
@@ -941,12 +948,22 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await ev("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__p2Clipboard=text}}})");
   await textButton('複製內容至 GPT');await until(()=>ev("window.__p2Clipboard?.includes('你是高中國語文備課助理')"));
   await ev("delete navigator.clipboard;delete window.__p2Clipboard");
-  await openQuick();await selectLinked('idea');await textButton('新增關聯靈感／提示詞',lessonAssets);
+  await returnCourse();await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000304"]'));
+  assert.equal(await ev("document.querySelector('main [aria-label=課程關聯類型]').value"),'idea');
+  assert.equal(await ev("document.querySelector('main [aria-label=搜尋課程素材]').value"),'多觀點閱讀提問');
+  await textButton('全部素材（查閱）',lessonAssets);await searchAsset('');
+  await textButton('新增關聯靈感／提示詞',lessonAssets);
   await until(()=>visible('dialog[open] textarea[aria-label="靈感／提示詞標題"]'));
   await until(()=>ev("document.querySelector('dialog[open] textarea[aria-label=\"靈感／提示詞內容\"]')?.value.includes('備課清單')"));
   await setText('dialog[open] textarea[aria-label="靈感／提示詞標題"]','P2 赤壁賦備課清單');
   await textButton('儲存','dialog[open]');await until(()=>ev("!document.querySelector('dialog[open]')"));
-  await openQuick();await selectLinked('idea');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
+  await returnCourse();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  // 原課程已保存；再開啟關聯草稿並取消，不得留下額外紀錄或改綁。
+  await textButton('新增關聯靈感／提示詞',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="靈感／提示詞標題"]'));
+  await textButton('取消編輯','dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog[open]')"));
+  await returnCourse();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
+  console.log('PPT_PREPARATION_RETURN passed: source reader, query/type/scope, original resource and prompt, save/cancel linked drafts, ordinary navigation reset, four widths');
   assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-record-id]')).length"),1);
   console.log('PPT_PREPARATION_REUSE passed: cross-course original read, search/no-result, prompt copy adapter, linked preparation checklist, four widths');
 

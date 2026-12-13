@@ -1,6 +1,6 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.27 已發布公開 Demo；#103 已合併並發布；#104 P1 候選，v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.28 已發布公開 Demo；#104 P1 已發布；P2a 候選，v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
 ## 1. 已完成與尚待驗收
 
@@ -15,7 +15,7 @@
 
 ## 2. 放行閘門（依序執行）
 
-- [ ] G0｜已發布基線：2026-12-11｜#102 6689120 同 SHA Verify48700406638/job149698267196、PPTX48700406609/job149698266686 全綠，184/23/5/8、audit0；CSSOM 關鍵影格、720ms 雙遮罩、fallback 通過。max267/283/283ms，p95 83/67/67ms；trace marker存在、dataLoss=false、62 frames、RasterTask2868/Paint178。人工合併 main fc5ac1d；Verify48704542207/job149712262307 成功，Pages48704542164/build149712262900/deploy149713077819 成功，main max183/200/200ms、Pages max167/167/200ms，p95皆33ms。Production/Demo/Staging lazy105259/103947/109133、total204134/202402/208154 B；原 gate 不變。產品 CSS 恢復原版，#95 未證實根因、保留間歇性風險；不再非必要最佳化。 後續 #103 main b30870d Verify48709361398、Pages48709361310/build149728464900/deploy149729372495 通過；G0 基線完成。#104 P1 候選 v0.10.28 尚須同 SHA 雙 CI、人工 Merge、main/Pages 確認。
+- [ ] G0｜已發布基線：2026-12-11｜#102 6689120 同 SHA Verify48700406638/job149698267196、PPTX48700406609/job149698266686 全綠，184/23/5/8、audit0；CSSOM 關鍵影格、720ms 雙遮罩、fallback 通過。max267/283/283ms，p95 83/67/67ms；trace marker存在、dataLoss=false、62 frames、RasterTask2868/Paint178。人工合併 main fc5ac1d；Verify48704542207/job149712262307 成功，Pages48704542164/build149712262900/deploy149713077819 成功，main max183/200/200ms、Pages max167/167/200ms，p95皆33ms。Production/Demo/Staging lazy105259/103947/109133、total204134/202402/208154 B；原 gate 不變。產品 CSS 恢復原版，#95 未證實根因、保留間歇性風險；不再非必要最佳化。 後續 #103 main b30870d Verify48709361398、Pages48709361310/build149728464900/deploy149729372495 通過；G0 基線完成。2026-12-13｜#105 51478a9 雙綠 Verify49060277448/job150909969008、PPTX49060277400/job150909968755，187/23/5/4/4、audit0；PPT_COURSE_WORKSPACE 等通過。人工 Merge main 1301fb1，Verify49063915645/job150921677282、Pages49063915721/build150921677516/deploy150922220887 成功。main max283/267/283ms、p95 50/50/50；Pages max283/250/250ms、p95 50/50/100，原 gate 不變。三環境 lazy105915/104644/109812、total204780/203098/208833 B，Staging JS 餘188 B、CSS 餘115 B。P1 已發布 Demo，真實教師/雲端仍未測，#95 風險保持 open。 P2a 候選 v0.10.29 尚須同 SHA 雙 CI、人工 Merge、main/Pages。
 - [ ] G1｜在公開 Demo 以虛構教材走完下方教師流程與真機表；不輸入私人或學生資料、Demo 重整重置，不用於日常資料保存。記錄裝置與實際可用性。
 - [ ] G2｜經使用者批准後，按 [Staging 前置準備](STAGING_SETUP.md) 完成獨立 Worker、D1、R2、專用 token、GitHub Environment；先執行 operation=check、mode=bootstrap、pptx_originals=off。保存 read-only readiness run，不視為部署。
 - [ ] G3｜另經批准才執行鎖定 bootstrap deploy；核對專用 Access、測試 allowlist、Secret、私有 R2、獨立 DB/AUD；再做 staging check 與經批准的 staging deploy。不得動正式 Worker/DB/R2 或其他網站。PPTX 預設 off；deploy off 必須確認零既有 PPTX，不可假勾。

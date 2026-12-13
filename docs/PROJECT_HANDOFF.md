@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-11｜v0.10.27 已發布｜#102 合併，教師與 Staging 驗收準備
+更新：2026-12-13｜v0.10.27 已發布｜#104 P1 v0.10.28 候選
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -722,3 +722,7 @@ main ef2ce35e6272743e5e5dc11987483336ecb5bc1b；#99 118b04c 同SHA Verify4855273
 ## #102 最終發布及 v1.0 教師驗收接續
 2026-12-11｜#102 6689120 同 SHA Verify48700406638/job149698267196、PPTX48700406609/job149698266686 全綠，184/23/5/8、audit0；CSSOM 關鍵影格、720ms 雙遮罩、fallback 通過。max267/283/283ms，p95 83/67/67ms；trace marker存在、dataLoss=false、62 frames、RasterTask2868/Paint178。人工合併 main fc5ac1d；Verify48704542207/job149712262307 成功，Pages48704542164/build149712262900/deploy149713077819 成功，main max183/200/200ms、Pages max167/167/200ms，p95皆33ms。Production/Demo/Staging lazy105259/103947/109133、total204134/202402/208154 B；原 gate 不變。產品 CSS 恢復原版，#95 未證實根因、保留間歇性風險；不再非必要最佳化。
 本批 docs/v1-teacher-acceptance：新增 TEACHER_ACCEPTANCE.md 合成操作劇本，更新 G0 基線與 Staging 人工核對；G1–G7 均未測/未授權，無遠端操作。待本批雙 CI、人工 Merge 與新版 main/Pages，再執行教師測試及經批准的獨立 Staging check。
+
+## #104 以 PPT 為核心的 P1 課程工作空間
+2026-12-13｜#104 P1：教師以自製 PPT 為主，新增快速建立課程（只必填標題，分類/標籤可選，正文空白），與原教案共用 ID、revision、備份及搜尋。教案閱讀器的課程工作空間按需切換關聯簡報/教材、學習單、排課；原紀錄可直接開啟，亦可建立已關聯草稿。Planner 新增 owner-scoped lessonId 精確分頁查詢，沒有新資料表、遷移、PPTX 功能或部署。維持原始容量/動效、安全及草稿閘門。候選 v0.10.28，待同 SHA 雙 CI、人工 Merge。真實教師與 Staging 驗收仍未完成。
+P2–P5 仍依 #104 分批；現有工作空間只顯示已關聯內容，非跨課程知識圖譜或站內 PPTX 播放。#103 main b30870d CI/Pages 已完成 G0；新版重新驗收 G0。#95 仍 open，G1–G7 未測/未授權。

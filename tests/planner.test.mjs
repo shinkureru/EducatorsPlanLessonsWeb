@@ -17,3 +17,22 @@ test('worker denies missing auth and cross-origin mutation; private successful r
 test('per-kind owner quota enforced atomically',async()=>{const {db,sql}=setup();const insert=sql.prepare("INSERT INTO planner_entries(id,owner_id,kind,title_md,scheduled_date) VALUES(?,'a','calendar','x','2026-12-01')");for(let i=0;i<500;i++)insert.run('q'+i);assert.equal((await call(db,'','POST',data)).status,409);assert.equal((await call(db,'','POST',{...data,id:id2,kind:'idea',scheduled_date:null,start_time:null,end_time:null})).status,201);assert.equal((await call(db,'','POST',data,'b')).status,201);});
 
 test('calendar period keys keep same month or week stable, including year boundary',()=>{assert.equal(calendarPeriodAnchor('2040-06-15','month'),calendarPeriodAnchor('2040-06-16','month'));assert.notEqual(calendarPeriodAnchor('2040-06-30','month'),calendarPeriodAnchor('2040-07-01','month'));assert.equal(calendarPeriodAnchor('2026-12-31','week'),calendarPeriodAnchor('2027-01-01','week'));assert.notEqual(calendarPeriodAnchor('2027-01-03','week'),calendarPeriodAnchor('2027-01-04','week'));for(const date of ['2000-01-01','2027-01-01','2099-12-31'])for(const mode of ['week','month'])assert.deepEqual(calendarRange(calendarPeriodAnchor(date,mode),mode),calendarRange(date,mode));});
+
+// 只讀同 owner、同教案、同種類的關聯摘要；分頁及錯誤條件不影響原行事曆契約。
+test('lesson workspace planner query isolates exact lesson, kind and owner with pagination',async()=>{
+ const {db,sql}=setup();const other='00000000-0000-4000-8000-000000000009';
+ for(const [key,owner] of [[lesson,'a'],[other,'b']])sql.prepare('INSERT INTO lessons(id,owner_id) VALUES(?,?)').run(key,owner);
+ const row=(n)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ for(let n=10;n<41;n++)assert.equal((await call(db,'','POST',{...data,id:row(n),lesson_id:lesson})).status,201);
+ assert.equal((await call(db,'','POST',{...data,id:row(41)})).status,201);
+ assert.equal((await call(db,'','POST',{...data,id:row(42),lesson_id:other},'b')).status,201);
+ assert.equal((await call(db,'','POST',{...data,id:row(43),kind:'worksheet',scheduled_date:null,start_time:null,end_time:null,lesson_id:lesson})).status,201);
+ const query='?kind=calendar&lessonId='+lesson;
+ const a=await (await call(db,query,'GET')).json(),b=await (await call(db,query+'&page=2','GET')).json();
+ assert.equal(a.items.length,30);assert.equal(a.hasMore,true);assert.equal(b.items.length,1);assert.equal(b.hasMore,false);
+ assert.equal(new Set([...a.items,...b.items].map(e=>e.id)).size,31);
+ assert.ok([...a.items,...b.items].every(e=>e.lesson_id===lesson&&e.kind==='calendar'&&!('body_md' in e)&&!('owner_id' in e)));
+ assert.equal((await (await call(db,query,'GET',undefined,'b')).json()).items.length,0);
+ assert.equal((await (await call(db,'?kind=worksheet&lessonId='+lesson,'GET')).json()).items.length,1);
+ for(const q of ['?kind=calendar&lessonId=bad',query+'&from=2026-12-01&to=2026-12-02',query+'&coverage=total'])assert.equal((await call(db,q,'GET')).status,400);
+});

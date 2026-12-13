@@ -70,3 +70,9 @@ test('v4 restore gate requires explicit capability and never broadens v1-v3 MIME
  await assert.rejects(validateBackup({...m,version:3},z,async()=>{}));
  assert.deepEqual(planCategoryRestore({...m,categories:['新']},{names:['舊'],revision:1}),{names:['舊','新'],revision:1});
 });
+
+// 無正文的快速課程仍是原 ZIP 格式，可保留教材與授課關聯。
+test('title-only lesson roundtrips existing ZIP with linked records',async()=>{
+ const m={...manifest,lessons:[{...lesson,body_md:''}],planner:[{id:'00000000-0000-4000-8000-000000000004',title_md:'授課',body_md:'',category_md:'',tags_md:'',revision:1,kind:'calendar',scheduled_date:'2026-12-01',start_time:null,end_time:null,status:'planned',lesson_id:id}]};
+ assert.deepEqual(await validateBackup(m,await openZip(await zip(m))),m);
+});

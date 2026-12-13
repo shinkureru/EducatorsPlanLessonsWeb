@@ -21,12 +21,13 @@ if(publicDemo)plannerPages.forEach((p,i)=>{const id='00000000-0000-4000-8000-000
 function call<T>(p:string,m='GET',body?:unknown,signal?:AbortSignal):Promise<T>{return jsonBodyRequest<T>('/api/planner'+p,m,body,15000,signal);}
 
 function summary(e:Entry):EntrySummary{const {body_md:_,...s}=e;return s;}
+// lessonId 選填精確關聯，工作空間使用分頁摘要，不讀取全部文件。
 // 規劃文件的清單與版本化寫入；正式模式由固定 API 契約驗證。
 export const plannerApi={
- async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null,coverage?:CourseFilter,exactTag:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
-  if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call(exactListQuery({kind,q,page:String(page),...(range||{})},exactCategory,exactTag,coverage?{coverage}:{}),'GET',undefined,signal);
+ async list(kind:Kind,q:string,page:number,range?:{from:string;to:string},signal?:AbortSignal,exactCategory:string|null=null,coverage?:CourseFilter,exactTag:string|null=null,lessonId:string|null=null):Promise<{items:EntrySummary[];hasMore:boolean}>{
+  if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return call(exactListQuery({kind,q,page:String(page),...(range||{})},exactCategory,exactTag,{...(coverage?{coverage}:{}),...(lessonId===null?{}:{lessonId})}),'GET',undefined,signal);
   if(coverage&&range){const {demoResourceAnalytics}=await import('./resourceApi');signal?.throwIfAborted();const ids=new Set(demoCourseLinks([...demoLessonAnalytics(),...demoResourceAnalytics(),...demoPlannerAnalytics()],range).filter(r=>r[coverage]).map(r=>r.id));const items=[...mem.values()].filter(e=>ids.has(e.id)).map(summary);return {items,hasMore:false};}
-  const r=[...mem.values()].filter(e=>e.kind===kind&&(exactCategory===null||e.category_md===exactCategory)&&(exactTag===null||splitTags(e.tags_md).includes(exactTag))&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
+  const r=[...mem.values()].filter(e=>e.kind===kind&&(lessonId===null||e.lesson_id===lessonId)&&(exactCategory===null||e.category_md===exactCategory)&&(exactTag===null||splitTags(e.tags_md).includes(exactTag))&&(!range||e.scheduled_date!==null&&e.scheduled_date>=range.from&&e.scheduled_date<=range.to)&&(!q||[e.title_md,e.body_md,e.category_md,e.tags_md].join('\n').toLowerCase().includes(q.toLowerCase()))).reverse();
   return {items:(range?r:r.slice((page-1)*30,page*30)).map(summary),hasMore:!range&&r.length>page*30};
  },
  async get(id:string):Promise<Entry>{if(!(import.meta.env.DEV||import.meta.env.MODE==='demo'))return (await call<{entry:Entry}>('/'+id)).entry;const e=mem.get(id);if(!e)throw new ApiError(404,'not_found');return {...e};},

@@ -905,6 +905,26 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await until(()=>ev("!Array.from(document.querySelectorAll('main .linked-create-pending')).some(e=>e.getClientRects().length)"));
   console.log('LESSON_LINKED_DRAFT_QA passed: retained draft, cancel rejection, explicit discard, no automatic replay, explicit original asset open');
   console.log('LESSON_LINKED_ASSETS_QA passed: collapsed by default, exact lesson, same asset ID, material and presentation direct readers, four widths');
+  // P1：已關聯學習單及排課以同一教案 ID 查詢，直接開啟原文件而不複製。
+  const selectLinked=kind=>ev(`(()=>{const s=document.querySelector('main [aria-label="課程關聯類型"]');s.value=${JSON.stringify(kind)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  for(const [kind,path,title] of [['worksheet','/worksheets','關聯捷徑測試worksheet'],['calendar','/calendar','關聯捷徑測試課程']]){
+   await openLinkedLesson();await selectLinked(kind);
+   await until(()=>ev(`Array.from(document.querySelectorAll('main [data-linked-assets] [data-asset-id]')).some(b=>b.textContent.includes(${JSON.stringify(title)}))`));
+   const matches=await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-asset-id]')).map(b=>b.textContent)");
+   assert.equal(matches.length,1,'只顯示精確關聯的規劃文件');
+   await click(lessonAssets+' [data-asset-id]');await until(()=>ev(`document.querySelector('main').dataset.route===${JSON.stringify(path)}&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes(${JSON.stringify(title)}))`));
+  }
+  await route('/lessons');await until(()=>visible('main .lesson-list'));await textButton('快速建立課程');
+  await until(()=>visible('dialog[open] textarea[aria-label="教案標題"]'));
+  assert.equal(await visible('dialog[open] [aria-label="教案內容"]'),false);
+  await setText('dialog[open] textarea[aria-label="教案標題"]','P1 赤壁賦快速課程');
+  await textButton('儲存教案','dialog[open]');await until(()=>visible('main .reader-panel .reader-empty'));
+  await until(()=>visible(lessonAssets+' [aria-label="課程關聯類型"]'));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  await textButton('新增關聯簡報',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="簡報標題"]'));
+  await textButton('取消編輯','dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog[open]')"));
+  console.log('PPT_COURSE_WORKSPACE passed: title-only create, empty body, exact worksheet/course readers, related presentation draft, four widths');
+
   await route('/presentations');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));
   assert.equal(await ev("!document.querySelector('main [data-presentation-assets] .collection-list').textContent.includes('簡報資產回歸測試')"),true);

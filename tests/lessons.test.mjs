@@ -10,3 +10,12 @@ test('revision protects stale updates/deletes and retry-safe create',async()=>{c
 test('bound SQL handles quotes, wildcard and injection literally',async()=>{const db=setup();await send(db,'','POST',{...payload,title_md:"' OR 1=1 --"});assert.equal((await (await send(db,'?q='+encodeURIComponent("' OR 1=1 --"),'GET')).json()).items.length,1);assert.equal((await (await send(db,'?q=%25','GET')).json()).items.length,0);assert.equal((await (await send(db,'?q=作文','GET',undefined,'b')).json()).items.length,0);});
 test('invalid payload, ownership injection, limits and methods',async()=>{const db=setup();for(const x of [{...payload,owner_id:'b'},{...payload,title_md:''},{...payload,body_md:'a'.repeat(262145)},{...payload,tags_md:42},{...payload,title_md:'x\u0000y'}])assert.equal((await send(db,'','POST',x)).status,400);assert.equal((await send(db,'?page=18','GET')).status,400);assert.equal((await send(db,'','PATCH',{})).status,405);assert.equal((await handleLessons(new Request('https://lesson.example/api/lessons',{method:'POST',body:'bad'}),db,'a')).status,415);assert.equal((await send(db,'','POST',{...payload,body_md:'x'.repeat(1600001)})).status,413);});
 test('worker integration rejects unauthorized and CSRF before D1 mutation',async()=>{const origin='https://lesson.example',env={APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',DB:setup()};const make=o=>new Request(origin+'/api/lessons',{method:'POST',headers:{'Content-Type':'application/json',Origin:o},body:JSON.stringify(payload)});assert.equal((await createHandler(async()=>null)(make(origin),env)).status,401);const h=createHandler(async()=>({owner:'a'}));assert.equal((await h(make('https://other.example'),env)).status,403);assert.equal((await h(make(origin),env)).status,201);});
+
+// 快速課程沿用教案持久化，空正文及重送同 ID 均不可產生重複資料。
+test('title-only lesson stores empty body and retains same ID on retry',async()=>{
+ const db=setup(),quick={id,title_md:'赤壁賦',body_md:'',category_md:'',tags_md:''};
+ assert.equal((await send(db,'','POST',quick)).status,201);assert.equal((await send(db,'','POST',quick)).status,200);
+ const entry=(await (await send(db,'/'+id,'GET')).json()).lesson;assert.equal(entry.body_md,'');assert.equal(entry.revision,1);
+ assert.equal((await (await send(db,'?q=赤壁賦','GET')).json()).items.length,1);
+ assert.equal((await send(db,'/'+id,'GET',undefined,'b')).status,404);
+});

@@ -55,7 +55,8 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  function edit(){if(!draft||lock.current)return;original.current={...draft};setEditing(true);setError('');}
  async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');}
  const run=(f:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,detail,f);
- async function open(id:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const e=await plannerApi.get(id);if(e.kind!==kind)throw new Error('kind');setDraft(e);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
+ // 從課程工作空間開啟時再次核對關聯，避免讀取已改綁的紀錄。
+ async function open(id:string,lessonId?:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const e=await plannerApi.get(id);if(e.kind!==kind||lessonId&&e.lesson_id!==lessonId)throw new Error('linked_entry_changed');setDraft(e);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
  async function save(copy=false){
   if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先填寫標題');return;}
   if(calendar&&(!validDate(draft.scheduled_date)||!((!draft.start_time&&!draft.end_time)||(draft.start_time&&draft.end_time&&draft.start_time<draft.end_time)))){setError('日期不正確，時間須同時填寫且結束晚於開始；或兩者留空。');return;}
@@ -83,7 +84,7 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  const linkedBlocked=editing||dirty||busy||opening;
- function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;rememberList();startDraft(linkedCreate.lessonId);clearLinkedCreate();}
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {lessonId,resourceId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}rememberList();startDraft(lessonId);}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}
  const shortcut=course?.filter==='material'?'/resources':course?.filter==='worksheet'?'/worksheets':null;

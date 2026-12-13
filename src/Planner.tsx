@@ -7,7 +7,7 @@ import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} 
 import './features/planner/calendar-layout.css';
 import CollectionState,{collectionFeedback} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
+import {useCollectionRead,useDraftGuard,useDebouncedQuery,useScopeReset} from './lib/useCollectionRead';
 import {lockedOperation,describeDocumentError as detail} from './lib/lockedOperation';
 import {useLinkedLessons} from './lib/useLinkedLessons';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
@@ -40,8 +40,7 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  const range=useMemo(()=>periodAnchor?calendarRange(periodAnchor,mode):null,[periodAnchor,mode]);
  const course=calendar?courseScope:null;
  const from=course?course.from:range?(range.from<'2000-01-01'?'2000-01-01':range.from):null,to=course?course.to:range?(range.to>'2099-12-31'?'2099-12-31':range.to):null;
- const scopeKey=JSON.stringify([scope,tagScope]),[previousScope,setPreviousScope]=useState(scopeKey);
- if(scopeKey!==previousScope){setPreviousScope(scopeKey);setSearch('');setQ('');setPage(1);}
+ useScopeReset(scope,tagScope,()=>{setSearch('');setQ('');setPage(1);});
  useDebouncedQuery(active,search,q,setQ,setPage);
  const load=useCallback((signal:AbortSignal)=>plannerApi.list(kind,course?'':q,course?1:page,from&&to?{from,to}:undefined,signal,tagScope?null:scope,course?.filter,tagScope?scope:null),[kind,q,page,from,to,scope,course,tagScope]);
  const {rows,more,loading,listError,retaining}=useCollectionRead(active,JSON.stringify([kind,q,page,from,to,scope,course?.filter,tagScope]),refresh,setRefresh,load,detail);

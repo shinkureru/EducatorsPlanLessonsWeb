@@ -6,7 +6,7 @@ import type {LinkedCreate} from './components/LinkedCreate';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
 import CollectionState,{collectionFeedback} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
+import {useCollectionRead,useDraftGuard,useDebouncedQuery,useScopeReset} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
 import {useLinkedLessons} from './lib/useLinkedLessons';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
@@ -43,8 +43,7 @@ export default function ResourceLibrary({active,kind,notify,scope,tagScope,clear
  const [caps,setCaps]=useState<{key:string;upload:boolean;download:boolean}|null>(null);
  useEffect(()=>{let live=true;setCaps(null);if(import.meta.env.MODE!=='demo'&&capabilityKey)void attachmentCapabilities().then(c=>{if(live)setCaps({key:capabilityKey,upload:c.pptxUpload,download:c.pptxDownload});}).catch(()=>{});return()=>{live=false;};},[capabilityKey]);
  const pptxUpload=!!capabilityKey&&caps?.key===capabilityKey&&caps.upload,pptxDownload=!!capabilityKey&&caps?.key===capabilityKey&&caps.download;
- const scopeKey=JSON.stringify([scope,tagScope]),[previousScope,setPreviousScope]=useState(scopeKey);
- if(scopeKey!==previousScope){setPreviousScope(scopeKey);setSearch('');setQ('');setFav(false);setPage(1);}
+ useScopeReset(scope,tagScope,()=>{setSearch('');setQ('');setFav(false);setPage(1);});
  useDebouncedQuery(active,search,q,setQ,setPage);
  // 簡報庫只查精確「簡報」標籤，與教材庫使用相同紀錄及權限。
  const load=useCallback((signal:AbortSignal)=>resourceApi.list(kind,q,fav,page,signal,tagScope?null:scope,presentation?PRESENTATION_TAG:tagScope?scope:null),[kind,q,fav,page,scope,tagScope,presentation]);

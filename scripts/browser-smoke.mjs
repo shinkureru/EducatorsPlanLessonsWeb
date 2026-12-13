@@ -982,6 +982,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] option')).some(o=>o.value==='idea')"),false);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
   await selectLinked('material');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('關聯捷徑測試material')"));
+  assert.equal(await ev("(()=>{const b=Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).find(b=>b.textContent.includes('關聯捷徑測試material'));return !!b&&!b.parentElement.querySelector('a.external-link')})()"),true,'沒有網址的教材保留原紀錄入口');
   await selectLinked('worksheet');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('關聯捷徑測試worksheet')"));
   await selectLinked('calendar');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('關聯捷徑測試課程')"));
   await selectLinked('film');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
@@ -991,7 +992,15 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await textButton('返回備課',lessonAssets);await until(()=>visible(lessonAssets+' [aria-label="搜尋課程素材"]'));
   assert.equal(await ev("document.querySelector('main [data-linked-assets] [aria-label=課程關聯類型]').value"),'material');
   assert.equal(await visible(lessonAssets+' a.external-link'),false);
-  console.log('PPT_CLASSROOM_MODE passed: exact presentation ID, source link safety, linked material/worksheet/calendar/film-empty, no prep controls, return and four widths');
+  // 同帳號另一課程的原影片沒有 URL，仍能從上課清單開啟原紀錄。
+  await textButton('返回清單','main .lesson-library .reader-toolbar');await until(()=>visible('main .lesson-list'));
+  await click('main .lesson-list [data-record-id="00000000-0000-4000-8000-000000000101"]');await until(()=>visible(lessonAssets+' summary'));
+  await click(lessonAssets+' summary');await textButton('上課模式',lessonAssets);await selectLinked('film');
+  await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000202"]'));
+  assert.equal(await visible(lessonAssets+' a.external-link'),false);
+  await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000202"]');await until(()=>ev("document.querySelector('main').dataset.route==='/films'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('無聲分鏡'))"));
+  await textButton('返回原課程');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000202"]'));
+  console.log('PPT_CLASSROOM_MODE passed: exact presentation ID, source link safety, linked material/worksheet/calendar/film, empty and no-source fallback, no prep controls, return and four widths');
 
 
 

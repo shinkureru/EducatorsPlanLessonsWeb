@@ -4,19 +4,18 @@ import CategoryScope from './components/CategoryScope';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
 import CollectionState,{collectionFeedback} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
-import {useCollectionRead,useDraftGuard} from './lib/useCollectionRead';
+import {useCollectionRead,useDraftGuard,useScopeReset} from './lib/useCollectionRead';
 import {lockedOperation,describeDocumentError as describe} from './lib/lockedOperation';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {BookOpen,Plus,Search,RefreshCw,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {PendingStatus,ReaderLoading,EditorLoading} from './LoadingFeedback';
 import {useConfirm,discard,deletion} from './Confirmation';
-import ReadDocument from './ReadDocument';
+import ReadDocument,{SourceLink} from './ReadDocument';
 import {DocumentMenu} from './DocumentActions';
 import {demo,lessonApi} from './lessonApi';
 import type {Draft,Filters,Summary} from './lessonApi';
 import {applyLessonFilters} from './lib/listFilters.mjs';
-import {safeLink} from './lib/policy.mjs';
 import {PRESENTATION_TAG,splitTags} from './lib/tags.mjs';
 import type {LinkedCreate} from './components/LinkedCreate';
 import type {ResourceSummary} from './resourceApi';
@@ -43,7 +42,7 @@ function LessonAssets({id,active,initialOpen,onOpen}:{id:string;active:boolean;i
  const {rows,more,loading,listError}=useCollectionRead<ResourceSummary|EntrySummary>(active&&expanded,JSON.stringify([related,kind,page,q,classroom]),refresh,setRefresh,load,describe);
  return <details className="reader-attachments" data-linked-assets="" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>{classroom?'課程工作空間｜上課模式':'課程工作空間｜關聯簡報與教材'}</summary>{expanded&&<>
  <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(String(new FormData(e.currentTarget).get('q')||'').trim());setPage(1);}}><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}>{Object.entries(assetKinds).filter(([key])=>classroom?key!=='idea':key!=='presentation').map(([key,[,,name]])=><option key={key} value={key}>{classroom&&key==='material'?'教材與講義':name}</option>)}</select><button type="button" className="secondary" aria-pressed={classroom} onClick={toggleClassroom}>{classroom?'返回備課':'上課模式'}</button>{!classroom&&<><button type="button" className="secondary" aria-pressed={all} onClick={()=>{setAll(v=>!v);setPage(1);}}>{all?'全部素材（查閱）':'已關聯素材'}</button>{!all&&<><button type="button" className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button type="button" className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</>}<input name="q" aria-label="搜尋課程素材" maxLength={80} placeholder="搜尋素材…" defaultValue={q}/><button className="secondary" type="submit">搜尋素材</button></>}</form>
- {collectionFeedback(loading,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=kind==='presentation'||kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG),url=classroom&&'url' in r?safeLink(r.url||''):'';return <div key={r.id} className="lesson-filters"><CollectionRow id={r.id} open={record=>onOpen(presentation?'/presentations':path,all?undefined:id,record)} title={r.title_md} detail={(presentation?'簡報':label)+' · '+('scheduled_date' in r&&r.scheduled_date?r.scheduled_date:r.category_md||'未分類')}/>{url&&<a className="secondary external-link" href={url} target="_blank" rel="noopener noreferrer nofollow">開啟原始來源</a>}</div>;})}</div>:<p className="small-note">{all||q?'沒有符合的素材。':'尚無關聯內容，可新增或在原資料庫設定關聯。'}</p>)}
+ {collectionFeedback(loading,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=kind==='presentation'||kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG),url=classroom&&'url' in r?r.url:undefined;return <div key={r.id} className="lesson-filters"><CollectionRow id={r.id} open={record=>onOpen(presentation?'/presentations':path,all?undefined:id,record)} title={r.title_md} detail={(presentation?'簡報':label)+' · '+('scheduled_date' in r&&r.scheduled_date?r.scheduled_date:r.category_md||'未分類')}/><SourceLink url={url}/></div>;})}</div>:<p className="small-note">{all||q?'沒有符合的素材。':'尚無關聯內容，可新增或在原資料庫設定關聯。'}</p>)}
  {(page>1||more)&&<CollectionPagination page={page} busy={loading} more={more} previous={()=>setPage(p=>p-1)} next={()=>setPage(p=>p+1)}/>}</>}</details>;
 }
 // 教案庫集中管理草稿、版本、確認視窗與閱讀導覽。
@@ -55,8 +54,7 @@ export default function LessonLibrary({active,notify,scope,tagScope,clearScope,c
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
  const lock=useRef(false),[refresh,setRefresh]=useState(0);
  // 分析頁帶入的分類或標籤改變時重設本地搜尋與頁碼。
- const scopeKey=JSON.stringify([scope,tagScope]),[previousScope,setPreviousScope]=useState(scopeKey);
- if(scopeKey!==previousScope){setPreviousScope(scopeKey);setSearch('');setCategory('');setTag('');setFilters(emptyFilters);}
+ useScopeReset(scope,tagScope,()=>{setSearch('');setCategory('');setTag('');setFilters(emptyFilters);});
  useEffect(()=>{if(!active)return;const t=setTimeout(()=>setFilters(f=>applyLessonFilters(f,search,category,tag)),350);return()=>clearTimeout(t);},[active,search,category,tag]);
  const load=useCallback((signal:AbortSignal)=>lessonApi.list(filters,signal,tagScope?null:scope,tagScope?scope:null),[filters,scope,tagScope]);
  const {rows,more,loading:listBusy,listError,retaining}=useCollectionRead(active,JSON.stringify([filters,scope,tagScope]),refresh,setRefresh,load,describe);

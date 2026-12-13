@@ -27,3 +27,6 @@ export function useDraftGuard(dirty:boolean){
 export function useDebouncedQuery(active:boolean,input:string,query:string,setQuery:Dispatch<SetStateAction<string>>,setPage:Dispatch<SetStateAction<number>>){
  useEffect(()=>{if(!active||input.trim()===query)return;const t=setTimeout(()=>{setQuery(input.trim());setPage(1);},350);return()=>clearTimeout(t);},[active,input,query,setQuery,setPage]);
 }
+
+// 分析頁分類或標籤範圍改變時，同步重置各庫自己的搜尋條件，避免先以舊篩選送出查詢。
+export function useScopeReset(scope:string|null,tagScope:boolean,reset:()=>void){const key=JSON.stringify([scope,tagScope]),[previous,setPrevious]=useState(key);if(key!==previous){setPrevious(key);reset();}}

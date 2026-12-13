@@ -3,6 +3,7 @@
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
 ## 0.10.29 候選（#104 P2a；尚未合併）
+- 6adeb1e：PPTX49064514144/job150923563395 成功；Verify49064514164/job150923563674 的 187/187、audit0、PPT_PREPARATION_REUSE、PPT_COURSE_WORKSPACE 與原 Aurora max333/283/250ms、p95皆50ms 通過；Production/Demo/Staging lazy106218/104916/110170、total205157/203445/209268 B，Staging 超原110000 B gate 170 B，後續 Staging smoke 未執行。修正採用既有 CollectionRow 與 collectionFeedback、整合搜尋表單、精簡重複清單分支/待處理捷徑；保留所有功能、驗收及安全 gate，不搬移至入口規避容量。待修正 SHA 雙 CI。
 - 2026-12-13｜#104 P2a：課程工作空間新增影片、靈感／提示詞類型及已關聯／全部素材查閱切換、關鍵字搜尋；按需分頁、開啟原紀錄，既有關聯不變，不複製或自動改綁其他課程的教材。從工作空間新增關聯靈感與影片草稿；靈感文件使用可選 Markdown 備課清單，沿用原提示詞複製與 MD 匯出。沒有多對多資料表、AI API、PPTX 編輯、部署或新依賴。此批不提供永久多課程同一資產關聯；若教師實測需要，再設計安全與 ZIP 契約。候選 v0.10.29，待同 SHA 雙 CI、原容量及人工 Merge。
 
 ## 0.10.28（#104 P1；已合併並發布公開 Demo）

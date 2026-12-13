@@ -9,5 +9,5 @@ export function useLinkedCreate(active:boolean,request:LinkedCreate|null,blocked
 }
 // 有草稿或忙碌時顯示待處理捷徑，由使用者決定是否繼續。
 export function LinkedCreatePending({request,blocked,start,clear}:{request:LinkedCreate;blocked:boolean;start:()=>void;clear:()=>void}){
- return <div className="section-heading linked-create-pending"><span>{request.resourceId?'尚有關聯資產待開啟':'尚有關聯內容待建立'}</span><button type="button" className="secondary" disabled={blocked} onClick={start}>{request.resourceId?'開啟關聯資產':'建立關聯'+(request.path==='/resources'?'教材':request.path==='/presentations'?'簡報':request.path==='/calendar'?'課程':request.path==='/ideas'?'靈感／提示詞':request.path==='/films'?'影片':'學習單')}</button><button type="button" className="secondary" onClick={clear}>取消捷徑</button></div>;
+ return <div className="section-heading linked-create-pending"><span>{request.resourceId?'尚有關聯資產待開啟':'尚有關聯內容待建立'}</span><button type="button" className="secondary" disabled={blocked} onClick={start}>{request.resourceId?'開啟關聯資產':'建立關聯內容'}</button><button type="button" className="secondary" onClick={clear}>取消捷徑</button></div>;
 }

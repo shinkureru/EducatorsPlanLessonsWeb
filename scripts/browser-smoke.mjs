@@ -874,15 +874,15 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await route('/presentations');await until(()=>ev("Array.from(document.querySelectorAll('main [data-presentation-assets] .lesson-row')).some(e=>e.getClientRects().length&&e.textContent.includes('簡報資產回歸測試'))"));
   // 由教案直接反查同一筆簡報及教材，驗證精確關聯、跨頁導覽與四種尺寸。
   const lessonAssets='main [data-linked-assets]';
-  const openLinkedLesson=async()=>{await route('/lessons');await click('main .lesson-list [data-record-id="'+linkedId+'"]');await until(()=>visible(lessonAssets+' summary'));assert.equal(await ev("document.querySelector('main [data-linked-assets]').open"),false);await click(lessonAssets+' summary');await until(()=>visible(lessonAssets+' [data-asset-id="'+assetId+'"]'));};
+  const openLinkedLesson=async()=>{await route('/lessons');await click('main .lesson-list [data-record-id="'+linkedId+'"]');await until(()=>visible(lessonAssets+' summary'));assert.equal(await ev("document.querySelector('main [data-linked-assets]').open"),false);await click(lessonAssets+' summary');await until(()=>visible(lessonAssets+' [data-record-id="'+assetId+'"]'));};
   await openLinkedLesson();
   assert.equal(await ev("document.querySelector('main [data-linked-assets]').textContent.includes('閱讀角提案')"),false,'不同教案的教材不得混入');
-  await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
+  await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-  await click(lessonAssets+' [data-asset-id="'+assetId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'"));
+  await click(lessonAssets+' [data-record-id="'+assetId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'"));
   await until(()=>ev("document.querySelector('main [data-presentation-assets] .reader-panel .reader-title')?.textContent.includes('簡報資產回歸測試')"));
-  await openLinkedLesson();await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
-  await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).find(b=>b.textContent.includes('關聯捷徑測試material')).click()");
+  await openLinkedLesson();await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
+  await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).find(b=>b.textContent.includes('關聯捷徑測試material')).click()");
   await until(()=>ev("document.querySelector('main').dataset.route==='/resources'"));
   await until(()=>ev("Array.from(document.querySelectorAll('main .reader-panel .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('關聯捷徑測試material'))"));
   // 目標庫有未儲存的新草稿時，反查捷徑必須保留草稿；取消後只顯示待處理入口，不可自動重播。
@@ -893,8 +893,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await ev("location.hash='#/lessons'");await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'&&!document.querySelector('dialog.edit-dialog[open]')"));
   await until(()=>visible('main .lesson-list [data-record-id="'+linkedId+'"]'));
   await click('main .lesson-list [data-record-id="'+linkedId+'"]');await until(()=>visible(lessonAssets+' summary'));await click(lessonAssets+' summary');
-  await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
-  await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-asset-id]')).find(b=>b.textContent.includes('關聯捷徑測試material')).click()");
+  await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).some(b=>b.textContent.includes('關聯捷徑測試material'))"));
+  await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).find(b=>b.textContent.includes('關聯捷徑測試material')).click()");
   await until(()=>ev("document.querySelector('main').dataset.route==='/resources'&&document.querySelector('dialog.edit-dialog[open] textarea[aria-label=教材標題]')?.value==='保留中的關聯資產草稿'"));
   await textButton('取消編輯','dialog.edit-dialog[open]');await confirmChoice(false);
   assert.equal(await ev("document.querySelector('dialog.edit-dialog[open] textarea[aria-label=教材標題]')?.value"),'保留中的關聯資產草稿');
@@ -909,10 +909,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   const selectLinked=kind=>ev(`(()=>{const s=document.querySelector('main [aria-label="課程關聯類型"]');s.value=${JSON.stringify(kind)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   for(const [kind,path,title] of [['worksheet','/worksheets','關聯捷徑測試worksheet'],['calendar','/calendar','關聯捷徑測試課程']]){
    await openLinkedLesson();await selectLinked(kind);
-   await until(()=>ev(`Array.from(document.querySelectorAll('main [data-linked-assets] [data-asset-id]')).some(b=>b.textContent.includes(${JSON.stringify(title)}))`));
-   const matches=await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-asset-id]')).map(b=>b.textContent)");
+   await until(()=>ev(`Array.from(document.querySelectorAll('main [data-linked-assets] [data-record-id]')).some(b=>b.textContent.includes(${JSON.stringify(title)}))`));
+   const matches=await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-record-id]')).map(b=>b.textContent)");
    assert.equal(matches.length,1,'只顯示精確關聯的規劃文件');
-   await click(lessonAssets+' [data-asset-id]');await until(()=>ev(`document.querySelector('main').dataset.route===${JSON.stringify(path)}&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes(${JSON.stringify(title)}))`));
+   await click(lessonAssets+' [data-record-id]');await until(()=>ev(`document.querySelector('main').dataset.route===${JSON.stringify(path)}&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes(${JSON.stringify(title)}))`));
   }
   await route('/lessons');await until(()=>visible('main .lesson-list'));await textButton('快速建立課程');
   await until(()=>visible('dialog[open] textarea[aria-label="教案標題"]'));
@@ -928,15 +928,15 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   const openQuick=async()=>{await route('/lessons');await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-list [data-record-id]')).some(b=>b.getClientRects().length&&b.textContent.includes('P1 赤壁賦快速課程'))"));await ev("Array.from(document.querySelectorAll('main .lesson-list [data-record-id]')).find(b=>b.getClientRects().length&&b.textContent.includes('P1 赤壁賦快速課程')).click()");await until(()=>visible(lessonAssets+' [aria-label="課程關聯類型"]'));};
   const searchAsset=async(q)=>{await ev(`(()=>{const e=document.querySelector('main [aria-label="搜尋課程素材"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(q)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);await textButton('搜尋素材',lessonAssets);};
   await openQuick();await textButton('已關聯素材',lessonAssets);await searchAsset('閱讀角提案');
-  await until(()=>visible(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000201"]'));
+  await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
   await searchAsset('no-reuse-zz-106');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('沒有符合的素材')"));
-  await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000201"]'));
-  await click(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000201"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&document.querySelector('main [data-presentation-assets] .reader-title')?.textContent.includes('閱讀角提案')"));
+  await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
+  await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&document.querySelector('main [data-presentation-assets] .reader-title')?.textContent.includes('閱讀角提案')"));
   await openQuick();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
   await selectLinked('idea');await textButton('已關聯素材',lessonAssets);
-  await searchAsset('多觀點閱讀提問');await until(()=>visible(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000304"]'));
+  await searchAsset('多觀點閱讀提問');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000304"]'));
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-  await click(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000304"]');await until(()=>ev("document.querySelector('main').dataset.route==='/ideas'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('多觀點閱讀提問'))"));
+  await click(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000304"]');await until(()=>ev("document.querySelector('main').dataset.route==='/ideas'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('多觀點閱讀提問'))"));
   // 以合成剪貼簿接收器核對複製文字，不要求真實裝置剪貼簿權限。
   await ev("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__p2Clipboard=text}}})");
   await textButton('複製內容至 GPT');await until(()=>ev("window.__p2Clipboard?.includes('你是高中國語文備課助理')"));
@@ -947,7 +947,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await setText('dialog[open] textarea[aria-label="靈感／提示詞標題"]','P2 赤壁賦備課清單');
   await textButton('儲存','dialog[open]');await until(()=>ev("!document.querySelector('dialog[open]')"));
   await openQuick();await selectLinked('idea');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
-  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-asset-id]')).length"),1);
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-record-id]')).length"),1);
   console.log('PPT_PREPARATION_REUSE passed: cross-course original read, search/no-result, prompt copy adapter, linked preparation checklist, four widths');
 
 

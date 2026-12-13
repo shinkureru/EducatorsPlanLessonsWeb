@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react';
 // 有 ID 時開啟原資產；跨課程查閱不帶 lessonId，不改綁；新增仍需關聯教案。
-export type LinkedCreate={path:'/resources'|'/worksheets'|'/presentations'|'/calendar'|'/ideas'|'/films';lessonId:string|undefined;resourceId?:string};
+export type LinkedCreate={path:'/resources'|'/worksheets'|'/presentations'|'/calendar'|'/ideas'|'/films'|'/reflection';lessonId:string|undefined;resourceId?:string};
 // 每個導覽請求只處理一次，避免重複新增草稿。
 export function useLinkedCreate(active:boolean,request:LinkedCreate|null,blocked:boolean,start:()=>void,notify:(s:string,kind:'info')=>void){
  const handled=useRef<LinkedCreate|null>(null);

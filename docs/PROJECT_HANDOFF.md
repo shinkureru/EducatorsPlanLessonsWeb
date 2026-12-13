@@ -1,6 +1,6 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-13｜v0.10.30 已發布｜#104 P3a v0.10.31 候選
+更新：2026-12-13｜v0.10.31 已發布｜#104 P4 v0.10.32 候選
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -756,3 +756,8 @@ P3a 不新增資料表、播放器、外部平台 OAuth 或自動播放；P4 尚
 
 ### P3a 第三次必要容量修正
 09f9788：PPTX49089013015/job151001028813 成功；Verify49089013013/job151001028999 的187/187、audit0、PPT_CLASSROOM_MODE、P1/P2、PROJECTION_READER、DEMO_ATTACHMENT、READER_DENSITY（六尺寸）、草稿及 Aurora max250/233/233ms、p95皆50ms 通過。Production/Demo/Staging lazy106119/104798/110075、total205178/203466/209276 B；較794ff9a lazy減80/83/66 B，Staging仍超原110000 B 75 B，後續 Staging smoke 未執行。保留已驗 ReaderFrame/ReaderStatus，第三次必要整合三庫編輯外框及既有版本操作，維持原欄位、浮窗、附件、日期、確認、狀態、DOM與操作順序；不改安全、容量或原測試。待最新 SHA 雙 CI。
+
+## #104 P3 最終發布與 P4 接續
+2026-12-13｜#108 3ff87a7 Verify49089467676/job151002449416、PPTX49089467689/job151002449419 雙綠，187/23/5/4/4、audit0；PPT_CLASSROOM_MODE、PROJECTION_READER、DEMO_ATTACHMENT、READER_DENSITY、EditorFrame 回歸通過。人工合併 main 45d209f，Verify49094673313/job151018828258、Pages49094673314/build151018828559/deploy151019504278 成功；main max267/267/283、p95 83/67/67，Pages max283/283/283、p95 67/83/67ms。三環境 lazy105958/104666/109896、total205008/203338/209102 B，Staging JS餘104 B、CSS餘115 B，原 gate 不變。P3 已發布 Demo，#95 保持 open，真實教師/雲端/外部平台未測。
+2026-12-13｜#104 P4：課程工作空間備課模式增加教學反思類型，沿用 Planner reflection 的原 ID、lesson_id、revision、欄位及下次調整正文模板；可建立、查閱、搜尋跨課歷史反思或教材，原紀錄不複製/改綁。授課安排列顯示原 calendar.status（待處理／已完成），開啟原排課編輯狀態並儲存，返回原課程更新摘要；不新增教案全域完成狀態或反思到單一排課的關聯，避免將一次排課完成誤認為全部課程完成。上課模式不顯示反思，返回備課後可使用。重用 ReaderFrame、EditorFrame、既有草稿/版本/權限；無新 schema、API、依賴或遠端部署。候選 v0.10.32，待雙 CI、原容量及人工 Merge。
+P4 完成後優先收斂至 P5 教師試走及 #100 G1–G7；不再增加非必要功能。

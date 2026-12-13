@@ -992,6 +992,37 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await textButton('返回備課',lessonAssets);await until(()=>visible(lessonAssets+' [aria-label="搜尋課程素材"]'));
   assert.equal(await ev("document.querySelector('main [data-linked-assets] [aria-label=課程關聯類型]').value"),'material');
   assert.equal(await visible(lessonAssets+' a.external-link'),false);
+  // P4：以既有排課完成狀態及反思文件串接課後流程，原紀錄不複製。
+  await selectLinked('calendar');await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).some(b=>b.textContent.includes('關聯捷徑測試課程')&&b.textContent.includes('待處理'))"));
+  const calendarId=await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).find(b=>b.textContent.includes('關聯捷徑測試課程')).dataset.recordId");
+  await click(lessonAssets+' [data-record-id="'+calendarId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/calendar'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('關聯捷徑測試課程'))"));
+  await textButton('編輯課程');await until(()=>visible('dialog[open] .editor-meta summary'));await click('dialog[open] .editor-meta summary');
+  await until(()=>ev("Array.from(document.querySelectorAll('dialog[open] select')).some(s=>Array.from(s.options).some(o=>o.value==='done')&&s.getClientRects().length)"));
+  await ev("(()=>{const s=Array.from(document.querySelectorAll('dialog[open] select')).find(s=>Array.from(s.options).some(o=>o.value==='done'));s.value='done';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await textButton('儲存','dialog[open]');await until(()=>ev("!document.querySelector('dialog[open]')"));
+  await textButton('返回原課程');await until(()=>ev(`Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).some(b=>b.getClientRects().length&&b.dataset.recordId===${JSON.stringify(calendarId)}&&b.textContent.includes('已完成'))`));
+  await selectLinked('reflection');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
+  await textButton('新增關聯教學反思',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="教學反思標題"]'));
+  assert.equal(await ev("document.querySelector('dialog[open] textarea[aria-label=教學反思內容]').value.includes('下次調整')"),true);
+  await setText('dialog[open] textarea[aria-label="教學反思標題"]','P4 赤壁賦課後反思');
+  await setText('dialog[open] textarea[aria-label="教學反思內容"]','## 下次調整\n- [ ] 增加分組討論');
+  await textButton('儲存','dialog[open]');await until(()=>ev("!document.querySelector('dialog[open]')"));
+  await textButton('返回原課程');await until(()=>ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).some(b=>b.getClientRects().length&&b.textContent.includes('P4 赤壁賦課後反思'))"));
+  const reflectionId=await ev("document.querySelector('main [data-linked-assets] button[data-record-id]').dataset.recordId");
+  await click(lessonAssets+' [data-record-id="'+reflectionId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/reflection'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('P4 赤壁賦課後反思'))"));
+  await until(()=>ev("Array.from(document.querySelectorAll('main .reader-body')).some(e=>e.getClientRects().length&&e.textContent.includes('增加分組討論'))"));
+  await textButton('返回原課程');await until(()=>visible(lessonAssets+' [data-record-id="'+reflectionId+'"]'));
+  await textButton('新增關聯教學反思',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="教學反思標題"]'));await textButton('取消編輯','dialog[open]');await confirmChoice();
+  await textButton('返回原課程');await until(()=>visible(lessonAssets+' [data-record-id="'+reflectionId+'"]'));
+  assert.equal(await ev("document.querySelectorAll('main [data-linked-assets] button[data-record-id]').length"),1);
+  await textButton('已關聯素材',lessonAssets);await searchAsset('課後反思');await until(()=>visible(lessonAssets+' [data-record-id="'+reflectionId+'"]'));
+  await searchAsset('P4 不存在的反思');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('沒有符合的素材')"));
+  await selectLinked('material');await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-record-id="00000000-0000-4000-8000-000000000201"]'));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  await textButton('上課模式',lessonAssets);await until(()=>visible(lessonAssets+' [data-record-id="'+assetId+'"]'));
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] option')).some(o=>o.value==='reflection')"),false);
+  await textButton('返回備課',lessonAssets);
+  console.log('PPT_COURSE_REFLECTION passed: original calendar completion, linked reflection save/read/cancel, next preparation body, history search, classroom isolation and four widths');
   // 同帳號另一課程的原影片沒有 URL，仍能從上課清單開啟原紀錄。
   await textButton('返回清單','main .lesson-library .reader-toolbar');await until(()=>visible('main .lesson-list'));
   await click('main .lesson-list [data-record-id="00000000-0000-4000-8000-000000000101"]');await until(()=>visible(lessonAssets+' summary'));

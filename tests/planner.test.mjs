@@ -36,3 +36,24 @@ test('lesson workspace planner query isolates exact lesson, kind and owner with 
  assert.equal((await (await call(db,'?kind=worksheet&lessonId='+lesson,'GET')).json()).items.length,1);
  for(const q of ['?kind=calendar&lessonId=bad',query+'&from=2026-12-01&to=2026-12-02',query+'&coverage=total'])assert.equal((await call(db,q,'GET')).status,400);
 });
+
+// 課後沿用原排課版本與教案反思關聯，不將完成狀態擴散至其他排課或教案。
+test('course completion and reflection reuse retain original ids and owner-scoped lesson summaries',async()=>{
+ const {db,sql}=setup();const other='00000000-0000-4000-8000-000000000009',reflection='00000000-0000-4000-8000-000000000011',foreign='00000000-0000-4000-8000-000000000012';
+ for(const [key,owner] of [[lesson,'a'],[other,'b']])sql.prepare('INSERT INTO lessons(id,owner_id) VALUES(?,?)').run(key,owner);
+ for(const key of [id,id2])assert.equal((await call(db,'','POST',{...data,id:key,lesson_id:lesson})).status,201);
+ assert.equal((await call(db,'/'+id,'PUT',{...update(),lesson_id:lesson,status:'done'})).status,200);
+ assert.equal((await call(db,'/'+id,'PUT',{...update(),lesson_id:lesson,status:'planned'})).status,409);
+ const rows=(await (await call(db,'?kind=calendar&lessonId='+lesson,'GET')).json()).items;
+ assert.equal(rows.find(r=>r.id===id).status,'done');assert.equal(rows.find(r=>r.id===id2).status,'planned');
+ const draft={...data,id:reflection,kind:'reflection',title_md:'課後反思',body_md:'## 下次調整\n增加分組討論',scheduled_date:null,start_time:null,end_time:null,lesson_id:lesson};
+ assert.equal((await call(db,'','POST',draft)).status,201);
+ assert.equal((await call(db,'','POST',{...draft,id:foreign,lesson_id:other})).status,404);
+ assert.equal((await call(db,'','POST',{...draft,id:foreign,lesson_id:other},'b')).status,201);
+ const q='?kind=reflection&lessonId='+lesson;
+ const list=(await (await call(db,q,'GET')).json()).items;assert.deepEqual(list.map(r=>r.id),[reflection]);assert.ok(!('body_md' in list[0]));
+ assert.equal((await (await call(db,q,'GET',undefined,'b')).json()).items.length,0);
+ assert.equal((await (await call(db,'?kind=reflection&q='+encodeURIComponent('分組討論'),'GET')).json()).items[0].id,reflection);
+ assert.equal((await (await call(db,'/'+reflection,'GET')).json()).entry.lesson_id,lesson);
+ assert.equal((await call(db,'/'+reflection,'GET',undefined,'b')).status,404);
+});

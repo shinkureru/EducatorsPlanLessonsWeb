@@ -970,6 +970,29 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   console.log('PPT_PREPARATION_RETURN passed: source reader, query/type/scope, original resource and prompt, save/cancel linked drafts, ordinary navigation reset, four widths');
   assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-record-id]')).length"),1);
   console.log('PPT_PREPARATION_REUSE passed: cross-course original read, search/no-result, prompt copy adapter, linked preparation checklist, four widths');
+  // P3a：由教案進入唯讀上課清單；精確簡報、直接 HTTPS 來源及無來源回退原紀錄。
+  await route('/resources');await openLinkedLesson();await textButton('上課模式',lessonAssets);
+  await until(()=>visible(lessonAssets+' a.external-link'));
+  assert.equal(await ev("document.querySelector('main [data-linked-assets] [aria-label=課程關聯類型]').value"),'presentation');
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button[data-record-id]')).length"),1);
+  assert.equal(await ev(`document.querySelector('main [data-linked-assets] button[data-record-id]').dataset.recordId===${JSON.stringify(assetId)}`),true);
+  assert.equal(await ev("(()=>{const a=document.querySelector('main [data-linked-assets] a.external-link');return a.href==='https://example.com/slides'&&a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer')})()"),true);
+  assert.equal(await visible(lessonAssets+' [aria-label="搜尋課程素材"]'),false);
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] button')).some(b=>b.textContent.includes('新增關聯')||b.textContent.includes('全部素材'))"),false);
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] option')).some(o=>o.value==='idea')"),false);
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  await selectLinked('material');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('關聯捷徑測試material')"));
+  await selectLinked('worksheet');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('關聯捷徑測試worksheet')"));
+  await selectLinked('calendar');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('關聯捷徑測試課程')"));
+  await selectLinked('film');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
+  await selectLinked('presentation');await until(()=>visible(lessonAssets+' [data-record-id="'+assetId+'"]'));
+  await click(lessonAssets+' [data-record-id="'+assetId+'"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&Array.from(document.querySelectorAll('main [data-presentation-assets] .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('簡報資產回歸測試'))"));
+  await textButton('返回原課程');await until(()=>visible(lessonAssets+' a.external-link'));
+  await textButton('返回備課',lessonAssets);await until(()=>visible(lessonAssets+' [aria-label="搜尋課程素材"]'));
+  assert.equal(await ev("document.querySelector('main [data-linked-assets] [aria-label=課程關聯類型]').value"),'material');
+  assert.equal(await visible(lessonAssets+' a.external-link'),false);
+  console.log('PPT_CLASSROOM_MODE passed: exact presentation ID, source link safety, linked material/worksheet/calendar/film-empty, no prep controls, return and four widths');
+
 
 
   await route('/presentations');

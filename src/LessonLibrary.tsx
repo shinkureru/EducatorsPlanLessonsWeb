@@ -16,6 +16,7 @@ import {DocumentMenu} from './DocumentActions';
 import {demo,lessonApi} from './lessonApi';
 import type {Draft,Filters,Summary} from './lessonApi';
 import {applyLessonFilters} from './lib/listFilters.mjs';
+import {safeLink} from './lib/policy.mjs';
 import {PRESENTATION_TAG,splitTags} from './lib/tags.mjs';
 import type {LinkedCreate} from './components/LinkedCreate';
 import type {ResourceSummary} from './resourceApi';
@@ -25,22 +26,24 @@ const emptyFilters:Filters={q:'',category:'',tag:'',page:1};
 // 新教案使用預設 Markdown 結構；revision 0 代表尚未儲存。
 const blank=():Draft=>({id:crypto.randomUUID(),title_md:'',body_md:'## 教學目標\n\n## 教材準備\n\n## 課堂流程\n\n## 成果檢核\n\n## 課後反思',category_md:'',tags_md:'',revision:0});
 // 課程工作空間沿用既有關聯，依選定類型按需查詢，不建立第二份資料或預載其他庫。
-const assetKinds={material:['/resources','教材','簡報與教材'],worksheet:['/worksheets','學習單','學習單'],calendar:['/calendar','課程','授課安排'],film:['/films','影片','影片與作文'],idea:['/ideas','靈感／提示詞','靈感／提示詞']} as const;
+const assetKinds={presentation:['/presentations','簡報','簡報'],material:['/resources','教材','簡報與教材'],worksheet:['/worksheets','學習單','學習單'],calendar:['/calendar','課程','授課安排'],film:['/films','影片','影片與作文'],idea:['/ideas','靈感／提示詞','靈感／提示詞']} as const;
 function LessonAssets({id,active,initialOpen,onOpen}:{id:string;active:boolean;initialOpen:boolean;onOpen:(path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>void}){
  const [expanded,setExpanded]=useState(initialOpen),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
- const [kind,setKind]=useState<keyof typeof assetKinds>('material'),[all,setAll]=useState(false),[q,setQ]=useState('');
+ const [kind,setKind]=useState<keyof typeof assetKinds>('material'),[all,setAll]=useState(false),[q,setQ]=useState(''),[classroom,setClassroom]=useState(false);
+ // 上課模式僅查本課程的授課資產，切回備課時恢復預設清單，不儲存介面狀態。
+ function toggleClassroom(){setClassroom(!classroom);setKind(classroom?'material':'presentation');setAll(false);setQ('');setPage(1);}
  const [path,label]=assetKinds[kind];
  // 全部素材只供查閱，不會搬移舊關聯；新增草稿只在目前課程範圍。
  const related=all?null:id;
  // 共用清單列與載入回饋；只讀分頁摘要，收合、切換或離頁時取消舊請求。
  const load=useCallback(async(signal:AbortSignal)=>{
-  if(kind==='material'||kind==='film'){const {resourceApi}=await import('./resourceApi');signal.throwIfAborted();return resourceApi.list(kind,q,false,page,signal,null,null,related);}
+  if(kind==='material'||kind==='film'||kind==='presentation'){const {resourceApi}=await import('./resourceApi');signal.throwIfAborted();return resourceApi.list(kind==='film'?'film':'material',q,false,page,signal,null,kind==='presentation'?PRESENTATION_TAG:null,related,classroom);}
   const {plannerApi}=await import('./plannerApi');signal.throwIfAborted();return plannerApi.list(kind,q,page,undefined,signal,null,undefined,null,related);
- },[related,page,kind,q]);
- const {rows,more,loading,listError}=useCollectionRead<ResourceSummary|EntrySummary>(active&&expanded,JSON.stringify([related,kind,page,q]),refresh,setRefresh,load,describe);
- return <details className="reader-attachments" data-linked-assets="" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>課程工作空間｜關聯簡報與教材</summary>{expanded&&<>
- <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(String(new FormData(e.currentTarget).get('q')||'').trim());setPage(1);}}><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}>{Object.entries(assetKinds).map(([key,[,,name]])=><option key={key} value={key}>{name}</option>)}</select><button type="button" className="secondary" aria-pressed={all} onClick={()=>{setAll(v=>!v);setPage(1);}}>{all?'全部素材（查閱）':'已關聯素材'}</button>{!all&&<><button type="button" className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button type="button" className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</>}<input name="q" aria-label="搜尋課程素材" maxLength={80} placeholder="搜尋素材…" defaultValue={q}/><button className="secondary" type="submit">搜尋素材</button></form>
- {collectionFeedback(loading,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG);return <CollectionRow key={r.id} id={r.id} open={record=>onOpen(presentation?'/presentations':path,all?undefined:id,record)} title={r.title_md} detail={(presentation?'簡報':label)+' · '+('scheduled_date' in r&&r.scheduled_date?r.scheduled_date:r.category_md||'未分類')}/>;})}</div>:<p className="small-note">{all||q?'沒有符合的素材。':'尚無關聯內容，可新增或在原資料庫設定關聯。'}</p>)}
+ },[related,page,kind,q,classroom]);
+ const {rows,more,loading,listError}=useCollectionRead<ResourceSummary|EntrySummary>(active&&expanded,JSON.stringify([related,kind,page,q,classroom]),refresh,setRefresh,load,describe);
+ return <details className="reader-attachments" data-linked-assets="" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>{classroom?'課程工作空間｜上課模式':'課程工作空間｜關聯簡報與教材'}</summary>{expanded&&<>
+ <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(String(new FormData(e.currentTarget).get('q')||'').trim());setPage(1);}}><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}>{Object.entries(assetKinds).filter(([key])=>classroom?key!=='idea':key!=='presentation').map(([key,[,,name]])=><option key={key} value={key}>{classroom&&key==='material'?'教材與講義':name}</option>)}</select><button type="button" className="secondary" aria-pressed={classroom} onClick={toggleClassroom}>{classroom?'返回備課':'上課模式'}</button>{!classroom&&<><button type="button" className="secondary" aria-pressed={all} onClick={()=>{setAll(v=>!v);setPage(1);}}>{all?'全部素材（查閱）':'已關聯素材'}</button>{!all&&<><button type="button" className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button type="button" className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</>}<input name="q" aria-label="搜尋課程素材" maxLength={80} placeholder="搜尋素材…" defaultValue={q}/><button className="secondary" type="submit">搜尋素材</button></>}</form>
+ {collectionFeedback(loading,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=kind==='presentation'||kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG),url=classroom&&'url' in r?safeLink(r.url||''):'';return <div key={r.id} className="lesson-filters"><CollectionRow id={r.id} open={record=>onOpen(presentation?'/presentations':path,all?undefined:id,record)} title={r.title_md} detail={(presentation?'簡報':label)+' · '+('scheduled_date' in r&&r.scheduled_date?r.scheduled_date:r.category_md||'未分類')}/>{url&&<a className="secondary external-link" href={url} target="_blank" rel="noopener noreferrer nofollow">開啟原始來源</a>}</div>;})}</div>:<p className="small-note">{all||q?'沒有符合的素材。':'尚無關聯內容，可新增或在原資料庫設定關聯。'}</p>)}
  {(page>1||more)&&<CollectionPagination page={page} busy={loading} more={more} previous={()=>setPage(p=>p-1)} next={()=>setPage(p=>p+1)}/>}</>}</details>;
 }
 // 教案庫集中管理草稿、版本、確認視窗與閱讀導覽。

@@ -3,6 +3,7 @@
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
 ## 0.10.32 候選（#104 P4；尚未合併）
+- 324a9a4：PPTX49096518453/job151024679049 成功；Verify49096518468/job151024679492 的188/188、audit0、PPT_COURSE_REFLECTION、P1–P3、草稿、四尺寸與 Aurora max183/183/183ms、p95皆33ms 通過。Production/Demo/Staging lazy106040/104748/110003、total205093/203417/209214 B，Staging 超原110000 B 3 B，後續 Staging smoke 未執行。必要容量修正限定 LessonAssets：合併相同素材標籤、備課/上課選項一次產生，保留選項順序、顯示名稱、關聯與原功能，不改 Worker、CSS、安全或容量門檻，待同 SHA 雙 CI。
 - 2026-12-13｜#104 P4：課程工作空間備課模式增加教學反思類型，沿用 Planner reflection 的原 ID、lesson_id、revision、欄位及下次調整正文模板；可建立、查閱、搜尋跨課歷史反思或教材，原紀錄不複製/改綁。授課安排列顯示原 calendar.status（待處理／已完成），開啟原排課編輯狀態並儲存，返回原課程更新摘要；不新增教案全域完成狀態或反思到單一排課的關聯，避免將一次排課完成誤認為全部課程完成。上課模式不顯示反思，返回備課後可使用。重用 ReaderFrame、EditorFrame、既有草稿/版本/權限；無新 schema、API、依賴或遠端部署。候選 v0.10.32，待雙 CI、原容量及人工 Merge。
 
 ## 0.10.31（#104 P3a；已合併並發布公開 Demo）

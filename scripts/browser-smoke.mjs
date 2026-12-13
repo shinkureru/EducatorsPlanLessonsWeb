@@ -66,18 +66,23 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+prefix+'/',profile=mkdtempSync(join(tmpdir(),'lesson-chrome-'));
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let ws;let seq=0;const pending=new Map(),nativeDialogs=[];let traceEvents=null,traceComplete=false,traceLost=false;
+let ws;let seq=0;const pending=new Map(),nativeDialogs=[],fontNetwork=[];let traceEvents=null,traceComplete=false,traceLost=false;
 async function until(f,ms=25000){const start=Date.now();while(Date.now()-start<ms){const v=await f();if(v)return v;await wait(100);}throw Error('timed out waiting for browser condition');}
 try{
  const port=await until(()=>existsSync(join(profile,'DevToolsActivePort'))&&readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Tracing.dataCollected'){if(traceEvents)for(const x of m.params.value||[])if(x.ph==='X'&&/^(Paint|RasterTask|CompositeLayers|DrawFrame|Commit|UpdateLayerTree|Layout|PrePaint|AnimationFrame)$/.test(x.name))traceEvents.push({name:x.name,ts:x.ts,dur:x.dur,pid:x.pid,tid:x.tid});else if(x.name==='TimeStamp'&&x.args?.data?.message==='aurora-clock')traceEvents.push({name:'clock',ts:x.ts});return;}if(m.method==='Tracing.tracingComplete'){traceComplete=true;traceLost=!!m.params?.dataLossOccurred;return;}if(m.method==='Page.javascriptDialogOpening'){nativeDialogs.push(m.params.type);ws.send(JSON.stringify({id:++seq,method:'Page.handleJavaScriptDialog',params:{accept:false}}));return;}if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Network.requestWillBeSent'){const p=m.params,path=new URL(p.request.url).pathname;if(isFontRequest(path))fontNetwork.push({path,loaderId:p.loaderId,type:p.type,initiator:p.initiator?.type});return;}if(m.method==='Tracing.dataCollected'){if(traceEvents)for(const x of m.params.value||[])if(x.ph==='X'&&/^(Paint|RasterTask|CompositeLayers|DrawFrame|Commit|UpdateLayerTree|Layout|PrePaint|AnimationFrame)$/.test(x.name))traceEvents.push({name:x.name,ts:x.ts,dur:x.dur,pid:x.pid,tid:x.tid});else if(x.name==='TimeStamp'&&x.args?.data?.message==='aurora-clock')traceEvents.push({name:'clock',ts:x.ts});return;}if(m.method==='Tracing.tracingComplete'){traceComplete=true;traceLost=!!m.params?.dataLossOccurred;return;}if(m.method==='Page.javascriptDialogOpening'){nativeDialogs.push(m.params.type);ws.send(JSON.stringify({id:++seq,method:'Page.handleJavaScriptDialog',params:{accept:false}}));return;}if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};
  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
  const ev=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  // Navigation acknowledgements can precede the new HTML document and its root.
  // Poll only when the nodes exist; never swallow unexpected evaluation errors.
  const fontVisible=(status,previousOrigin=null)=>ev(`(()=>{const html=document.documentElement,root=document.getElementById('root');return !!(html&&root&&(${JSON.stringify(previousOrigin)}===null||performance.timeOrigin!==${JSON.stringify(previousOrigin)})&&${JSON.stringify(status)}.includes(html.dataset.fontStatus)&&getComputedStyle(root).visibility==='visible'&&root.querySelector('h1'));})()`);
+ // 首頁字型決策完成後才載入統計；先等待舊頁內容及字型穩定，避免把舊頁延遲請求混入下一次 reload 的計數。
+ const settleDemoFonts=async()=>{await until(()=>visible('main .analytics-counts'));await ev('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');await ev('document.fonts.ready.then(()=>true)');};
+ const fontCheckpoint=async()=>({server:requests.length,network:fontNetwork.length,loader:(await cdp('Page.getFrameTree')).frameTree.frame.loaderId});
+ // 保留原本全伺服器零請求門檻，額外記錄 CDP loader 與請求來源；不忽略舊頁或未知請求。
+ const assertNoFontTraffic=async(checkpoint,label)=>{const loader=(await cdp('Page.getFrameTree')).frameTree.frame.loaderId,server=requests.slice(checkpoint.server).filter(isFontRequest),network=fontNetwork.slice(checkpoint.network);console.log('FONT_RELOAD_REQUESTS '+JSON.stringify({label,previousLoader:checkpoint.loader,loader,server,network}));assert.notEqual(loader,checkpoint.loader,'reload must use a new document loader');assert.equal(server.length,0,label);assert.equal(network.length,0,label+' (CDP)');};
  const click=async selector=>{assert.equal(await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||!e.getClientRects().length)return false;e.click();return true;})()`),true,selector);};
  const visible=s=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(s)})).some(x=>x.getClientRects().length)`);
  const confirmChoice=async(yes=true)=>{await until(()=>visible('dialog.confirm-dialog[open]'));assert.equal(await ev("document.activeElement.textContent.trim()"),'取消','safe default focus');await overflow();await click('dialog.confirm-dialog[open] .confirm-actions button:'+(yes?'last-child':'first-child'));await until(()=>ev("!document.querySelector('dialog.confirm-dialog[open]')"));};
@@ -113,7 +118,8 @@ try{
   await cdp('Page.navigate',{url});await until(()=>fontVisible(['ready']));await until(()=>visible('.demo-banner'));assert.equal(await visible('.staging-banner'),false);
   // Block the actual app bundle on reload; verify the theme is already applied without React.
   await ev("localStorage.setItem('lesson-theme','dark')");
-  const themeReloadOrigin=await ev('performance.timeOrigin'),beforeFontRequests=requests.length;
+  await settleDemoFonts();
+  const themeReloadOrigin=await ev('performance.timeOrigin'),beforeFontRequests=await fontCheckpoint();
   holdEntry=true;
   try{
    await cdp('Page.reload',{ignoreCache:true});
@@ -121,7 +127,7 @@ try{
    assert.equal(await ev("getComputedStyle(document.documentElement).backgroundColor"),'rgb(21, 29, 29)','dark background before React');
    assert.equal(await ev("getComputedStyle(document.documentElement).colorScheme"),'dark');
    assert.equal(await ev("document.querySelectorAll('link[data-font-preload],link[as=font]').length"),0,'no speculative font hints');
-   assert.equal(requests.slice(beforeFontRequests).filter(isFontRequest).length,0,'no font requests before app release');
+   await assertNoFontTraffic(beforeFontRequests,'no font requests before app release');
    assert.equal(await ev("document.querySelector('#root').childElementCount"),0,'React remains blocked');
    console.log('FONT_PRIORITY passed: app bundle precedes font requests');
   }finally{releaseEntries();}
@@ -132,6 +138,7 @@ try{
   console.log('THEME_STARTUP passed: saved dark before React, CSP-safe same-origin script, handoff and normal toggle');
   assert.equal(await ev("document.fonts.check('400 16px Huninn',document.querySelector('h1').textContent)&&getComputedStyle(document.querySelector('h1')).fontFamily.startsWith('Huninn')"),true,'startup shell Huninn before reveal');
   // Deliberately stall actual font files. The bounded fallback must not swap after late delivery.
+  await settleDemoFonts();
   const fontReloadOrigin=await ev('performance.timeOrigin');
   holdFonts=true;
   try{
@@ -144,18 +151,19 @@ try{
   await cdp('Page.reload',{ignoreCache:true});await until(()=>fontVisible(['ready'],recoveryOrigin));await until(()=>visible('.demo-banner'));
   console.log('FONT_STARTUP passed: cold/reload Huninn, stalled-font bounded fallback, no late swap');
   // A late app has exhausted the font deadline. It must reveal without requesting font assets.
-  const lateOrigin=await ev('performance.timeOrigin'),lateRequests=requests.length;
+  await settleDemoFonts();
+  const lateOrigin=await ev('performance.timeOrigin'),lateRequests=await fontCheckpoint();
   holdEntry=true;
   try{
    await cdp('Page.reload',{ignoreCache:true});
    await until(async()=>heldEntries.length>0&&await ev(`performance.timeOrigin!==${lateOrigin}&&document.querySelector('#root')?.childElementCount===0`));
    await until(()=>ev('performance.now()>=3300'));
-   assert.equal(requests.slice(lateRequests).filter(isFontRequest).length,0,'late app still has no font traffic');
+   await assertNoFontTraffic(lateRequests,'late app still has no font traffic');
   }finally{releaseEntries();}
   await until(()=>fontVisible(['fallback'],lateOrigin));
   assert.equal(await ev("document.documentElement.dataset.fontReason"),'deadline');
   assert.equal(await ev("getComputedStyle(document.querySelector('h1')).fontFamily.includes('Huninn')"),false);
-  await wait(200);assert.equal(requests.slice(lateRequests).filter(isFontRequest).length,0,'expired font deadline skips import rather than downloading unused fonts');
+  await wait(200);await assertNoFontTraffic(lateRequests,'expired font deadline skips import rather than downloading unused fonts');
   const normalOrigin=await ev('performance.timeOrigin');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>fontVisible(['ready'],normalOrigin));await until(()=>visible('.demo-banner'));
   console.log('FONT_DEADLINE passed: no font traffic after delayed app, normal reload restores Huninn');

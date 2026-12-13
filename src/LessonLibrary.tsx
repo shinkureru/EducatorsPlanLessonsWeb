@@ -1,7 +1,7 @@
 import CollectionRow from './components/CollectionRow';
 import './collection-density.css';
 import CategoryScope from './components/CategoryScope';
-import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
+import {useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
 import CollectionState,{collectionFeedback} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard,useScopeReset} from './lib/useCollectionRead';
@@ -9,10 +9,9 @@ import {lockedOperation,describeDocumentError as describe} from './lib/lockedOpe
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {BookOpen,Plus,Search,RefreshCw,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
-import {PendingStatus,ReaderLoading,EditorLoading} from './LoadingFeedback';
+import {EditorLoading} from './LoadingFeedback';
 import {useConfirm,discard,deletion} from './Confirmation';
-import ReadDocument,{SourceLink} from './ReadDocument';
-import {DocumentMenu} from './DocumentActions';
+import {ReaderFrame,ReaderStatus,SourceLink} from './ReadDocument';
 import {demo,lessonApi} from './lessonApi';
 import type {Draft,Filters,Summary} from './lessonApi';
 import {applyLessonFilters} from './lib/listFilters.mjs';
@@ -85,6 +84,6 @@ export default function LessonLibrary({active,notify,scope,tagScope,clearScope,c
  <label className="search-field"><Search size={16}/><input aria-label="搜尋教案" value={search} maxLength={80} onChange={e=>setSearch(e.target.value)} placeholder="搜尋標題、內容、分類…"/></label>{scope===null&&<input aria-label="分類精確篩選" value={category} maxLength={80} onChange={e=>setCategory(e.target.value)} placeholder="分類"/>}<CategoryScope scope={scope} tag={tagScope} clear={clearScope}/><input aria-label="標籤篩選" value={tag} maxLength={80} onChange={e=>setTag(e.target.value)} placeholder="標籤"/><button className="secondary" type="submit">搜尋</button><button type="button" className="icon" title="重新載入清單" aria-label="重新載入清單" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></form>
  {collectionFeedback(listBusy&&!retaining,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows" aria-busy={listBusy}>{rows.map(r=><CollectionRow key={r.id} id={r.id} selected={draft?.id===r.id} busy={busy} open={open} icon={<BookOpen size={19}/>} title={r.title_md} detail={(r.category_md||'未分類')+(r.tags_md?' · '+r.tags_md:'')}/>)}</div>:<CollectionState kind={filtered?'search':'empty'} title={filtered?'沒有符合條件的教案':'建立第一份教案'} detail={filtered?'試試其他關鍵字，或清除篩選條件。':'從教學目標、課程流程與活動開始。'} actionLabel={filtered?'清除篩選':'新增第一份教案'} disabled={busy} onAction={()=>{if(filtered){setSearch('');setCategory('');setTag('');setFilters(emptyFilters);clearScope();}else void create();}}/>)}
  <CollectionPagination page={filters.page} busy={listBusy} more={more} previous={()=>setFilters(f=>({...f,page:f.page-1}))} next={()=>setFilters(f=>({...f,page:f.page+1}))}/></div>}
- {opening&&active&&!editing&&<ReaderLoading/>}{error&&!draft&&!opening&&<p role="alert" className="lesson-error">{error}</p>}{draft&&!editing&&!opening&&<div className="lesson-detail glass-section reader-panel"><ReaderToolbar onBack={backToList} busy={busy} more={<DocumentMenu doc={draft} busy={busy} copy={()=>void save(true)} read={()=>void open(draft.id)} remove={()=>void remove()}/>}>{busy&&<PendingStatus label="處理中…"/>}<button className="primary" disabled={busy} onClick={edit}>編輯教案</button></ReaderToolbar>{error&&<p role="alert" className="lesson-error">{error}</p>}{(active||keepCourse)&&canLink&&draft.revision>0&&<LessonAssets key={draft.id} id={draft.id} active={active} initialOpen={!draft.body_md.trim()} onOpen={onLinkedOpen}/>}<ReadDocument doc={draft}/><ReaderEnd onBack={backToList} busy={busy}/></div>}
- {editing&&original.current&&!opening&&<div className="glass-section reader-panel reader-behind" aria-hidden="true"><ReadDocument doc={original.current}/></div>}{draft&&editing&&<ChunkBoundary><Suspense fallback={active?<EditorLoading name="教案" cancel={cancelEdit}/>:null}><LessonEditor active={active} quick={quick} draft={draft} busy={busy} dirty={dirty} saved={saved} error={error} notify={notify} change={change} cancelEdit={cancelEdit} save={save} open={open} remove={remove}/></Suspense></ChunkBoundary>}</section>;
+ {draft&&!editing&&!opening&&<ReaderFrame doc={draft} busy={busy} error={error} onBack={backToList} edit={edit} read={()=>void open(draft.id)} remove={()=>void remove()} editLabel="教案" copy={()=>void save(true)} lesson before={(active||keepCourse)&&canLink&&draft.revision>0&&<LessonAssets key={draft.id} id={draft.id} active={active} initialOpen={!draft.body_md.trim()} onOpen={onLinkedOpen}/>}/>}
+ <ReaderStatus active={active} opening={opening} editing={editing} doc={draft} original={original.current} error={error}/>{draft&&editing&&<ChunkBoundary><Suspense fallback={active?<EditorLoading name="教案" cancel={cancelEdit}/>:null}><LessonEditor active={active} quick={quick} draft={draft} busy={busy} dirty={dirty} saved={saved} error={error} notify={notify} change={change} cancelEdit={cancelEdit} save={save} open={open} remove={remove}/></Suspense></ChunkBoundary>}</section>;
 }

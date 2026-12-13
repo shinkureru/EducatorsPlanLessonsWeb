@@ -1,6 +1,10 @@
 # 永久交接檔 · EducatorsPlanLessonsWeb
 
-更新：2026-12-13｜v0.10.31 已發布｜#104 P4 v0.10.32 候選
+更新：2026-12-13｜v0.10.32 已發布公開 Demo｜#104 P1–P4 已收斂，P5 人工驗收待執行
+
+## 現行交付接續點（優先於下方歷史候選記錄）
+- 2026-12-13｜#109 P4 bc72984 同 SHA Verify49099699128、PPTX49099699080 全綠；合併 main ebfa870 Verify49100877574 通過，但 Pages49100877580 首輪 Aurora p95 167/max400ms 超標，第二輪提前字型請求1≠0，均未部署。#110 7263c18 僅修正 browser-smoke.mjs 舊頁字型穩定與 CDP loader/零請求診斷，Verify49103584428/job151047009416、PPTX49103584394/job151047009421 雙綠。人工合併 main e43e466，Verify49104125346/job151048718980、Pages49104125297/build151048719253/deploy151049469204 成功；188/188、audit0、三情境 server/CDP 零字型請求且 loader 不同，FONT_PRIORITY/STARTUP/DEADLINE 通過。main Aurora max183/183/183ms、p95皆33ms，Pages max183/200/183ms、p95 33/34/33ms，median皆17ms、nonIncreasing0；兩邊 editor max183ms、longTasks0，trace 對齊且無資料遺失。P1–P4、草稿/原關聯/閱讀/投影/附件/DEMO/STAGING smoke 及 dry-run 通過。Production/Demo/Staging lazy106052/104762/109980、total205108/203430/209177 B，Staging JS餘20B、CSS餘115B。原 gate 不變，#95 保持 open；兩類歷史失敗根因未證實，不宣稱永久修復。P1–P4 已發布公開 Demo，非真實教師或雲端驗收。
+- 下一步：教師依 [教師實作驗收工作單](TEACHER_ACCEPTANCE.md) 走 P5 赤壁賦連續流程並比較實際步驟/時間；依 [現行交付清單](V1_RELEASE_CHECKLIST.md) 完成 G1–G7。G0 為 e43e466 已發布產品基線；文件 PR 尚待適用 CI/人工 Merge。#104 P5、#100、#92、#95 保持 open，不預填人工結果。G2 先按 [Staging 前置準備](STAGING_SETUP.md) 人工核對與另行批准 check-only，未批准資源建立、部署、私人 PPTX。停止非必要功能擴張及容量微調。
 
 ## 工作規則
 - v0.10.13 起，先閱讀 [UX_ANALYTICS_ROADMAP.md](UX_ANALYTICS_ROADMAP.md) 的使用者確認規格與分批狀態，接續未完成項目，不重新規劃或遺漏首頁分析、內容優先及響應式要求。
@@ -767,3 +771,7 @@ P4 完成後優先收斂至 P5 教師試走及 #100 G1–G7；不再增加非必
 
 ### P4 返回回歸及必要容量修正
 2b9ec63：PPTX49097402514/job151027472092 成功；Verify49097402565/job151027471812 的188/188、audit0、Production/Demo lazy106081/104751、total205143/203422 B，Aurora max267/250/250ms、p95皆50ms、P1/P2與原閱讀回歸通過。P4 在 browser-smoke.mjs:1017 取消反思後分兩次 CDP 讀取列表（先看到原 ID，隨後 count=0）失敗，符合返回後重新載入骨架的競態可能，未取得中間 trace，不能宣稱唯一根因；Staging 未執行。修正測試先確認浮窗關閉，以同次 DOM 快照確認可見、非載入且含原 ID，再嚴格比對唯一 ID；追加跨課既有反思 ID305 原文開啟、返回及不改綁確認。容量僅在 LessonLibrary 共用搜尋重置與快速建立空正文初始化，簡化精確簡報判定（依資產 kind 及原精確標籤），不改資料/安全/容量門檻。待新 SHA 雙 CI。
+
+## #104 P4 最終發布及 P5 交付接續
+2026-12-13｜#109 P4 bc72984 同 SHA Verify49099699128、PPTX49099699080 全綠；合併 main ebfa870 Verify49100877574 通過，但 Pages49100877580 首輪 Aurora p95 167/max400ms 超標，第二輪提前字型請求1≠0，均未部署。#110 7263c18 僅修正 browser-smoke.mjs 舊頁字型穩定與 CDP loader/零請求診斷，Verify49103584428/job151047009416、PPTX49103584394/job151047009421 雙綠。人工合併 main e43e466，Verify49104125346/job151048718980、Pages49104125297/build151048719253/deploy151049469204 成功；188/188、audit0、三情境 server/CDP 零字型請求且 loader 不同，FONT_PRIORITY/STARTUP/DEADLINE 通過。main Aurora max183/183/183ms、p95皆33ms，Pages max183/200/183ms、p95 33/34/33ms，median皆17ms、nonIncreasing0；兩邊 editor max183ms、longTasks0，trace 對齊且無資料遺失。P1–P4、草稿/原關聯/閱讀/投影/附件/DEMO/STAGING smoke 及 dry-run 通過。Production/Demo/Staging lazy106052/104762/109980、total205108/203430/209177 B，Staging JS餘20B、CSS餘115B。原 gate 不變，#95 保持 open；兩類歷史失敗根因未證實，不宣稱永久修復。P1–P4 已發布公開 Demo，非真實教師或雲端驗收。
+只整理交付文件，保持 v0.10.32 產品版本；後續功能修正才另行版本化。P5 由教師操作並回報，G2–G7 依獨立資源與授權執行；不可視為 v1.0 已上線。

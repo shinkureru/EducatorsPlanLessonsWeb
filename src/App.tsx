@@ -12,7 +12,7 @@ import {publicDemo,staging} from './demoMode';
 const StagingMetrics=import.meta.env.MODE==='staging'?lazy(()=>import('./StagingMetrics')):null;
 const AnalyticsHome=lazy(()=>import('./features/analytics/AnalyticsHome'));
 import {Link,NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
-import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,Layers3,StickyNote} from 'lucide-react';
+import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,StickyNote} from 'lucide-react';
 const loadNote=()=>import('./CloudNote');const CloudNote=lazy(loadNote);
 const BackupPanel=lazy(()=>import('./BackupPanel'));
 const CategorySettings=lazy(()=>import('./features/settings/CategorySettings'));
@@ -27,22 +27,22 @@ import {clamp} from './lib/policy.mjs';
 
 // 導覽與頁面標題的共用來源；簡報庫沿用教材元件，不建立另一套資料。
 const pages=[
- {path:'/',label:'備課分析',en:'Insights',Icon:LayoutGrid,desc:'掌握累積內容、準備方向與值得補充的素材'},
- {path:'/lessons',label:'我的課程',en:'Lessons',Icon:BookOpen,desc:'建立課程，從備課到上課、課後整理'},
- {path:'/calendar',label:'課程行事曆',en:'Schedule',Icon:CalendarDays,desc:'依日期安排授課與查看進度'},
- {path:'/resources',label:'教材資源庫',en:'Resources',Icon:FolderOpen,desc:'收藏教材、參考資料與附件'},
- {path:'/films',label:'影片與作文',en:'Film & writing',Icon:Film,desc:'短片主題、引導提問與作文題目'},
- {path:'/worksheets',label:'學習單與活動',en:'Worksheets',Icon:FileText,desc:'課堂任務、學習單與活動設計'},
- {path:'/ideas',label:'靈感與提示詞',en:'Ideas',Icon:Lightbulb,desc:'收藏備課靈感及 GPT 提示詞'},
- {path:'/templates',label:'教案範本',en:'Templates',Icon:LibraryBig,desc:'建立可重複使用的教學結構'},
- {path:'/reflection',label:'教學反思',en:'Reflection',Icon:Layers3,desc:'課後調整與教學心得（不含學生個資）'},
- {path:'/notes',label:'筆記庫',en:'Notes',Icon:StickyNote,desc:'集中隨手記、快速筆記與備課想法'},
- {path:'/settings',label:'工作台設定',en:'Settings',Icon:Settings,desc:'外觀、資料及安全設定'},
- {path:'/presentations',label:'簡報資產庫',en:'Presentations',Icon:FileText,desc:'整理 PowerPoint 原檔、雲端簡報連結與課程教材'},
- {path:'/library',label:'備課素材庫',en:'Library',Icon:FolderOpen,desc:'收藏、查找與重用教學內容'}
+ {path:'/',label:'備課分析',en:'Insights',desc:'掌握累積內容、準備方向與值得補充的素材'},
+ {path:'/lessons',label:'我的課程',en:'Lessons',desc:'建立課程，從備課到上課、課後整理'},
+ {path:'/calendar',label:'課程行事曆',en:'Schedule',desc:'依日期安排授課與查看進度'},
+ {path:'/resources',label:'教材資源庫',en:'Resources',desc:'收藏教材、參考資料與附件'},
+ {path:'/films',label:'影片與作文',en:'Film & writing',desc:'短片主題、引導提問與作文題目'},
+ {path:'/worksheets',label:'學習單與活動',en:'Worksheets',desc:'課堂任務、學習單與活動設計'},
+ {path:'/ideas',label:'靈感與提示詞',en:'Ideas',desc:'收藏備課靈感及 GPT 提示詞'},
+ {path:'/templates',label:'教案範本',en:'Templates',desc:'建立可重複使用的教學結構'},
+ {path:'/reflection',label:'教學反思',en:'Reflection',desc:'課後調整與教學心得（不含學生個資）'},
+ {path:'/notes',label:'筆記庫',en:'Notes',desc:'集中隨手記、快速筆記與備課想法'},
+ {path:'/settings',label:'工作台設定',en:'Settings',desc:'外觀、資料及安全設定'},
+ {path:'/presentations',label:'簡報資產庫',en:'Presentations',desc:'整理 PowerPoint 原檔、雲端簡報連結與課程教材'},
+ {path:'/library',label:'備課素材庫',en:'Library',desc:'收藏、查找與重用教學內容'}
 ];
 // 舊路由仍是精確資料入口；導覽選取歸屬四個任務，不改分析或資料查詢路徑。
-const corePages=[...pages.slice(0,3),pages[12]];
+const corePages=[{...pages[0],Icon:LayoutGrid},{...pages[1],Icon:BookOpen},{...pages[2],Icon:CalendarDays},{...pages[12],Icon:FolderOpen}];
 const corePath=(path:string)=>path==='/'||path==='/lessons'||path==='/calendar'||path==='/settings'?path:'/library';
 // IA-2 提供可達的用途入口；跨庫搜尋與統一清單留待 IA-3，不宣稱此頁已搜尋全庫。
 const libraryGroups=[['教學素材','上課會用到的簡報、教材與活動',[11,3,4,5]],['備課筆記','準備課程時的想法、提示詞與範本',[6,7,9]],['歷史教學紀錄','找回以前的課後心得',[8]]] as const;

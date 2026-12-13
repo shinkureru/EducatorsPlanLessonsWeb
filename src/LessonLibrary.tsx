@@ -26,24 +26,27 @@ const emptyFilters:Filters={q:'',category:'',tag:'',page:1};
 const blank=():Draft=>({id:crypto.randomUUID(),title_md:'',body_md:'## 教學目標\n\n## 教材準備\n\n## 課堂流程\n\n## 成果檢核\n\n## 課後反思',category_md:'',tags_md:'',revision:0});
 function describe(e:unknown){if(e instanceof ApiError){if(e.status===409)return '版本衝突或容量限制，原稿仍保留；請重新載入雲端版本或另存副本。';if(e.status===401||e.status===403)return '登入或授權已失效，請重新登入；先匯出未儲存內容。';if(e.status===404)return '教案可能已刪除或不存在。';if(e.status===400||e.status===413)return '內容不符合格式或容量限制。';}return '連線或服務未確認，請勿視為已儲存；可重試或匯出。';}
 // 課程工作空間沿用既有關聯，依選定類型按需查詢，不建立第二份資料或預載其他庫。
-function LessonAssets({id,initialOpen,onOpen}:{id:string;initialOpen:boolean;onOpen:(path:LinkedCreate['path'],lessonId:string,resourceId?:string)=>void}){
+function LessonAssets({id,initialOpen,onOpen}:{id:string;initialOpen:boolean;onOpen:(path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>void}){
  const [expanded,setExpanded]=useState(initialOpen),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
- const [kind,setKind]=useState<'material'|'worksheet'|'calendar'>('material');
- const path=kind==='calendar'?'/calendar':kind==='worksheet'?'/worksheets':'/resources';
- const label=kind==='calendar'?'課程':kind==='worksheet'?'學習單':'教材';
+ const [kind,setKind]=useState<'material'|'worksheet'|'calendar'|'idea'|'film'>('material'),[all,setAll]=useState(false),[q,setQ]=useState('');
+ const path=kind==='calendar'?'/calendar':kind==='worksheet'?'/worksheets':kind==='idea'?'/ideas':kind==='film'?'/films':'/resources';
+ const label=kind==='calendar'?'課程':kind==='worksheet'?'學習單':kind==='idea'?'靈感／提示詞':kind==='film'?'影片':'教材';
+ // 全部素材只供查閱，不會搬移舊關聯；新增草稿只在目前課程範圍。
+ const related=all?null:id;
  // 只讀摘要並按教案 ID 分頁；收合、切換類型或離頁時取消舊請求。
  const load=useCallback(async(signal:AbortSignal)=>{
-  if(kind==='material'){const {resourceApi}=await import('./resourceApi');signal.throwIfAborted();return resourceApi.list(kind,'',false,page,signal,null,null,id);}
-  const {plannerApi}=await import('./plannerApi');signal.throwIfAborted();return plannerApi.list(kind,'',page,undefined,signal,null,undefined,null,id);
- },[id,page,kind]);
- const {rows,more,loading,listError}=useCollectionRead<ResourceSummary|EntrySummary>(expanded,JSON.stringify([id,kind,page]),refresh,setRefresh,load,describe);
+  if(kind==='material'||kind==='film'){const {resourceApi}=await import('./resourceApi');signal.throwIfAborted();return resourceApi.list(kind,q,false,page,signal,null,null,related);}
+  const {plannerApi}=await import('./plannerApi');signal.throwIfAborted();return plannerApi.list(kind,q,page,undefined,signal,null,undefined,null,related);
+ },[related,page,kind,q]);
+ const {rows,more,loading,listError}=useCollectionRead<ResourceSummary|EntrySummary>(expanded,JSON.stringify([related,kind,page,q]),refresh,setRefresh,load,describe);
  return <details className="reader-attachments" data-linked-assets="" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>課程工作空間｜關聯簡報與教材</summary>{expanded&&<>
- <div className="lesson-filters"><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}><option value="material">簡報與教材</option><option value="worksheet">學習單</option><option value="calendar">授課安排</option></select><button className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</div>
- {loading?<Skeleton label="載入關聯內容…" rows={2}/>:listError?<CollectionState kind="error" title="無法載入關聯內容" detail={listError} actionLabel="重新載入" onAction={()=>setRefresh(n=>n+1)}/>:rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG);return <button type="button" className="lesson-row" key={r.id} data-asset-id={r.id} onClick={()=>onOpen(presentation?'/presentations':path,id,r.id)}><span className="lesson-row-text"><span className="row-title">{r.title_md}</span><small>{presentation?'簡報':label} · {'scheduled_date' in r&&r.scheduled_date?r.scheduled_date:r.category_md||'未分類'}</small></span></button>;})}</div>:<p className="small-note">尚無關聯內容，可新增或在原資料庫設定關聯教案。</p>}
+ <div className="lesson-filters"><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}><option value="material">簡報與教材</option><option value="worksheet">學習單</option><option value="calendar">授課安排</option><option value="film">影片與作文</option><option value="idea">靈感／提示詞</option></select><button type="button" className="secondary" aria-pressed={all} onClick={()=>{setAll(v=>!v);setPage(1);}}>{all?'全部素材（查閱）':'已關聯素材'}</button>{!all&&<><button className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</>}</div>
+ <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(String(new FormData(e.currentTarget).get('q')||'').trim());setPage(1);}}><input name="q" aria-label="搜尋課程素材" maxLength={80} placeholder="搜尋素材…" defaultValue={q}/><button className="secondary" type="submit">搜尋素材</button></form>
+ {loading?<Skeleton label="載入關聯內容…" rows={2}/>:listError?<CollectionState kind="error" title="無法載入關聯內容" detail={listError} actionLabel="重新載入" onAction={()=>setRefresh(n=>n+1)}/>:rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG);return <button type="button" className="lesson-row" key={r.id} data-asset-id={r.id} onClick={()=>onOpen(presentation?'/presentations':path,all?undefined:id,r.id)}><span className="lesson-row-text"><span className="row-title">{r.title_md}</span><small>{presentation?'簡報':label} · {'scheduled_date' in r&&r.scheduled_date?r.scheduled_date:r.category_md||'未分類'}</small></span></button>;})}</div>:<p className="small-note">{all||q?'沒有符合的素材。':'尚無關聯內容，可新增或在原資料庫設定關聯。'}</p>}
  {(page>1||more)&&<CollectionPagination page={page} busy={loading} more={more} previous={()=>setPage(p=>p-1)} next={()=>setPage(p=>p+1)}/>}</>}</details>;
 }
 // 教案庫集中管理草稿、版本、確認視窗與閱讀導覽。
-export default function LessonLibrary({active,notify,scope,tagScope,clearScope,canLink,onLinkedOpen}:{active:boolean;canLink:boolean;onLinkedOpen:(path:LinkedCreate['path'],lessonId:string,resourceId?:string)=>void;scope:string|null;tagScope:boolean;clearScope:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
+export default function LessonLibrary({active,notify,scope,tagScope,clearScope,canLink,onLinkedOpen}:{active:boolean;canLink:boolean;onLinkedOpen:(path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>void;scope:string|null;tagScope:boolean;clearScope:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [filters,setFilters]=useState(emptyFilters),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[tag,setTag]=useState('');
  const [draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);

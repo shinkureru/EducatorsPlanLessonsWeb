@@ -924,6 +924,32 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await textButton('新增關聯簡報',lessonAssets);await until(()=>visible('dialog[open] textarea[aria-label="簡報標題"]'));
   await textButton('取消編輯','dialog[open]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog[open]')"));
   console.log('PPT_COURSE_WORKSPACE passed: title-only create, empty body, exact worksheet/course readers, related presentation draft, four widths');
+  // P2a：查閱其他課程素材不改綁原紀錄；提示詞可複製，關聯備課清單仍走原 Planner。
+  const openQuick=async()=>{await route('/lessons');await until(()=>ev("Array.from(document.querySelectorAll('main .lesson-list [data-record-id]')).some(b=>b.getClientRects().length&&b.textContent.includes('P1 赤壁賦快速課程'))"));await ev("Array.from(document.querySelectorAll('main .lesson-list [data-record-id]')).find(b=>b.getClientRects().length&&b.textContent.includes('P1 赤壁賦快速課程')).click()");await until(()=>visible(lessonAssets+' [aria-label="課程關聯類型"]'));};
+  const searchAsset=async(q)=>{await ev(`(()=>{const e=document.querySelector('main [aria-label="搜尋課程素材"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(q)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);await textButton('搜尋素材',lessonAssets);};
+  await openQuick();await textButton('已關聯素材',lessonAssets);await searchAsset('閱讀角提案');
+  await until(()=>visible(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000201"]'));
+  await searchAsset('no-reuse-zz-106');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('沒有符合的素材')"));
+  await searchAsset('閱讀角提案');await until(()=>visible(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000201"]'));
+  await click(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000201"]');await until(()=>ev("document.querySelector('main').dataset.route==='/presentations'&&document.querySelector('main [data-presentation-assets] .reader-title')?.textContent.includes('閱讀角提案')"));
+  await openQuick();await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('尚無關聯內容')"));
+  await selectLinked('idea');await textButton('已關聯素材',lessonAssets);
+  await searchAsset('多觀點閱讀提問');await until(()=>visible(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000304"]'));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  await click(lessonAssets+' [data-asset-id="00000000-0000-4000-8000-000000000304"]');await until(()=>ev("document.querySelector('main').dataset.route==='/ideas'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('多觀點閱讀提問'))"));
+  // 以合成剪貼簿接收器核對複製文字，不要求真實裝置剪貼簿權限。
+  await ev("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__p2Clipboard=text}}})");
+  await textButton('複製內容至 GPT');await until(()=>ev("window.__p2Clipboard?.includes('你是高中國語文備課助理')"));
+  await ev("delete navigator.clipboard;delete window.__p2Clipboard");
+  await openQuick();await selectLinked('idea');await textButton('新增關聯靈感／提示詞',lessonAssets);
+  await until(()=>visible('dialog[open] textarea[aria-label="靈感／提示詞標題"]'));
+  await until(()=>ev("document.querySelector('dialog[open] textarea[aria-label=\"靈感／提示詞內容\"]')?.value.includes('備課清單')"));
+  await setText('dialog[open] textarea[aria-label="靈感／提示詞標題"]','P2 赤壁賦備課清單');
+  await textButton('儲存','dialog[open]');await until(()=>ev("!document.querySelector('dialog[open]')"));
+  await openQuick();await selectLinked('idea');await until(()=>ev("document.querySelector('main [data-linked-assets]').textContent.includes('P2 赤壁賦備課清單')"));
+  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-linked-assets] [data-asset-id]')).length"),1);
+  console.log('PPT_PREPARATION_REUSE passed: cross-course original read, search/no-result, prompt copy adapter, linked preparation checklist, four widths');
+
 
   await route('/presentations');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));

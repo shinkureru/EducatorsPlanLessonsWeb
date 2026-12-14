@@ -6,6 +6,9 @@ import {createSyntheticPptxFileHandler,handleFiles,handleResources} from '../../
 import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
 import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from '../../worker/pptx-analysis-lifecycle.mjs';
 import {refreshTopicEvidence,readStoredTopicSummary,saveTopicReview} from '../../worker/pptx-topic-store.mjs';
+import {exportReviewDecisions,restoreReviewDecisions,inspectReviewBackup} from '../../worker/pptx-review-backup.mjs';
+import {openZip} from '../../src/lib/zip.mjs';
+import {validateOriginalPptx} from '../../worker/pptx-admission.mjs';
 import {buildLocalTopicSummary} from '../../worker/pptx-topics.mjs';
 import {runAnalysisBenchmark} from './local-analysis-qa.mjs';
 const resource='00000000-0000-4000-8000-000000000001';
@@ -40,6 +43,20 @@ export default {async fetch(req,env){
    const analysis=await q(env,'SELECT count(*) AS n FROM pptx_analysis_candidate').first();
    const jobs=await q(env,'SELECT count(*) AS n FROM pptx_analysis_jobs_candidate').first();
    return Response.json({analysis:analysis.n,jobs:jobs.n});
+  }
+  const backupRoute=u.pathname.match(/^\/qa\/(a|b)\/review-backup$/);
+  if(backupRoute&&req.method==='GET')return Response.json(await exportReviewDecisions(env.DB,backupRoute[1]));
+  // Local rehearsal only: inspect the exact archive before destination writes, then
+  // restore decisions to IDs explicitly created by the synthetic restore script.
+  const restoreRoute=u.pathname.match(/^\/qa\/(a|b)\/review-restore\/([0-9a-f-]+)$/);
+  if(restoreRoute&&req.method==='POST'){
+   const zip=await openZip(await req.blob()),entry=zip.get('manifest.json');
+   if(!entry)return new Response(null,{status:400});
+   const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await entry.read()));
+   await inspectReviewBackup(m,zip,validateOriginalPptx);
+   if(m.topicReviews.length!==1)return new Response(null,{status:400});
+   const id=m.topicReviews[0].resourceId.toLowerCase();
+   return Response.json({restored:await restoreReviewDecisions(env.DB,restoreRoute[1],m.topicReviews,new Map([[id,restoreRoute[2]]]))});
   }
   const storedRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/stored(?:\/([0-9a-f-]+))?$/);
   if(storedRoute){
@@ -87,6 +104,13 @@ export default {async fetch(req,env){
    return Response.json({ok:true});
   }
   // Use actual production router with only auth identity substituted. Never expose this QA adapter.
+  // Only this isolated adapter enables the candidate authenticated API. Production default stays false.
+  const candidate=u.pathname.match(/^\/qa\/candidate\/(a|b|anonymous)\/(enabled|read-only|off)(\/api\/.*)$/);
+  if(candidate){
+   const [,owner,mode,path]=candidate,origin='https://lesson.example';
+   const handler=createHandler(async()=>owner==='anonymous'?null:{owner},{analysisCandidate:true});
+   return handler(new Request(origin+path,req),{DB:env.DB,FILES:env.FILES,APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',PPTX_ORIGINALS:mode,PPTX_ANALYSIS:'enabled'});
+  }
   const actual=u.pathname.match(/^\/qa\/actual\/(a|b|anonymous)\/(enabled|read-only|off)(\/api\/.*)$/);
   if(actual){
    const [,owner,mode,path]=actual,origin='https://lesson.example';

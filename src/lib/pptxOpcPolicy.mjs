@@ -79,7 +79,7 @@ export async function verifyPptxOpc(input,parsePart,{onEmbedded,onMedia}={}){
   if(!bytes)return;
   if(/\.xlsx$/i.test(name)){await onEmbedded(name,bytes);return;}
   if(/\.(png|jpe?g)$/i.test(name)){await onMedia(name,bytes);return;}
-  const doc=parsePart(bytes),root=doc.documentElement;
+  const doc=parsePart(bytes,name),root=doc.documentElement;
   if(name==='[Content_Types].xml'){
    if(root.namespaceURI!==CT||root.localName!=='Types')fail('content_types');
    for(const el of root.children){

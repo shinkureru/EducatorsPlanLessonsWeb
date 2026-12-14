@@ -1,8 +1,6 @@
 // 離線 PPTX 文字擷取候選，不接 HTTP、D1/R2 或瀏覽器入口，不授權上傳或渲染。
 import {validateOriginalPptx} from './pptx-admission.mjs';
-import {verifyPptxEnvelope} from '../src/lib/pptxEnvelope.mjs';
 import {resolveTarget} from '../src/lib/pptxOpcPolicy.mjs';
-import {makeServerXmlParser} from './pptx-xml.mjs';
 
 const P='http://schemas.openxmlformats.org/presentationml/2006/main';
 const A='http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -18,9 +16,8 @@ const is=(tag,uri,local)=>tag?.uri===uri&&tag.local===local;
 
 // 依 presentation.xml 的 sldIdLst 關聯排序，而非 ZIP 順序或檔名數字。
 // 只擷取 DrawingML 段落中的文字；備忘稿僅擷取 body placeholder，忽略頁碼/日期/頁尾。
-// 完整原檔預檢先通過，解析失敗不回傳部分成功，不修改原檔。
+// 擷取與安全預檢共用一次解壓及 SAX；全部預檢成功後才回傳，不修改原檔。
 export async function extractPptxText(input){
- await validateOriginalPptx(input);
  const order=[],slides=new Map(),notes=new Map(),rels=new Map();
  let current='',stack=[],paragraph=null,shape=null,lines=[],characters=0,paragraphs=0;
  const append=value=>{
@@ -32,8 +29,15 @@ export async function extractPptxText(input){
   if(++paragraphs>PPTX_TEXT_LIMITS.paragraphs)fail('budget');
   (shape?shape.lines:lines).push(clean);
  };
- const parser=makeServerXmlParser({
+ const relevant=name=>name==='ppt/presentation.xml'||name==='ppt/_rels/presentation.xml.rels'||slidePart.test(name)||notePart.test(name)||slideRels.test(name);
+ await validateOriginalPptx(input,{xmlObserver:{
+  onPartStart(name){current=relevant(name)?name:'';stack=[];paragraph=null;shape=null;lines=[];},
+  onPartEnd(name){
+   if(slidePart.test(name))slides.set(name,lines.join('\n'));
+   if(notePart.test(name))notes.set(name,lines.join('\n'));
+  },
   onElement(tag){
+   if(!current)return;
    const parent=stack.at(-1);stack.push(tag);
    if(current==='ppt/presentation.xml'&&is(tag,P,'sldId')&&is(parent,P,'sldIdLst')){
     const id=attr(tag,R,'id');if(!id||order.includes(id)||order.length>=PPTX_TEXT_LIMITS.slides)fail('order');order.push(id);
@@ -55,17 +59,11 @@ export async function extractPptxText(input){
   },
   onText(value){if(paragraph!==null&&is(stack.at(-1),A,'t'))append(value);},
   onClose(tag){
+   if(!current)return;
    if(is(tag,A,'p')&&paragraph!==null){emit(paragraph);paragraph=null;}
    if(notePart.test(current)&&is(tag,P,'sp')&&shape){if(shape.body)lines.push(...shape.lines);shape=null;}
    stack.pop();
   }
- });
- // 此候選為離線雙遍驗證，後續接線前須量測最大檔案的CPU/記憶體並避免重複解壓。
- await verifyPptxEnvelope(input,{onPart(name,bytes){
-  if(!bytes||!(name==='ppt/presentation.xml'||name==='ppt/_rels/presentation.xml.rels'||slidePart.test(name)||notePart.test(name)||slideRels.test(name)))return;
-  current=name;stack=[];paragraph=null;shape=null;lines=[];parser(bytes);
-  if(slidePart.test(name))slides.set(name,lines.join('\n'));
-  if(notePart.test(name))notes.set(name,lines.join('\n'));
  }});
  const map=rels.get('ppt/presentation.xml')||new Map(),seen=new Set();
  if(!order.length||order.length!==slides.size||order.length!==map.size)fail('order');

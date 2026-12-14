@@ -36,8 +36,8 @@ function selected(value){
  if(!Array.isArray(value)||value.length>topicIds.size||value.some(v=>!topicIds.has(v))||new Set(value).size!==value.length)throw Error('topic_selection');
  return [...value].sort();
 }
-export async function saveTopicReview(db,owner,id,{sourceKey,revision,topics}){
- validOwner(owner);if(typeof id!=='string'||!id||typeof sourceKey!=='string'||!/^[a-f0-9]{64}(,[a-f0-9]{64}){0,499}$/.test(sourceKey)||!Number.isSafeInteger(revision)||revision<0||revision>=2147483647)throw Error('topic_review_input');
+export async function saveTopicReview(db,owner,id,{sourceKey,revision,topics,ruleVersion}){
+ validOwner(owner);if(ruleVersion!==TOPIC_RULE_VERSION||typeof id!=='string'||!id||typeof sourceKey!=='string'||!/^[a-f0-9]{64}(,[a-f0-9]{64}){0,499}$/.test(sourceKey)||!Number.isSafeInteger(revision)||revision<0||revision>=2147483647)throw Error('topic_review_input');
  const body=JSON.stringify(selected(topics));
  // INSERT/UPDATE 都以當前 owner、原檔集合、證據完整及版本作原子條件；不得覆寫原素材。
  const guard=` AND (${sourceKeySql})=? AND NOT EXISTS(SELECT 1 ${live} AND p.resource_id=?${missing})`;
@@ -69,7 +69,7 @@ export async function readStoredTopicSummary(db,owner){
    a.add(row,evidence);
   }
  }
- const reviews=(await q(db,`SELECT v.resource_id,v.rule_version,v.source_key,v.selected_json,v.revision FROM pptx_topic_reviews_candidate v JOIN resources r ON r.id=v.resource_id AND r.owner_id=v.owner_id WHERE v.owner_id=? ORDER BY v.resource_id LIMIT 501`,owner).all()).results;
+ const reviews=(await q(db,`SELECT v.resource_id,v.rule_version,v.source_key,v.selected_json,v.revision FROM pptx_topic_reviews_candidate v JOIN resources r ON r.id=v.resource_id AND r.owner_id=v.owner_id WHERE v.owner_id=? AND EXISTS(SELECT 1 FROM attachments a WHERE a.owner_id=v.owner_id AND a.resource_id=v.resource_id AND a.state='ready' AND a.media_type=?) ORDER BY v.resource_id LIMIT 501`,owner,PPTX_MEDIA_TYPE).all()).results;
  if(reviews.length>500)throw Error('topic_review_limit');
  const current=(await q(db,LOCAL_TOPIC_ROWS_SQL,owner,PPTX_MEDIA_TYPE).all()).results;
  if(JSON.stringify(rows)!==JSON.stringify(current))throw Error('topic_changed');

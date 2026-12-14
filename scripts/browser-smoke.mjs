@@ -1521,9 +1521,9 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
  const search='[data-library-search] input';
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
- await textClick('搜尋','[data-library-search]');await until(()=>visible('[data-library-source=material] .lesson-row'));
+ await click('[data-library-search] button[type=submit]');await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
  // Use existing exact second-page library fixture via UI rather than bypassing source navigation.
- await textClick('下一頁','[data-library-source=material]');await until(()=>visible('[data-record-id="'+libraryId+'"]'));await click('[data-record-id="'+libraryId+'"]');
+ await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));await click('[data-library-source=material] [data-record-id="'+libraryId+'"]');
  await until(()=>visible(privatePanel));await textClick('分析原檔',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('失敗（1/3）')"));await textClick('重試分析',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已分析（2/3）')"));await textClick('建立分類證據',privatePanel);

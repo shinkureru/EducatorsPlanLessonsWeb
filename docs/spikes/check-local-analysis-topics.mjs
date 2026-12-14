@@ -16,7 +16,7 @@ const attachment=(owner,id,method='GET',body)=>call('/qa/'+owner+'/fixture/files
 const upload=async(owner,id)=>(await (await expect(attachment(owner,id,'POST',bytes),201)).json()).file;
 const stored=async owner=>(await (await expect(call('/qa/'+owner+'/analysis/stored'),200)).json());
 const refresh=async(owner,limit=10)=>(await (await expect(call('/qa/'+owner+'/analysis/stored?limit='+limit,'POST'),200)).json());
-const review=(owner,id,sourceKey,revision,topics)=>call('/qa/'+owner+'/analysis/stored/'+id,'PUT',JSON.stringify({sourceKey,revision,topics}),{'content-type':'application/json'});
+const review=(owner,id,sourceKey,revision,topics)=>call('/qa/'+owner+'/analysis/stored/'+id,'PUT',JSON.stringify({sourceKey,revision,topics,ruleVersion:'zh-teaching-topics-v1'}),{'content-type':'application/json'});
 const counts=async()=> (await (await expect(call('/qa/analysis-counts'),200)).json());
 const before=(await (await expect(resource('a',rid),200)).json()).resource;
 const bId=crypto.randomUUID(),aId=crypto.randomUUID();

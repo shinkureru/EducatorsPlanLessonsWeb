@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
-import {buildLocalTopicSummary} from '../worker/pptx-topics.mjs';
+import {buildLocalTopicSummary,TOPIC_RULE_VERSION} from '../worker/pptx-topics.mjs';
 import {refreshTopicEvidence,readStoredTopicSummary,saveTopicReview} from '../worker/pptx-topic-store.mjs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 function fixture(){
@@ -47,7 +47,7 @@ test('A4 review is separate, revision fenced, source sensitive and deduplicated'
  const {sql,db,resource,add}=fixture(),hash='a'.repeat(64),hash2='b'.repeat(64);
  try{
   resource('a','ra');resource('b','rb');add('a','aa','ra',hash);add('a','ab','ra',hash);add('b','bb','rb',hash);
-  const save=(owner,id,sourceKey,revision,topics)=>saveTopicReview(db,owner,id,{sourceKey,revision,topics});
+  const save=(owner,id,sourceKey,revision,topics)=>saveTopicReview(db,owner,id,{sourceKey,revision,topics,ruleVersion:TOPIC_RULE_VERSION});
   assert.equal((await save('a','ra',hash,0,['reading'])).status,'conflict');
   await refreshTopicEvidence(db,'a');await refreshTopicEvidence(db,'b');
   assert.equal((await save('b','ra',hash,0,['reading'])).status,'conflict');
@@ -70,6 +70,7 @@ test('A4 review is separate, revision fenced, source sensitive and deduplicated'
   assert.equal((await readStoredTopicSummary(db,'b')).confirmedMaterials,0);
   assert.deepEqual({...sql.prepare("SELECT title_md,body_md,category_md,tags_md FROM resources WHERE id='ra'").get()},{title_md:'原標題',body_md:'原正文',category_md:'原分類',tags_md:'原標籤'});
   await assert.rejects(save('a','ra',hash,2,['invalid']));
+  await assert.rejects(saveTopicReview(db,'a','ra',{sourceKey:hash,revision:2,topics:[],ruleVersion:'old'}));
   await assert.rejects(save('a','ra',hash,2,['reading','reading']));
   sql.exec("DELETE FROM attachments WHERE resource_id='ra';DELETE FROM resources WHERE id='ra'");
   assert.equal(sql.prepare("SELECT count(*) AS n FROM pptx_topic_reviews_candidate WHERE owner_id='a'").get().n,0);

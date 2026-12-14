@@ -120,3 +120,12 @@ try{
 assert.deepEqual(await counts(),{analysis:0,jobs:0});
 assert.equal((await topics('a')).attachments,0);assert.equal((await topics('b')).attachments,0);
 assert.equal((await stored('a')).attachments,0);assert.equal((await stored('b')).attachments,0);
+ // All attachments removed: independent teacher decision must survive for backup.
+ // Assert retention, then explicitly clear ONLY the fixed synthetic fixture between suites.
+ const retained=await (await expect(call('/qa/a/review-backup'),200)).json();
+ assert.equal(retained.length,1);assert.equal(retained[0].resourceId,rid);
+ assert.equal(retained[0].revision,3);assert.deepEqual(retained[0].topics,[]);
+ await expect(call('/qa/a/review-cleanup/'+rid,'DELETE'),200);
+ assert.deepEqual(await (await expect(call('/qa/a/review-backup'),200)).json(),[]);
+ console.log('LOCAL_A4_REVIEW_RETENTION passed: decision survives attachment cleanup; fixed fixture reset only after assertion');
+

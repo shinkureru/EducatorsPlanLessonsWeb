@@ -41,7 +41,7 @@ export async function handlePptxAnalysis(req,db,bucket,owner){
   if(files.length>500)return fail(503,'topic_limit');
   const result=await readStoredTopicSummary(db,owner);
   if(!result.complete)return json({...result,files});
-  return json({complete:true,ruleVersion:result.ruleVersion,files,suggestion:result.suggestions.find(s=>s.resourceId===id)||null});
+  return json({complete:true,ruleVersion:result.ruleVersion,files,topics:result.topics,suggestion:result.suggestions.find(s=>s.resourceId===id)||null});
  }
  if(method==='PUT'){
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return fail(415,'invalid_content_type');

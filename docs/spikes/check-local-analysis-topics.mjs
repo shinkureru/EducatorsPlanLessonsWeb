@@ -17,7 +17,7 @@ const upload=async(owner,id)=>(await (await expect(attachment(owner,id,'POST',by
 const counts=async()=> (await (await expect(call('/qa/analysis-counts'),200)).json());
 const before=(await (await expect(resource('a',rid),200)).json()).resource;
 const bId=crypto.randomUUID(),aId=crypto.randomUUID();
-const {id:_,revision:__,...create}=before;
+const {id:_,revision:__,created_at:___,updated_at:____,...create}=before;
 await expect(resource('a',null,'POST',{...create,id:aId,title_md:'另一份合成素材',category_md:'教師原分類',tags_md:'教師原標籤',body_md:'教師原正文'}),201);
 await expect(resource('b',null,'POST',{...create,id:bId}),201);
 const files=[];

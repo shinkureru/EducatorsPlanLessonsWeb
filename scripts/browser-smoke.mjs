@@ -15,7 +15,7 @@ let analyticsFault=false;const categoryQueries=[],courseQueries=[],presentationQ
 const libraryQueries=[],libraryId='00000000-0000-4000-8000-000000000888';
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let probeMode='off',probeOutcome='accepted',probePosts=0,probeCancelled=0;
-let holdEntry=false,holdFonts=false,holdLibrary=false;const heldEntries=[],heldFonts=[],heldLibrary=[];
+let holdEntry=false,holdFonts=false,holdLibrary=false,failLibrary=false,failedLibraryResponses=0;const heldEntries=[],heldFonts=[],heldLibrary=[];
 function releaseLibrary(){holdLibrary=false;for(const send of heldLibrary.splice(0))send();}
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
@@ -71,6 +71,7 @@ const server=createServer((req,res)=>{
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
  if(!file.startsWith(root+'/')||!existsSync(file)){res.writeHead(404);return res.end();}
  const send=()=>{if(res.destroyed)return;res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));};
+ if(failLibrary&&/^\/assets\/LibrarySearch-[^/]+\.js$/.test(path)){failedLibraryResponses++;res.writeHead(503,{'Cache-Control':'no-store','Content-Type':'text/plain'});return res.end('synthetic library chunk failure');}
  if(holdLibrary&&/^\/assets\/LibrarySearch-[^/]+\.js$/.test(path)){heldLibrary.push(send);return;}
  if(holdEntry&&path.startsWith('/assets/')&&path.endsWith('.js')){heldEntries.push(send);return;}
  if(holdFonts&&/\.woff2?$/.test(path)){heldFonts.push(send);return;}send();
@@ -1139,7 +1140,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){
    await size(w,h);await overflow();
    const geometry=await ev("(()=>{const root=document.querySelector('[data-library-search]'),hub=root.querySelector('[data-material-hub]'),first=root.querySelector('[data-library-source]'),controls=[...root.querySelectorAll('form button,form select,form input,[data-material-hub] a')],a=hub.getBoundingClientRect(),b=first.getBoundingClientRect();return {width:innerWidth,managementBeforeResults:a.bottom<=b.top,managementHeight:Math.round(a.height),minControlHeight:Math.min(...controls.map(x=>x.getBoundingClientRect().height)),innerScroll:[...root.querySelectorAll('section,.lesson-rows')].filter(e=>/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1).length};})()");
-   assert.equal(geometry.managementBeforeResults,true);assert.equal(geometry.innerScroll,0);if(w<900)assert.ok(geometry.minControlHeight>=43.5,'mobile controls retain 44px target height');iaGeometry.push(geometry);
+   console.log('IA4_LIBRARY_GEOMETRY '+JSON.stringify(geometry));
+   assert.equal(geometry.managementBeforeResults,true);assert.equal(geometry.innerScroll,0);if(w<900)assert.ok(geometry.minControlHeight>=43.5,'mobile controls retain 44px target height');if(w===320||w===390)assert.ok(geometry.managementHeight<(w===320?435:383),`mobile management ${w}px: ${geometry.managementHeight}px must be shorter than published baseline`);iaGeometry.push(geometry);
   }
   console.log('IA4_LIBRARY_CONTEXT '+JSON.stringify({pendingLabel:true,appliedLabel:true,originalId:originalMaterial,geometry:iaGeometry}));
   await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
@@ -1186,6 +1188,29 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   assert.equal(await ev("!document.querySelector('main [data-presentation-assets] .collection-list').textContent.includes('簡報資產回歸測試')"),true);
   console.log('PRESENTATION_ASSET_QA passed: exact tag, identical record ID, search/category/linked lesson, invalid URL rejection, external link, four widths, reload reset, no native editor');
   console.log('DEMO_STATIC_FIGURE_QA passed: no eager requests, same-origin fixed SVG, original reader and PNG attachment regressions');
+  // 獨立新文件注入搜尋 JS 503，驗證實際錯誤邊界、原管理入口、取消重整及恢復；不以延遲測試冒充下載失敗。
+  failLibrary=true;
+  try{
+   await route('/lessons');await cdp('Page.reload',{ignoreCache:true});await until(()=>visible('main .lesson-list .lesson-row'));
+   await route('/library');await until(()=>failedLibraryResponses>0&&visible('main .lesson-error[role=alert]'));
+   assert.equal(await visible('[data-library-search] input'),false);
+   assert.equal(await ev("document.querySelectorAll('main [data-material-hub]').length"),1);
+   assert.equal(await ev("document.querySelectorAll('main [data-material-hub] a').length"),8);
+   await size(320,640);await overflow();
+   await click('main [data-material-hub] a[href$="#/presentations"]');await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));
+   await click(assetLibrary+' .collection-list .lesson-row');await until(()=>visible(assetLibrary+' .reader-title'));
+   // 故障狀態不應等待正常搜尋輸入框；實際返回原素材庫並驗證錯誤介面。
+   await click('main .page-heading a[href$="#/library"]');await until(()=>visible('main .lesson-error[role=alert]'));
+   const failedOrigin=await ev('performance.timeOrigin');
+   await textButton('重新整理','main .lesson-error');await confirmChoice(false);
+   assert.equal(await ev('performance.timeOrigin'),failedOrigin);assert.equal(await visible('main .lesson-error[role=alert]'),true);
+   failLibrary=false;
+   await textButton('重新整理','main .lesson-error');await confirmChoice();
+   await until(()=>ev(`performance.timeOrigin!==${failedOrigin}`));await until(()=>visible('[data-library-search] input'));
+   await librarySearch('閱讀角提案');await until(()=>visible('[data-library-source=material] [data-record-id="00000000-0000-4000-8000-000000000201"]'));
+   assert.equal(await visible('main .lesson-error[role=alert]'),false);
+   console.log('IA4_LIBRARY_FAILURE_RECOVERY '+JSON.stringify({failedResponses:failedLibraryResponses,managementLinks:8,originalReader:true,cancelReload:true,recoveredOriginalId:'00000000-0000-4000-8000-000000000201'}));
+  }finally{failLibrary=false;}
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');assert.deepEqual(nativeDialogs,[],'all app confirmations must be custom');assert.equal(await visible('.jelly-overlay'),false);console.log('Custom feedback verified: delete cancel/confirm, nested Escape, import cancel/confirm, nonblocking save toast');
   assert.match(readFileSync(join(root,'index.html'),'utf8'),/connect-src 'none'/);
   console.log('LESSON_DEMO_SMOKE passed: independent Pages base and hash routes, all eight readers, edit cancel/save, demo reset, no API requests, mobile/tablet/desktop');

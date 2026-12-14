@@ -5,12 +5,12 @@ import {useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigatio
 import CollectionState,{collectionFeedback,CollectionSearch,CollectionRefresh,CollectionAdd} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard,useScopeReset} from './lib/useCollectionRead';
-import {lockedOperation,describeDocumentError as describe} from './lib/lockedOperation';
-import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
+import {useDocumentDraft,describeDocumentError as describe} from './lib/lockedOperation';
+import {lazy,Suspense,useCallback,useEffect,useState} from 'react';
 import {BookOpen,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {EditorLoading} from './LoadingFeedback';
-import {useConfirm,discard,deletion} from './Confirmation';
+import {deletion} from './Confirmation';
 import {ReaderFrame,ReaderStatus,SourceLink} from './ReadDocument';
 import {demo,lessonApi} from './lessonApi';
 import type {Draft,Filters,Summary} from './lessonApi';
@@ -49,12 +49,9 @@ function LessonAssets({id,active,initialOpen,onOpen}:{id:string;active:boolean;i
 }
 // 教案庫集中管理草稿、版本、確認視窗與閱讀導覽。
 export default function LessonLibrary({active,notify,scope,tagScope,clearScope,canLink,onLinkedOpen,keepCourse}:{active:boolean;canLink:boolean;keepCourse:boolean;onLinkedOpen:(path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>void;scope:string|null;tagScope:boolean;clearScope:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
- const ask=useConfirm();const [opening,setOpening]=useState(false);
+ const {ask,lock,original,draft,setDraft,editing,dirty,setDirty,busy,opening,error,setError,leave:canLeave,run,accept,start,edit:beginEdit,cancel,read,clearReader}=useDocumentDraft<Draft>(describe);
  const [filters,setFilters]=useState(emptyFilters),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[tag,setTag]=useState('');
- const [draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);
- const [editing,setEditing]=useState(false),[quick,setQuick]=useState(false);const original=useRef<Draft|null>(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
- const lock=useRef(false),[refresh,setRefresh]=useState(0);
+ const [quick,setQuick]=useState(false),[saved,setSaved]=useState(''),[refresh,setRefresh]=useState(0);
  // 分析頁帶入的分類或標籤改變時重設本地搜尋與頁碼。
  function resetFilters(){setSearch('');setCategory('');setTag('');setFilters(emptyFilters);}
  useScopeReset(scope,tagScope,resetFilters);
@@ -62,24 +59,22 @@ export default function LessonLibrary({active,notify,scope,tagScope,clearScope,c
  const load=useCallback((signal:AbortSignal)=>lessonApi.list(filters,signal,tagScope?null:scope,tagScope?scope:null),[filters,scope,tagScope]);
  const {rows,more,loading:listBusy,listError,retaining}=useCollectionRead(active,JSON.stringify([filters,scope,tagScope]),refresh,setRefresh,load,describe);
  useDraftGuard(dirty);
- const canLeave=async()=>!dirty||await ask(discard());
  function change(k:keyof Pick<Draft,'title_md'|'body_md'|'category_md'|'tags_md'>,v:string){if(lock.current)return;setDraft(d=>d?{...d,[k]:v}:d);setDirty(true);setSaved('');}
  // 快速建立只儲存必要標題及選填分類；正文仍可日後用原編輯器補充。
- async function create(quickStart=false){rememberList();if(lock.current||!await canLeave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setQuick(quickStart);setEditing(true);setDraft({...blank(quickStart),category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':''});setDirty(true);setSaved('');setError('');}
- function edit(){if(!draft||lock.current)return;setQuick(false);original.current={...draft};setEditing(true);setError('');}
- async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');setSaved('已儲存');}
- const run=(fn:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,describe,fn);
- async function open(id:string){if(lock.current||!await canLeave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const l=await lessonApi.get(id);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式':'已儲存');});}finally{setOpening(false);}}
+ async function create(quickStart=false){rememberList();if(lock.current||!await canLeave()||lock.current)return;setQuick(quickStart);start({...blank(quickStart),category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':''});setSaved('');}
+ function edit(){beginEdit(()=>setQuick(false));}
+ const cancelEdit=()=>cancel(()=>setSaved('已儲存'));
+ const open=(id:string)=>read(id,rememberList,async()=>{accept(await lessonApi.get(id));setSaved(demo?'展示模式':'已儲存');});
  // 儲存與另存副本共用版本契約；失敗不清除草稿。
- async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
- async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setDirty(false);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}
+ async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);accept(l);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
+ async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);accept(null);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}
  // 離開功能時重置閱讀器，保留未完成的浮窗草稿與篩選。
  // 本次素材往返保留已讀教案及查閱條件，其他離頁仍走原清理；隱藏素材查詢暫停。
- useResetReaderOnDeparture(active,editing||keepCourse,busy,opening,()=>{setDraft(null);original.current=null;setError('');});
+ useResetReaderOnDeparture(active,editing||keepCourse,busy,opening,clearReader);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const filtered=!!(scope!==null||filters.q||filters.category||filters.tag);
  const rememberList=useReadingNavigation(active,reading);
- function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}
+ function backToList(){if(lock.current||editing)return;clearReader();}
  return <section data-reading={reading} className="lesson-library" aria-label="教案庫">
  {!demo&&<p className="workspace-privacy">教案僅供你的帳號使用。請勿輸入學生個資。</p>}
  {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}

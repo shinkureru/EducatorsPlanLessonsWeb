@@ -41,7 +41,17 @@ export async function handlePptxAnalysis(req,db,bucket,owner){
   if(files.length>500)return fail(503,'topic_limit');
   const result=await readStoredTopicSummary(db,owner);
   if(!result.complete)return json({...result,files});
-  return json({complete:true,ruleVersion:result.ruleVersion,files,topics:result.topics,suggestion:result.suggestions.find(s=>s.resourceId===id)||null});
+  const suggestion=result.suggestions.find(s=>s.resourceId===id)||null;
+  // Bind evidence names on the server using the same owned resource's ready attachments.
+  // Missing sources mean the read changed; never label evidence with another file.
+  if(suggestion){
+   const names=new Map(files.map(f=>[f.id,f.filename]));
+   for(const topic of suggestion.topics)for(const source of topic.sources){
+    if(!names.has(source.attachmentId))return fail(409,'topic_changed');
+    source.filename=names.get(source.attachmentId);
+   }
+  }
+  return json({complete:true,ruleVersion:result.ruleVersion,files,topics:result.topics,suggestion});
  }
  if(method==='PUT'){
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return fail(415,'invalid_content_type');

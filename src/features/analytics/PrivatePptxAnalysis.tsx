@@ -10,20 +10,20 @@ type Suggestion={review:{state:string;topics:string[];revision:number;sourceKey:
 type Data={complete:boolean;remaining?:number;materials?:number;uniqueOriginals?:number;confirmedMaterials?:number;states?:Record<string,number>;topics?:Topic[];ruleVersion?:string;suggestion?:Suggestion|null;files?:{id:string;filename:string;state:string;attempts:number}[]};
 const initial=(s?:Suggestion|null)=>s?.review.revision?s.review.topics:s?.topics.map(t=>t.id)||[];
 export default function PrivatePptxAnalysis({resourceId,onClose}:{resourceId?:string;onClose?:()=>void}){
- const [data,setData]=useState<Data>(),[error,setError]=useState(false),[busy,setBusy]=useState(false),[tick,setTick]=useState(0),[choice,setChoice]=useState<string[]>([]);
+ const [data,setData]=useState<Data>(),[status,setStatus]=useState(''),[tick,setTick]=useState(0),[choice,setChoice]=useState<string[]>([]);
  const lock=useRef(false),ready=useSyncExternalStore(subscribeConnection,getConnection).kind==='ready',path=resourceId?'resources/'+resourceId:'summary';
- const reload=()=>setTick(n=>n+1);
- useEffect(()=>{setData(undefined);if(!ready)return;const ac=new AbortController();void jsonBodyRequest<Data>(base+path,'GET',undefined,15000,ac.signal).then(v=>{if(!ac.signal.aborted){setData(v);setChoice(initial(v.suggestion));}},()=>{if(!ac.signal.aborted)setError(true);});return()=>ac.abort();},[path,tick,ready]);
- async function act(p:string,body?:unknown){if(lock.current||!ready)return;lock.current=true;setBusy(true);setError(false);try{await jsonBodyRequest(base+p,body?'PUT':'POST',body,130000);}catch{setError(true);}finally{lock.current=false;setBusy(false);reload();}}
- const button=(label:string,fn:()=>void,disabled=false,pressed?:boolean)=><button key={label} type="button" className="secondary" style={{minHeight:44,minWidth:44,...(pressed?{borderColor:'var(--accent)'}:{})}} disabled={busy||disabled} aria-pressed={pressed} onClick={fn}>{label}</button>;
+ const reload=()=>setTick(n=>n+1),busy=status==='busy',error=status==='error';
+ useEffect(()=>{setData(undefined);if(!ready)return;const ac=new AbortController();void jsonBodyRequest<Data>(base+path,'GET',undefined,15000,ac.signal).then(v=>{if(!ac.signal.aborted){setData(v);setChoice(initial(v.suggestion));}},()=>{if(!ac.signal.aborted)setStatus('error');});return()=>ac.abort();},[path,tick,ready]);
+ async function act(p:string,body?:unknown){if(lock.current||!ready)return;lock.current=true;setStatus('busy');try{await jsonBodyRequest(base+p,body?'PUT':'POST',body,130000);setStatus('');}catch{setStatus('error');}finally{lock.current=false;reload();}}
+ const button=(label:string,fn:()=>void,disabled=false,pressed?:boolean)=><button key={label} type="button" className="secondary" style={{minHeight:44,minWidth:44,borderColor:pressed?'var(--accent)':undefined}} disabled={busy||disabled} aria-pressed={pressed} onClick={fn}>{label}</button>;
  const s=data?.suggestion;
  if(!ready)return null;
  return <section className="glass-section analytics-panel" data-private-pptx-analysis="">
  <h2>簡報主題分析 {onClose&&button('返回分類',onClose)}</h2>
  {error&&<p role="alert">未確認，請更新狀態。</p>}
- {button('更新狀態',()=>{setError(false);reload()})}
+ {button('更新狀態',()=>{setStatus('');reload()})}
  {!data&&!error&&<p role="status">讀取中…</p>}
- {data?.files?.map(f=><p key={f.id}>{f.filename} · {states[f.state]}（{f.attempts}/3） {['failed','unanalysed'].includes(f.state)&&f.attempts<3&&button(f.attempts?'重試分析':'分析原檔',()=>void act('files/'+f.id))}</p>)}
+ {data?.files?.map(f=><p key={f.id}>{f.filename} · {states[f.state]}（{f.attempts}/3） {(f.state==='failed'||f.state==='unanalysed')&&f.attempts<3&&button(f.attempts?'重試分析':'分析原檔',()=>void act('files/'+f.id))}</p>)}
  {data&&!data.complete&&<p>待處理證據：{data.remaining}{button('建立分類證據',()=>void act('refresh'))}</p>}
  {data?.complete&&!resourceId&&<><p>教材 {data.materials} · 唯一原檔 {data.uniqueOriginals} · 已確認 {data.confirmedMaterials}</p><p>{Object.entries(data.states||{}).map(([k,n])=>states[k]+' '+n).join(' · ')}</p>{data.topics?.map(t=><p key={t.id}>{t.label}：建議 {t.materialCount} / 確認 {t.confirmedMaterialCount}</p>)}<small>未分析不代表未備課。</small><Link to="/library">前往素材庫</Link></>}
  {s&&<><p>{states[s.review.state]}</p>

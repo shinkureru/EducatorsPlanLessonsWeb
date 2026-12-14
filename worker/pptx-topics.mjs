@@ -33,15 +33,16 @@ export function derivePptxTopicEvidence(slides){
  return {chars,hits};
 }
 // 只供已驗證 owner 的本地 D1 候選。每個來源只接一筆 metadata，ready 才讀原分析。
-export async function buildLocalTopicSummary(db,owner){
- if(typeof owner!=='string'||!owner)fail();
- const sql=`SELECT a.id AS attachment_id,a.resource_id,a.owner_id,
+export const LOCAL_TOPIC_ROWS_SQL=`SELECT a.id AS attachment_id,a.resource_id,a.owner_id,
  CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'failed' WHEN j.state='ready' AND p.attachment_id IS NULL THEN 'failed' ELSE coalesce(j.state,'unanalysed') END AS state,
  p.source_sha256,p.profile
  FROM attachments a JOIN resources r ON r.id=a.resource_id AND r.owner_id=a.owner_id
  LEFT JOIN pptx_analysis_jobs_candidate j ON j.attachment_id=a.id AND j.owner_id=a.owner_id AND j.resource_id=a.resource_id
  LEFT JOIN pptx_analysis_candidate p ON p.attachment_id=a.id AND p.owner_id=a.owner_id AND p.resource_id=a.resource_id
  WHERE a.owner_id=? AND a.state='ready' AND a.media_type=? ORDER BY a.id LIMIT 501`;
+export async function buildLocalTopicSummary(db,owner){
+ if(typeof owner!=='string'||!owner)fail();
+ const sql=LOCAL_TOPIC_ROWS_SQL;
  const rows=(await db.prepare(sql).bind(owner,PPTX_MEDIA_TYPE).all()).results;
  if(rows.length>limits.attachments)fail();
  const accumulator=createTopicAccumulator(owner);
@@ -59,7 +60,27 @@ export async function buildLocalTopicSummary(db,owner){
  if(JSON.stringify(current)!==JSON.stringify(rows))fail();
  return accumulator.finish();
 }
-export function createTopicAccumulator(owner){
+// 已持久化證據不再掃描正文；仍使用同一套詞頻與 IDF 演算法。
+export function encodeTopicEvidence(slides){
+ const e=derivePptxTopicEvidence(slides);
+ return JSON.stringify({chars:e.chars,hits:[...e.hits.values()]});
+}
+function decodeTopicEvidence(raw){
+ if(typeof raw!=='string'||raw.length>65536)fail();
+ const e=JSON.parse(raw);if(!e||!Number.isSafeInteger(e.chars)||e.chars<0||e.chars>limits.deckChars||!Array.isArray(e.hits)||e.hits.length>terms.length)fail();
+ const hits=new Map();
+ for(const h of e.hits){
+  if(!h||!terms.includes(h.term)||hits.has(h.term)||!Number.isSafeInteger(h.count)||h.count<1||h.count>400||!Array.isArray(h.sources)||h.sources.length!==Math.min(h.count,limits.evidencePerTopic))fail();
+  const loc=new Set();
+  for(const x of h.sources){
+   if(!x||x.term!==h.term||!Number.isSafeInteger(x.page)||x.page<1||x.page>200||!['text','notes'].includes(x.field)||loc.has(x.page+':'+x.field))fail();
+   loc.add(x.page+':'+x.field);
+  }
+  hits.set(h.term,{term:h.term,count:h.count,sources:h.sources.map(x=>({page:x.page,field:x.field,term:x.term}))});
+ }
+ return {chars:e.chars,hits};
+}
+export function createTopicAccumulator(owner,{cached=false}={}){
  if(typeof owner!=='string'||!owner)fail();
  const docs=new Map(),materials=new Map(),seen=new Set(),states={unanalysed:0,running:0,failed:0,ready:0};let corpusChars=0;
  return {
@@ -73,7 +94,7 @@ export function createTopicAccumulator(owner){
    const hash=row.source_sha256;
    if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash)||row.profile!=='pptx-text-v1')fail();
    if(!docs.has(hash)){
-    const evidence=derivePptxTopicEvidence(slides);corpusChars+=evidence.chars;if(corpusChars>limits.corpusChars)fail();
+    const evidence=cached?decodeTopicEvidence(slides):derivePptxTopicEvidence(slides);corpusChars+=evidence.chars;if(!cached&&corpusChars>limits.corpusChars)fail();
     docs.set(hash,evidence.hits);
    }
    const prev=m.originals.get(hash);

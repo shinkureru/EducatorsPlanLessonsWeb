@@ -46,8 +46,8 @@ const pages=[
 const corePages=[{...pages[0],Icon:LayoutGrid},{...pages[1],Icon:BookOpen},{...pages[2],Icon:CalendarDays},{...pages[12],Icon:FolderOpen}];
 const corePath=(path:string)=>path==='/'||path==='/lessons'||path==='/calendar'||path==='/settings'?path:'/library';
 // 保留用途分組的原管理入口；IA-3 搜尋另依已授權的各庫 API 讀取分頁摘要。
-const libraryGroups=[['教學素材','上課會用到的簡報、教材與活動',[11,3,4,5]],['備課筆記','準備課程時的想法、提示詞與範本',[6,7,9]],['歷史教學紀錄','找回以前的課後心得',[8]]] as const;
-function LibraryEntry(){return <section className="glass-section" data-material-hub=""><div className="section-heading"><h2>各類素材管理</h2></div>{libraryGroups.map(([title,,indices])=><div key={title}><h3>{title}</h3><div className="lesson-filters">{indices.map(i=>{const {path,label}=pages[i];return <Link className="secondary" key={path} to={path} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)}>{label}</Link>})}</div></div>)}</section>}
+const libraryGroups=[['教學素材',[11,3,4,5]],['備課筆記',[6,7,9]],['歷史教學紀錄',[8]]] as const;
+function LibraryEntry(){return <section className="glass-section" data-material-hub=""><div className="section-heading"><h2>各類素材管理</h2></div>{libraryGroups.map(([title,indices])=><div key={title}><h3>{title}</h3><div className="lesson-filters">{indices.map(i=>{const {path,label}=pages[i];return <Link className="secondary" key={path} to={path} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)}>{label}</Link>})}</div></div>)}</section>}
 
 const MemoNote=memo(CloudNote),MemoLessons=memo(LessonLibrary),MemoResources=memo(ResourceLibrary),MemoPlanner=memo(Planner),MemoBackup=memo(BackupPanel);
 const waitView=<Skeleton variant="workspace" label="載入工作區…"/>;

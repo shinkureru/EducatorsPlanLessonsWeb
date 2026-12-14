@@ -181,7 +181,7 @@ body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable=t
 html[data-theme-reveal=sweep] :is(button,a,.quick-card){transition:none!important}
 html[data-theme-reveal=sweep]::view-transition-group(root){animation:none;background:linear-gradient(135deg,#b9c8f5,#c6eddf 48%,#e7c8ed)}
 html[data-theme=dark][data-theme-reveal=sweep]::view-transition-group(root){background:linear-gradient(135deg,#687ba8,#6ba99d 48%,#9581ad)}
-html[data-theme-reveal=sweep]::view-transition-old(root),html[data-theme-reveal=sweep]::view-transition-new(root){animation:aurora-sweep .72s cubic-bezier(.38,.08,.24,1) both;mix-blend-mode:normal;mask-size:300% 300%;mask-repeat:no-repeat}
+html[data-theme-reveal=sweep]::view-transition-old(root),html[data-theme-reveal=sweep]::view-transition-new(root){animation:aurora-sweep .72s cubic-bezier(.38,.08,.24,1) both;mix-blend-mode:normal;mask-size:250% 250%;mask-repeat:no-repeat}
 html[data-theme-reveal=sweep]::view-transition-old(root){z-index:0;mask-image:linear-gradient(to bottom right,transparent 46%,#000 58%)}
 html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:linear-gradient(to bottom right,#000 42%,transparent 54%)}
 @keyframes aurora-sweep{from{mask-position:100% 100%}to{mask-position:0% 0%}}::view-transition{pointer-events:none}

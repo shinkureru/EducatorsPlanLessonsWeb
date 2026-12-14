@@ -111,7 +111,7 @@ assert.deepEqual(await counts(),{analysis:0,jobs:0});
 console.log('LOCAL_ANALYSIS_ZIP_REBUILD passed: real generated Chinese decks, failed read/retry, concurrent claim, hashes, new owner and IDs, exact originals, deleting visibility and cascade');
 console.log('LOCAL_BACKUP_V4_RESTORE_SLICE passed: live download, exact ZIP, validation before writes, new resource/file IDs, two owners, cleanup');
 
- // Retry exhaustion does not delete or mutate the original. No automatic retry/lease recovery yet.
+ // Retry exhaustion does not delete or mutate the original. No automatic scheduling; explicit lease recovery is tested separately.
 const capped=(await (await expect(attachment('a',rid,'POST',bytes,'重試測試.pptx'),201)).json()).file;
 try{
  for(let i=1;i<=3;i++){

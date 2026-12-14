@@ -234,4 +234,5 @@ html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:li
 /* 素材庫用途入口沿用既有玻璃面板與控制元件，無額外固定欄或巢狀捲動。 */
 [data-material-hub],[data-library-search]{display:grid;gap:12px}[data-library-search]{margin-bottom:12px}[data-library-applied]{overflow-wrap:anywhere}[data-material-hub] .lesson-filters{margin-top:8px}[data-material-hub] a,.page-heading>a.secondary{text-decoration:none;color:var(--text)}
 [aria-label="課程工作階段"]{margin-block:8px}
-@media(max-width:900px){[data-material-hub] a,.page-heading>a.secondary{min-height:44px}}
+/* 手機管理區原高435/383px；用途分組保留、兩欄並列，不縮減觸控高度或藏起管理入口。 */
+@media(max-width:900px){[data-material-hub] a,.page-heading>a.secondary{min-height:44px}[data-material-hub]{gap:8px}[data-material-hub]>.section-heading{margin-bottom:0}[data-material-hub] .lesson-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}[data-material-hub] a{white-space:normal;text-align:center;padding:6px;overflow-wrap:anywhere}}

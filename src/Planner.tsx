@@ -77,7 +77,7 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  const linkedBlocked=editing||dirty||busy||opening;
- function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {lessonId,resourceId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}rememberList();startDraft(lessonId);}
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {lessonId,resourceId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}if(lessonId||linkedCreate.standalone){rememberList();startDraft(lessonId);}}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  function backToList(){if(lock.current||editing)return;clearReader();}
  const shortcut=course?.filter==='material'?'/resources':course?.filter==='worksheet'?'/worksheets':null;

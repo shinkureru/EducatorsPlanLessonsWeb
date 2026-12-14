@@ -73,7 +73,7 @@ export default function ResourceLibrary({active,kind,notify,scope,tagScope,clear
  const rememberList=useReadingNavigation(active,reading);
  const linkedBlocked=editing||dirty||busy||opening;
  // 既有草稿或忙碌操作一律阻擋捷徑；資產開啟與新增共用一次性請求。
- function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {resourceId,lessonId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}rememberList();startDraft(lessonId);}
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {resourceId,lessonId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}if(lessonId||linkedCreate.standalone){rememberList();startDraft(lessonId);}}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  function backToList(){if(lock.current||editing)return;clearReader();setAttachments([]);}
  return <section data-reading={reading} className="lesson-library" data-presentation-assets={presentation?true:undefined}>{presentation&&<p className="workspace-privacy">在 PowerPoint、Google 簡報或 Canva 製作；這裡收藏原檔、HTTPS 分享連結及教案關聯。保留「簡報」標籤即可在此顯示。原檔上傳與下載依環境授權開放。</p>}{!presentation&&!demo&&<p className="workspace-privacy">私人教材庫；影片僅收藏連結，不會下載或自動載入外部影片。</p>}

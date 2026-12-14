@@ -1,11 +1,12 @@
 // A3 離線候選：未接 API、D1 或 ZIP。僅儲存完整成功結果，保留來源及原字串。
 // NFKC + 小寫的逐頁字面搜尋，不宣稱斷詞、BM25 或語意分析。
 import {extractPptxText} from './pptx-text.mjs';
+import {PPTX_LIMITS} from '../src/lib/pptxEnvelope.mjs';
 import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
 const normalize=value=>value.normalize('NFKC').toLowerCase();
 export async function preparePptxAnalysis(bytes){
  // 同一份私有副本用於驗證與雜湊，避免跨 await 被其他呼叫者修改。
- if(!(bytes instanceof Uint8Array)||bytes.length>10*1024*1024)throw Error('pptx_analysis_input');
+ if(!(bytes instanceof Uint8Array)||bytes.length>PPTX_LIMITS.file)throw Error('pptx_analysis_input');
  const snapshot=new Uint8Array(bytes);
  const analysis=await extractPptxText(snapshot);
  const hash=await crypto.subtle.digest('SHA-256',snapshot);

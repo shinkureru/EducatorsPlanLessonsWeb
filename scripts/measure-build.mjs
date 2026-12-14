@@ -15,11 +15,13 @@ const sizes=xs=>[...xs].reduce((a,f)=>{const b=readFileSync(new URL(f,root));ret
 for(const [key,chunk] of Object.entries(manifest)){
  if(/SyntheticPresentationReader|syntheticReaderSession|react-reader-entry|renderer-protocol|isolated-child/.test(key)||/SyntheticPresentationReader|synthetic-reader|react-reader-entry|isolated-child/.test(chunk.file))throw Error('Synthetic renderer leaked into application build');
 }
+if(dir!=='dist-demo'&&Object.keys(manifest).some(key=>key.includes('DemoPptxTopics')))throw Error('Demo PPTX analysis UI leaked into private build');
 const assets=readdirSync(new URL('assets/',root));
 const figures=assets.filter(n=>n.startsWith('demo-figure-')).sort(),expectedFigures=dir==='dist-demo'?FIGURE_KEYS.map(k=>'demo-figure-'+k+'.svg').sort():[];
 if(JSON.stringify(figures)!==JSON.stringify(expectedFigures))throw Error('Demo figure asset isolation mismatch');
 for(const file of assets.filter(n=>n.endsWith('.js'))){
  const source=readFileSync(new URL('assets/'+file,root),'utf8');
+ if(dir!=='dist-demo'&&source.includes('data-demo-pptx-topics'))throw Error('Demo PPTX analysis executable in private build');
  if(source.includes('demo-presentation-v1')||source.includes('桌面投影片編輯'))throw Error('Retired native slide editor leaked into build');
  if(dir==='dist-demo'&&(source.includes('下載同名 PDF')||source.includes('原檔下載目前未開放')))throw Error('Private PPTX fallback leaked into Demo '+file);
  if(source.includes('合成教學簡報')||source.includes('reader_fixture')||source.includes('synthetic_fixture_only')||source.includes('render-candidate-v1')||source.includes('candidate-wide')||source.includes('candidate-long-')||source.includes('render-candidate-long-qa-v1'))throw Error('Synthetic renderer executable in application asset '+file);

@@ -1140,7 +1140,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){
    await size(w,h);await overflow();
    const geometry=await ev("(()=>{const root=document.querySelector('[data-library-search]'),hub=root.querySelector('[data-material-hub]'),first=root.querySelector('[data-library-source]'),controls=[...root.querySelectorAll('form button,form select,form input,[data-material-hub] a')],a=hub.getBoundingClientRect(),b=first.getBoundingClientRect();return {width:innerWidth,managementBeforeResults:a.bottom<=b.top,managementHeight:Math.round(a.height),minControlHeight:Math.min(...controls.map(x=>x.getBoundingClientRect().height)),innerScroll:[...root.querySelectorAll('section,.lesson-rows')].filter(e=>/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1).length};})()");
-   assert.equal(geometry.managementBeforeResults,true);assert.equal(geometry.innerScroll,0);if(w<900)assert.ok(geometry.minControlHeight>=43.5,'mobile controls retain 44px target height');if(w===320||w===390)assert.ok(geometry.managementHeight<(w===320?435:383),'mobile management must be shorter than published baseline');iaGeometry.push(geometry);
+   console.log('IA4_LIBRARY_GEOMETRY '+JSON.stringify(geometry));
+   assert.equal(geometry.managementBeforeResults,true);assert.equal(geometry.innerScroll,0);if(w<900)assert.ok(geometry.minControlHeight>=43.5,'mobile controls retain 44px target height');if(w===320||w===390)assert.ok(geometry.managementHeight<(w===320?435:383),`mobile management ${w}px: ${geometry.managementHeight}px must be shorter than published baseline`);iaGeometry.push(geometry);
   }
   console.log('IA4_LIBRARY_CONTEXT '+JSON.stringify({pendingLabel:true,appliedLabel:true,originalId:originalMaterial,geometry:iaGeometry}));
   await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
@@ -1198,7 +1199,8 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    await size(320,640);await overflow();
    await click('main [data-material-hub] a[href$="#/presentations"]');await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));
    await click(assetLibrary+' .collection-list .lesson-row');await until(()=>visible(assetLibrary+' .reader-title'));
-   await returnLibrary();await until(()=>visible('main .lesson-error[role=alert]'));
+   // 故障狀態不應等待正常搜尋輸入框；實際返回原素材庫並驗證錯誤介面。
+   await click('main .page-heading a[href$="#/library"]');await until(()=>visible('main .lesson-error[role=alert]'));
    const failedOrigin=await ev('performance.timeOrigin');
    await textButton('重新整理','main .lesson-error');await confirmChoice(false);
    assert.equal(await ev('performance.timeOrigin'),failedOrigin);assert.equal(await visible('main .lesson-error[role=alert]'),true);

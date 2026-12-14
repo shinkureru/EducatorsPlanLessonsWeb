@@ -137,3 +137,34 @@ test('PPTX near character limit reports local CPU and memory without claiming re
  assert.ok(result.slides[1].text.startsWith(payload));
  console.log('PPTX_TEXT_RESOURCE '+JSON.stringify({compressedBytes:bytes.length,characters:payload.length,wallMs:Math.round(performance.now()-start),cpuMicros:used.user+used.system,rssDelta:after.rss-mem.rss,heapDelta:after.heapUsed-mem.heapUsed}));
 });
+
+import {preparePptxAnalysis} from '../worker/pptx-analysis.mjs';
+import {createHash} from 'node:crypto';
+test('analysis preparation hashes the exact admitted file and preserves original text',async()=>{
+ const bytes=zip(textDeck()),before=Buffer.from(bytes);
+ const result=await preparePptxAnalysis(bytes);
+ assert.equal(result.sourceSha256,createHash('sha256').update(before).digest('hex'));
+ assert.equal(result.profile,'pptx-text-v1');
+ const slides=JSON.parse(result.slidesJson);
+ assert.equal(slides[1].text,'赤壁賦 & 蘇軾\n北宋\n文學');
+ assert.equal(slides[1].searchText,slides[1].text);
+ assert.deepEqual(bytes,before);
+});
+test('near original file limit synthetic OPC measures single-pass CPU and process memory',async()=>{
+ // 合法 XML 註解填充，不需要私人教材、圖片或外部依賴；不是 PowerPoint 實檔相容性證據。
+ const e=textDeck();let state=123;
+ for(let n=3;n<=9;n++){
+  const part='ppt/slides/slide'+n+'.xml',id='r'+n;
+  const filler=Buffer.alloc(Math.floor(1.35*1024*1024));
+  for(let i=0;i<filler.length;i++){state=(Math.imul(state,1664525)+1013904223)>>>0;filler[i]=state>>>24;}
+  e[0][1]=e[0][1].replace('</Types>','<Override PartName="/'+part+'" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>');
+  e[2][1]=e[2][1].replace('</p:sldIdLst>','<p:sldId id="'+(256+n)+'" r:id="'+id+'"/></p:sldIdLst>');
+  e[3][1]=e[3][1].replace('</Relationships>','<Relationship Id="'+id+'" Type="'+OFFICE+'slide" Target="slides/slide'+n+'.xml"/></Relationships>');
+  e.push([part,'<p:sld xmlns:p="'+P+'"><!--'+filler.toString('base64')+'--></p:sld>']);
+ }
+ const bytes=zip(e);assert.ok(bytes.length>=9*1024*1024&&bytes.length<=STORAGE_PREFLIGHT_LIMITS.file);
+ const start=performance.now(),cpu=process.cpuUsage(),memory=process.memoryUsage();
+ const result=await extractPptxText(bytes),usage=process.cpuUsage(cpu),after=process.memoryUsage();
+ assert.equal(result.slideCount,9);assert.equal(result.slides[1].text,'赤壁賦 & 蘇軾\n北宋\n文學');
+ console.log('PPTX_NEAR_FILE_LIMIT '+JSON.stringify({compressedBytes:bytes.length,wallMs:Math.round(performance.now()-start),cpuMicros:usage.user+usage.system,rssDelta:after.rss-memory.rss,heapDelta:after.heapUsed-memory.heapUsed,processPeakRssKiB:process.resourceUsage().maxRSS}));
+});

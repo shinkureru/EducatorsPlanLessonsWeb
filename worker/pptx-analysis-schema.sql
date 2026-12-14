@@ -18,6 +18,7 @@ CREATE TABLE pptx_analysis_jobs_candidate (
  state TEXT NOT NULL CHECK(state IN ('running','failed','ready')),
  attempts INTEGER NOT NULL CHECK(attempts BETWEEN 1 AND 3),
  token TEXT NOT NULL,
- error_code TEXT CHECK(error_code IS NULL OR error_code IN ('source_unavailable','analysis_rejected','persistence_failed'))
+ lease_until INTEGER NOT NULL DEFAULT 0 CHECK(lease_until>=0),
+ error_code TEXT CHECK(error_code IS NULL OR error_code IN ('source_unavailable','analysis_rejected','persistence_failed','lease_expired'))
 );
 CREATE INDEX idx_pptx_analysis_jobs_owner ON pptx_analysis_jobs_candidate(owner_id,attachment_id);

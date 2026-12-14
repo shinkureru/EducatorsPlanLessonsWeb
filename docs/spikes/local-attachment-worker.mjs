@@ -5,6 +5,7 @@ import {fixtureHashes} from './vendor/qa-fixture-hashes.mjs';
 import {createSyntheticPptxFileHandler,handleFiles,handleResources} from '../../worker/resources.mjs';
 import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
 import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from '../../worker/pptx-analysis-lifecycle.mjs';
+import {buildLocalTopicSummary} from '../../worker/pptx-topics.mjs';
 import {runAnalysisBenchmark} from './local-analysis-qa.mjs';
 const resource='00000000-0000-4000-8000-000000000001';
 const quotaResource='00000000-0000-4000-8000-000000000002';
@@ -39,20 +40,28 @@ export default {async fetch(req,env){
    const jobs=await q(env,'SELECT count(*) AS n FROM pptx_analysis_jobs_candidate').first();
    return Response.json({analysis:analysis.n,jobs:jobs.n});
   }
+  const topicRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/topics$/);
+  if(topicRoute&&req.method==='GET')return Response.json(await buildLocalTopicSummary(env.DB,topicRoute[1]));
   const searchRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/search$/);
   if(searchRoute&&req.method==='GET'){
    const rows=await searchLocalPptxAnalysis(env.DB,searchRoute[1],u.searchParams.get('q')||'',Number(u.searchParams.get('limit')||25),Number(u.searchParams.get('offset')||0));
    return Response.json(rows);
   }
-  const analysisRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/(run|read-failure|status)\/([0-9a-f-]+)$/);
+  const analysisRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/(run|read-failure|status|interrupt|lease-race)\/([0-9a-f-]+)$/);
   if(analysisRoute){
    const [,owner,mode,id]=analysisRoute;
    if(req.method==='GET'&&mode==='status'){
     const row=await localPptxAnalysisStatus(env.DB,owner,id);return Response.json(row,{status:row?200:404});
    }
    if(req.method!=='POST'||mode==='status')return new Response(null,{status:405});
-   const bucket=mode==='read-failure'?{get:async()=>{throw Error('synthetic_read_failure');}}:env.FILES;
+   // 僅合成本地測試：直接移動該工作期限，避免測試等待120秒；正式入口無此注入。
+   const expire=()=>q(env,"UPDATE pptx_analysis_jobs_candidate SET lease_until=unixepoch()-1 WHERE attachment_id=? AND owner_id=? AND state='running'",id,owner).run();
+   let recovered=null;
+   const bucket=mode==='read-failure'?{get:async()=>{throw Error('synthetic_read_failure');}}:
+    mode==='interrupt'?{get:async()=>{await expire();throw Error('synthetic_interrupt');}}:
+    mode==='lease-race'?{get:async key=>{await expire();recovered=await runLocalPptxAnalysis(env.DB,env.FILES,owner,id);return env.FILES.get(key);}}:env.FILES;
    const result=await runLocalPptxAnalysis(env.DB,bucket,owner,id);
+   if(mode==='lease-race'&&recovered)return Response.json({stale:result,recovered});
    return Response.json(result,{status:result.status==='not_found'?404:result.status==='not_claimed'?409:result.status==='failed'?503:200});
   }
   // Reserve a synthetic index only, no huge R2 writes; pending/failed count toward quota.

@@ -83,3 +83,14 @@ test('staging diagnostics are excluded from production and demo chunks',()=>{
  bundle['metrics.js'].modules=module('/repo/src/StagingMetrics.tsx',0);
  assert.doesNotThrow(()=>assertEntryBoundaries(bundle,'production'));
 });
+
+// 五個小型文件圖示的壓縮合併不得帶入其他程式或提前載入。
+test('document icons stay in a pure lazy chunk outside entry and analytics',()=>{
+ const icon='/repo/node_modules/lucide-react/dist/esm/icons/download.js',file='assets/document-icons-test.js';
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['analytics.js','lessons.js']),'analytics.js':chunk(module('/repo/src/features/analytics/AnalyticsHome.tsx')),'lessons.js':chunk(module('/repo/src/LessonLibrary.tsx'),[file]),[file]:chunk(module(icon))};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['main.js'].imports=[file];assert.throws(()=>assertEntryBoundaries(bundle),/Lazy document icons/);bundle['main.js'].imports=[];
+ bundle['analytics.js'].imports=[file];assert.throws(()=>assertEntryBoundaries(bundle),/Lazy document icons/);bundle['analytics.js'].imports=[];
+ bundle[file].modules={...module(icon),...module('/repo/src/EditDialog.tsx')};assert.throws(()=>assertEntryBoundaries(bundle),/only selected lazy icons/);
+ bundle[file].modules=module(icon);bundle['assets/other.js']=bundle[file];delete bundle[file];bundle['lessons.js'].imports=['assets/other.js'];assert.throws(()=>assertEntryBoundaries(bundle),/only selected lazy icons/);
+});

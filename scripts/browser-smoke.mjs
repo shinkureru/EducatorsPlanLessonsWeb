@@ -575,20 +575,39 @@ try{
   assert.equal(await ev("Array.from(document.querySelectorAll('main .reader-body table')).some(x=>x.getClientRects().length)"),true,'Markdown table rendered');
 
   await size(1440,900);await ev("window.scrollTo(0,0)");await wait(200);
-  // Check a real shared-highlight transition and immediate cancellation on next interaction.
-  await click('.sidebar a[href$="#/library"]');await until(()=>ev("!!document.querySelector('[data-interaction-motion=nav-shared]')"));
-  // Freeze live interaction animations; starting the theme snapshot must remove them rather than wait.
-  await ev("document.querySelectorAll('[data-interaction-motion]').forEach(x=>x.getAnimations().forEach(a=>a.pause()))");
-  assert.equal(await ev("Array.from(document.querySelectorAll('main [data-interaction-motion]')).every(x=>x.matches('.page-heading,.hero'))"),true,'only small page surfaces animate');
-  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.querySelector('[data-interaction-motion]')"));
+  // 在路由切換前監聽真實 WAAPI 圖層的 DOM 變化；微任務捕捉，不靠每100ms CDP 輪詢短暫動畫。
+  // 不攔截 animate、不延長產品動畫、不重試點擊；未捕捉到實際目標圖層仍失敗。
+  const captureNavSelection=(path,themeInterrupt=false)=>ev(`new Promise(resolve=>{
+   const target=${JSON.stringify(path)},interrupt=${JSON.stringify(themeInterrupt)},link=document.querySelector('.sidebar a[href$="#'+target+'"]');
+   const host=document.querySelector('.sidebar'),from=document.querySelector('main')?.dataset.route;
+   if(!link?.getClientRects().length||!host||from===target){resolve({found:false,from,target,reason:'invalid source or target'});return;}
+   let timer,done=false;const observer=new MutationObserver(sample);
+   function finish(result){if(done)return;done=true;observer.disconnect();clearTimeout(timer);resolve(result);}
+   function sample(){
+    if(document.querySelector('main')?.dataset.route!==target)return;
+    const layer=host.querySelector('[data-nav-selection-layer]'),g=layer?.querySelector('[data-interaction-motion=nav-shared]'),a=g?.getAnimations()[0];
+    if(!a)return;
+    const surfaces=Array.from(document.querySelectorAll('main [data-interaction-motion]')).every(x=>x.matches('.page-heading,.hero'));
+    document.querySelectorAll('[data-interaction-motion]').forEach(x=>x.getAnimations().forEach(animation=>animation.pause()));
+    a.currentTime=135;const x=g.getBoundingClientRect(),b=layer.getBoundingClientRect();
+    const result={found:true,from,target,surfaces,clipped:getComputedStyle(layer).overflow==='hidden'&&x.left>=b.left-1&&x.right<=b.right+1&&x.top>=b.top-1&&x.bottom<=b.bottom+1,ghost:[x.left,x.top,x.right,x.bottom],layer:[b.left,b.top,b.right,b.bottom]};
+    if(interrupt){const button=document.querySelector('[aria-label="切換明暗主題"]');result.liveBefore=!!host.querySelector('[data-interaction-motion=nav-shared]');button.click();result.cancelled=!document.querySelector('[data-interaction-motion]');}
+    finish(result);
+   }
+   observer.observe(host,{subtree:true,childList:true,attributes:true,attributeFilter:['data-interaction-motion']});
+   timer=setTimeout(()=>finish({found:false,from,target,route:document.querySelector('main')?.dataset.route,active:host.querySelector('a.active')?.getAttribute('aria-label'),viewport:[innerWidth,innerHeight],themeReveal:document.documentElement.dataset.themeReveal||null}),1500);
+   link.click();sample();
+  })`);
+  const exclusion=await captureNavSelection('/library',true);console.log('NAV_THEME_SELECTION '+JSON.stringify(exclusion));
+  assert.equal(exclusion.found,true,'real shared selection required before theme');assert.equal(exclusion.surfaces,true,'only small page surfaces animate');assert.equal(exclusion.liveBefore,true,'paused shared selection exists before theme');assert.equal(exclusion.cancelled,true,'theme immediately cancels live interaction animations');
+  await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.querySelector('[data-interaction-motion]')"));
   await until(()=>ev("!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   console.log('MOTION_EXCLUSION passed: bounded page surfaces, paused shared selection cleared before theme');
   // Smaller CSS viewport and higher device scale simulate enlarged desktop layout.
   await cdp('Emulation.setDeviceMetricsOverride',{width:1100,height:700,deviceScaleFactor:1.5,mobile:false});await wait(350);
-  // 在同一瀏覽器工作中點擊、捕捉真正的共享動畫並暫停於中點；避免兩次 CDP 間動畫自然結束或因幾何清理消失。
-  // 未出現動畫仍判定失敗，不重試導覽；原裁切容差及 135ms 取樣不變。
-  const zoomSelection=await ev("new Promise(resolve=>{const link=document.querySelector('.sidebar a[href$=\"#/lessons\"]');if(!link?.getClientRects().length){resolve({found:false,reason:'missing link'});return;}const deadline=performance.now()+1500;function sample(){const layer=document.querySelector('[data-nav-selection-layer]'),g=layer?.querySelector('[data-interaction-motion=nav-shared]'),a=g?.getAnimations()[0];if(layer&&g&&a){a.pause();a.currentTime=135;const x=g.getBoundingClientRect(),b=layer.getBoundingClientRect();resolve({found:true,clipped:getComputedStyle(layer).overflow==='hidden'&&x.left>=b.left-1&&x.right<=b.right+1&&x.top>=b.top-1&&x.bottom<=b.bottom+1,ghost:[x.left,x.top,x.right,x.bottom],layer:[b.left,b.top,b.right,b.bottom]});return;}if(performance.now()>=deadline){resolve({found:false,route:document.querySelector('main')?.dataset.route});return;}requestAnimationFrame(sample);}link.click();sample();})");
+  // 放大視窗同樣要求真實動畫；135ms 取樣及原裁切容差不變。
+  const zoomSelection=await captureNavSelection('/lessons');
   console.log('NAV_ZOOM_SELECTION '+JSON.stringify(zoomSelection));assert.equal(zoomSelection.found,true,'real shared selection animation required');assert.equal(zoomSelection.clipped,true,'shared selection stays in clipped sidebar');
   await size(720,700);await until(()=>ev("!document.querySelector('[data-nav-selection-layer]')"));await overflow();
   await size(1440,900);await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await ev("document.querySelector('.sidebar a.active')?.getAttribute('aria-label')==='備課素材庫'&&!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')"),true,'desktop route after zoom uses sidebar directly');await wait(350);

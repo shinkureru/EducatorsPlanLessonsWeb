@@ -116,3 +116,24 @@ test('PPTX text candidate fails closed on extracted character budget',async()=>{
  e[4][1]=e[4][1].replace('赤壁',payload);
  await assert.rejects(extractPptxText(zip(e)),/pptx_text_budget/);
 });
+
+// 驗證每個 ZIP 成員僅解壓一次，並量測合成近文字上限樣本（非 Workers 實機門檻）。
+test('PPTX text shares the original admission inflate and rejects late CRC corruption',async()=>{
+ const entries=textDeck(),bytes=zip(entries),Original=globalThis.DecompressionStream;
+ let count=0;
+ globalThis.DecompressionStream=class extends Original{constructor(...args){super(...args);count++;}};
+ try{
+  await extractPptxText(bytes);assert.equal(count,entries.length);
+  const broken=Buffer.from(bytes);const central=broken.readUInt32LE(broken.length-6);const last=entries.at(-1)[0];const pos=broken.indexOf(Buffer.from(last));
+  assert.ok(pos>=30&&pos<central);broken[pos+Buffer.byteLength(last)]^=255;
+  await assert.rejects(extractPptxText(broken));
+ }finally{globalThis.DecompressionStream=Original;}
+});
+test('PPTX near character limit reports local CPU and memory without claiming remote limits',async()=>{
+ const e=textDeck();let state=123;
+ const payload=Array.from({length:190000},()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return String.fromCharCode(0x4e00+state%18000);}).join('');
+ e[4][1]=e[4][1].replace('赤壁',payload);const bytes=zip(e),cpu=process.cpuUsage(),start=performance.now(),mem=process.memoryUsage();
+ const result=await extractPptxText(bytes),used=process.cpuUsage(cpu),after=process.memoryUsage();
+ assert.ok(result.slides[1].text.startsWith(payload));
+ console.log('PPTX_TEXT_RESOURCE '+JSON.stringify({compressedBytes:bytes.length,characters:payload.length,wallMs:Math.round(performance.now()-start),cpuMicros:used.user+used.system,rssDelta:after.rss-mem.rss,heapDelta:after.heapUsed-mem.heapUsed}));
+});

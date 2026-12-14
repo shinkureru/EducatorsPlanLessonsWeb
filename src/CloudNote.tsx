@@ -48,9 +48,9 @@ export default function CloudNote({slot,label,active,notify,linkedCreate,clearLi
  useResetReaderOnDeparture(active,draft,busy,opening,()=>{setSelected(null);setError('');});
  const reading=opening||!!selected;const rememberList=useReadingNavigation(active,reading);
  const open=useCallback(async(id:string)=>{if(lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>setSelected(await workspaceApi.getHistory(id)));}finally{setOpening(false);}},[rememberList,run]);
- // 素材庫捷徑只開啟既有筆記 ID；草稿或操作進行中時保留待處理捷徑，不自動重播。
+ // 素材庫捷徑開啟原筆記或明確新增；草稿或操作進行中保留待處理捷徑，不自動重播。
  const linkedBlocked=!!draft||dirty||busy||opening;
- function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const id=linkedCreate.resourceId;clearLinkedCreate();if(id)void open(id);}
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {resourceId,standalone}=linkedCreate;clearLinkedCreate();if(resourceId)void open(resourceId);else if(standalone)create();}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  return <section data-reading={reading} className={'cloud-note note-history '+(slot==='focus'?'note-compact':'')} aria-label={label}>
  {active&&linkedCreate&&!draft&&<LinkedCreatePending request={linkedCreate} blocked={linkedBlocked} start={startLinked} clear={clearLinkedCreate}/>}

@@ -57,3 +57,15 @@ console.log('LOCAL_D1_R2 passed: byte/count quota, concurrent reservation, put/d
 await import('./check-local-backup-restore.mjs');
 
 await import('./check-local-original-api.mjs');
+
+ // 本地D1使用500份×200頁的合成索引，與實際附件生命周期分開；不寫入R2。
+const benchmark=await (await expect(fetch(origin+'/qa/analysis-benchmark',{method:'POST',signal:AbortSignal.timeout(90000)}),200)).json();
+assert.deepEqual(benchmark.count,{decks:500,pages:100000});
+assert.deepEqual(benchmark.first,{count:50,id:'qa-bench-a-0001',page:1});
+assert.deepEqual(benchmark.last,{count:50,id:'qa-bench-a-0500',page:200});
+assert.deepEqual(benchmark.rare,[{id:'qa-bench-a-0500',page:200}]);
+assert.equal(benchmark.absent,0);assert.equal(benchmark.other,0);
+if(benchmark.fts.available){assert.equal(benchmark.fts.twoCharacterMatches,0);assert.equal(benchmark.fts.fourCharacterMatches,1);}
+assert.deepEqual(await (await expect(call('/qa/analysis-counts'),200)).json(),{analysis:0,jobs:0});
+assert.equal((await state()).rows.length,499);assert.equal((await state()).objects,0);
+console.log('LOCAL_D1_ANALYSIS_SEARCH '+JSON.stringify(benchmark));

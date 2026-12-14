@@ -9,3 +9,15 @@ CREATE TABLE pptx_analysis_candidate (
  slides_json TEXT NOT NULL CHECK(json_valid(slides_json) AND json_type(slides_json)='array' AND json_array_length(slides_json) BETWEEN 1 AND 200)
 );
 CREATE INDEX idx_pptx_analysis_candidate_owner ON pptx_analysis_candidate(owner_id,resource_id,attachment_id);
+
+-- 僅本地候選的處理狀態；不接受前端指定的狀態或原文。
+CREATE TABLE pptx_analysis_jobs_candidate (
+ attachment_id TEXT PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
+ owner_id TEXT NOT NULL,
+ resource_id TEXT NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+ state TEXT NOT NULL CHECK(state IN ('running','failed','ready')),
+ attempts INTEGER NOT NULL CHECK(attempts BETWEEN 1 AND 3),
+ token TEXT NOT NULL,
+ error_code TEXT CHECK(error_code IS NULL OR error_code IN ('source_unavailable','analysis_rejected','persistence_failed'))
+);
+CREATE INDEX idx_pptx_analysis_jobs_owner ON pptx_analysis_jobs_candidate(owner_id,attachment_id);

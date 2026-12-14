@@ -4,6 +4,8 @@ import {createHandler} from '../../worker/index.mjs';
 import {fixtureHashes} from './vendor/qa-fixture-hashes.mjs';
 import {createSyntheticPptxFileHandler,handleFiles,handleResources} from '../../worker/resources.mjs';
 import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
+import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from '../../worker/pptx-analysis-lifecycle.mjs';
+import {runAnalysisBenchmark} from './local-analysis-qa.mjs';
 const resource='00000000-0000-4000-8000-000000000001';
 const quotaResource='00000000-0000-4000-8000-000000000002';
 const allowed=new Set(fixtureHashes);
@@ -29,6 +31,29 @@ export default {async fetch(req,env){
    const rows=(await q(env,'SELECT id,owner_id,state,size_bytes FROM attachments ORDER BY id').all()).results;
    const objects=await env.FILES.list({limit:1000});
    return Response.json({rows,objects:objects.objects.length,truncated:objects.truncated});
+  }
+  // Local-only analysis rehearsal; fixed test identities, never imported by production router.
+  if(req.method==='POST'&&u.pathname==='/qa/analysis-benchmark')return Response.json(await runAnalysisBenchmark(env.DB));
+  if(req.method==='GET'&&u.pathname==='/qa/analysis-counts'){
+   const analysis=await q(env,'SELECT count(*) AS n FROM pptx_analysis_candidate').first();
+   const jobs=await q(env,'SELECT count(*) AS n FROM pptx_analysis_jobs_candidate').first();
+   return Response.json({analysis:analysis.n,jobs:jobs.n});
+  }
+  const searchRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/search$/);
+  if(searchRoute&&req.method==='GET'){
+   const rows=await searchLocalPptxAnalysis(env.DB,searchRoute[1],u.searchParams.get('q')||'',Number(u.searchParams.get('limit')||25),Number(u.searchParams.get('offset')||0));
+   return Response.json(rows);
+  }
+  const analysisRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/(run|read-failure|status)\/([0-9a-f-]+)$/);
+  if(analysisRoute){
+   const [,owner,mode,id]=analysisRoute;
+   if(req.method==='GET'&&mode==='status'){
+    const row=await localPptxAnalysisStatus(env.DB,owner,id);return Response.json(row,{status:row?200:404});
+   }
+   if(req.method!=='POST'||mode==='status')return new Response(null,{status:405});
+   const bucket=mode==='read-failure'?{get:async()=>{throw Error('synthetic_read_failure');}}:env.FILES;
+   const result=await runLocalPptxAnalysis(env.DB,bucket,owner,id);
+   return Response.json(result,{status:result.status==='not_found'?404:result.status==='not_claimed'?409:result.status==='failed'?503:200});
   }
   // Reserve a synthetic index only, no huge R2 writes; pending/failed count toward quota.
   if(req.method==='POST'&&u.pathname==='/qa/byte-quota'){

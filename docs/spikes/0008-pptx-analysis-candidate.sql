@@ -1,6 +1,5 @@
 -- v8 migration rehearsal ONLY: apply to an isolated copy of schema v7.
 -- Do not copy into migrations/ or enable production before backup and authorization acceptance.
-BEGIN TRANSACTION;
 -- A3 離線候選；不在 migrations/，不得部署或寫入正式 D1。
 -- 衍生資料可重建，不改原附件及教師正文；附件刪除時級聯移除。
 CREATE TABLE pptx_analysis_candidate (
@@ -39,7 +38,7 @@ CREATE TABLE pptx_topic_evidence_candidate (
 CREATE INDEX idx_pptx_topic_evidence_owner ON pptx_topic_evidence_candidate(owner_id,resource_id,attachment_id);
 -- 教師確認獨立於原素材分類；即使來源變更也保留舊決策供重新確認。
 CREATE TABLE pptx_topic_reviews_candidate (
- resource_id TEXT PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+ resource_id TEXT NOT NULL PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
  owner_id TEXT NOT NULL,
  rule_version TEXT NOT NULL,
  source_key TEXT NOT NULL CHECK(length(source_key) BETWEEN 64 AND 32500),
@@ -49,4 +48,3 @@ CREATE TABLE pptx_topic_reviews_candidate (
 CREATE INDEX idx_pptx_topic_reviews_owner ON pptx_topic_reviews_candidate(owner_id,resource_id);
 
 INSERT INTO schema_meta(version) VALUES (8);
-COMMIT;

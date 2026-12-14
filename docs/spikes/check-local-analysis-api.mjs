@@ -34,6 +34,7 @@ try{
  assert.equal((await read(call('b','enabled','pptx-analysis/summary'))).materials,0);
  const path='pptx-analysis/resources/'+rid;
  const detail=await read(call('a','enabled',path));assert.equal(detail.suggestion.resourceId,rid);
+ const sources=detail.suggestion.topics.flatMap(t=>t.sources);assert.ok(sources.length);assert.ok(sources.every(s=>s.attachmentId===file.id&&s.filename===file.filename));
  await expect(call('b','enabled',path),404);
  const review={sourceKey:detail.suggestion.review.sourceKey,ruleVersion:detail.ruleVersion,revision:0,topics:['reading']};
  const put=(owner,value)=>call(owner,'enabled',path,'PUT',JSON.stringify(value),{'Content-Type':'application/json'});

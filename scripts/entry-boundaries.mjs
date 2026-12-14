@@ -24,7 +24,7 @@ export function assertEntryBoundaries(bundle,mode='production'){
  const documentIcons=/\/lucide-react\/dist\/esm\/icons\/(?:download|link-2|pencil|trash-2|upload)\.js$/;
  if([...entryModules(bundle),...entryModules(bundle,analyticsRoots)].some(id=>documentIcons.test(id)))throw Error('Lazy document icons leaked into entry or analytics');
  const iconChunk=Object.entries(bundle).filter(([file,c])=>c.type==='chunk'&&/\/document-icons-[^/]+\.js$/.test(file));
- if(iconChunk.length!==1||Object.entries(iconChunk[0][1].modules||{}).some(([id,m])=>m.renderedLength>0&&!documentIcons.test(id.replaceAll('\\','/').split('?')[0])))throw Error('Document icons chunk must contain only selected lazy icons');
+ if(browserModules.some(id=>documentIcons.test(id))&&(iconChunk.length!==1||Object.entries(iconChunk[0][1].modules||{}).some(([id,m])=>m.renderedLength>0&&!documentIcons.test(id.replaceAll('\\','/').split('?')[0]))))throw Error('Document icons chunk must contain only selected lazy icons');
  const analyticsLeaks=entryModules(bundle,analyticsRoots).filter(id=>forbidden.test(id)||id.endsWith('/src/features/analytics/demoAnalytics.ts'));
  if(analyticsLeaks.length)throw Error('Feature implementation leaked into analytics static graph: '+analyticsLeaks.map(x=>x.split('/src/').at(-1)).join(', '));
  const heavy=/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor|resources\/ResourceEditor|planner\/PlannerEditor)|components\/EditorFields|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/;

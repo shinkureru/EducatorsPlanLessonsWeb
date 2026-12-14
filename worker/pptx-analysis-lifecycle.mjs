@@ -38,8 +38,9 @@ export async function runLocalPptxAnalysis(db,bucket,owner,id){
   if(saved.some(x=>x.meta.changes!==1))throw Error('persistence_failed');
   return {status:'ready',attempts:job.attempts,sourceSha256:result.sourceSha256,profile:result.profile};
  }catch{
-  await q(db,"UPDATE pptx_analysis_jobs_candidate SET state='failed',lease_until=0,error_code=? WHERE attachment_id=? AND owner_id=? AND token=? AND state='running' AND lease_until>unixepoch()",error,id,owner,token).run();
-  return {status:'failed',attempts:job.attempts,error};
+  const failed=await q(db,"UPDATE pptx_analysis_jobs_candidate SET state='failed',lease_until=0,error_code=? WHERE attachment_id=? AND owner_id=? AND token=? AND state='running' AND lease_until>unixepoch()",error,id,owner,token).run();
+  // 已過期或被新工作取代時，舊工作不得回報為新工作的失敗。
+  return failed.meta.changes===1?{status:'failed',attempts:job.attempts,error}:{status:'not_claimed'};
  }
 }
 // 只有到期且用完三次總嘗試的工作才終止；不重設 attempts，不碰原附件。
@@ -47,7 +48,7 @@ async function expireExhausted(db,owner,id){
  await q(db,"UPDATE pptx_analysis_jobs_candidate SET state='failed',lease_until=0,error_code='lease_expired' WHERE attachment_id=? AND owner_id=? AND state='running' AND attempts=3 AND lease_until<=unixepoch()",id,owner).run();
 }
 export async function localPptxAnalysisStatus(db,owner,id){
- await expireExhausted(db,owner,id);
+ // GET 狀態只投影逾期狀態；下一次 claim 才執行持久化的到期回收。
  return q(db,`SELECT CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'failed' ELSE j.state END AS state,j.attempts,CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'lease_expired' ELSE j.error_code END AS error_code FROM pptx_analysis_jobs_candidate j JOIN attachments a ON a.id=j.attachment_id AND a.owner_id=j.owner_id AND a.resource_id=j.resource_id JOIN resources r ON r.id=a.resource_id AND r.owner_id=a.owner_id WHERE j.attachment_id=? AND j.owner_id=? AND a.state='ready' AND a.media_type=?`,id,owner,PPTX_MEDIA_TYPE).first();
 }
 // 未完成的分析不可被搜尋；原本的逐頁字面候選不依賴 FTS5。

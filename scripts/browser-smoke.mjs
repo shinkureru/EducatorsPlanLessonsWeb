@@ -276,8 +276,8 @@ try{
    const mobile=await ev("matchMedia('(max-width: 900px)').matches");
    if(mobile){await until(()=>visible('[aria-label="開啟導覽"]'));await click('[aria-label="開啟導覽"]');await until(()=>ev("document.querySelector('.sidebar.mobile-open')?.getAttribute('aria-modal')==='true'"));}
    else await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')&&document.querySelector('.sidebar').getClientRects().length>0"));
-   // 素材子類經四入口的素材庫抵達，舊路由仍是精確資料入口，不跳過真實導覽操作。
-   const core=['/','/lessons','/calendar','/library','/settings'].includes(path),target=core?path:'/library';
+   // 素材子類經五入口的素材庫抵達，舊路由仍是精確資料入口，不跳過真實導覽操作。
+   const core=['/','/lessons','/calendar','/library','/notes','/settings'].includes(path),target=core?path:'/library';
    await click('.sidebar a[href$="#'+target+'"]');
    await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(target)}`));
    if(mobile)await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar.mobile-open')"));
@@ -295,19 +295,19 @@ try{
    await click(link);await until(()=>ev("document.querySelector('main')?.dataset.route==='/presentations'"));
    console.log('IA4_LIBRARY_COLD_MANAGEMENT passed: original link opens while search chunk response held');
   }finally{releaseLibrary();}
-  // 四入口在桌機與手機一致，素材庫提供所有舊子類入口，無新增資料或假搜尋。
+  // 五入口在桌機與手機一致，素材庫提供所有舊子類入口，無新增資料或假搜尋。
   await route('/library');await until(()=>visible('[data-library-search] input'));await until(()=>visible('main [data-material-hub]'));
-  assert.deepEqual(await ev("Array.from(document.querySelectorAll('.sidebar nav a')).map(a=>a.getAttribute('aria-label'))"),['備課分析','我的課程','課程行事曆','備課素材庫']);
-  assert.equal(await ev("document.querySelectorAll('.mobile-tabbar a').length"),4);
+  assert.deepEqual(await ev("Array.from(document.querySelectorAll('.sidebar nav a')).map(a=>a.getAttribute('aria-label'))"),['備課分析','我的課程','課程行事曆','備課素材庫','筆記庫']);
+  assert.equal(await ev("document.querySelectorAll('.mobile-tabbar a').length"),5);
   assert.deepEqual(await ev("Array.from(document.querySelectorAll('main [data-material-hub] a')).map(a=>a.hash.slice(1)).sort()"),['/films','/ideas','/notes','/presentations','/reflection','/resources','/templates','/worksheets']);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-  console.log('IA_CORE_NAV passed: four task entries, eight reachable legacy collection routes, desktop/mobile overflow');
+  console.log('IA_CORE_NAV passed: five task entries, eight reachable legacy collection routes, desktop/mobile overflow');
   // IA-4 合成操作路徑：實際點擊可見導覽，記錄到達任務頁的點擊數與耗時；非真人理解或熟悉度測量。
   const iaNav=[];
   for(const [w,h] of [[390,844],[1440,900]]){
    await size(w,h);const scope=w<900?'.mobile-tabbar':'.sidebar nav';
-   assert.deepEqual(await ev(`Array.from(document.querySelectorAll('${scope} a')).map(a=>a.getAttribute('aria-label'))`),['備課分析','我的課程','課程行事曆','備課素材庫']);
-   for(const path of ['/','/lessons','/calendar','/library']){
+   assert.deepEqual(await ev(`Array.from(document.querySelectorAll('${scope} a')).map(a=>a.getAttribute('aria-label'))`),['備課分析','我的課程','課程行事曆','備課素材庫','筆記庫']);
+   for(const path of ['/','/lessons','/calendar','/library','/notes']){
     const selector=scope+' a[href$="#'+path+'"]';await until(()=>visible(selector));
     await ev("window.__iaClicks=0;window.__iaListener=e=>{if(e.target.closest('a,button'))window.__iaClicks++};document.addEventListener('click',window.__iaListener,true)");
     const started=Date.now();await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
@@ -317,6 +317,16 @@ try{
    }
   }
   console.log('IA4_CORE_TASK_ROUTES '+JSON.stringify(iaNav));
+  // 320/390/600px 六個底部控制項均保留44px雙向觸控，直接進筆記庫且原選取狀態正確。
+  for(const [w,h] of [[320,640],[390,844],[600,900]]){
+   await size(w,h);await route('/');await overflow();
+   const navGeometry=await ev("Array.from(document.querySelectorAll('.mobile-tabbar a,.mobile-tabbar button'),e=>({label:e.getAttribute('aria-label'),width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))");
+   console.log('IA_NOTE_NAV_GEOMETRY '+JSON.stringify({width:w,controls:navGeometry}));
+   assert.equal(navGeometry.length,6);assert.ok(navGeometry.every(x=>x.width>=44&&x.height>=44),'mobile targets >=44px in both directions');
+   await touch('.mobile-tabbar a[href$="#/notes"]');await until(()=>visible('main .note-collection'));
+   assert.equal(await ev("document.querySelector('.mobile-tabbar a[href$=\"#/notes\"]').getAttribute('aria-current')"),'page');
+  }
+  await size(1440,900);
   await route('/');await size(1440,900);await until(()=>visible('main .analytics-counts'));await wait(350);
   const homeGeometry=()=>ev("(()=>({viewport:{width:innerWidth,height:innerHeight,scrollHeight:document.documentElement.scrollHeight},blocks:Object.fromEntries(['body','#root','.workspace','.sidebar','.main','.topbar','.content','.demo-banner','.page-heading','.analytics-home','.analytics-counts','.analytics-panels'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [s,{top:r.top,bottom:r.bottom,height:r.height,scrollHeight:e.scrollHeight,marginTop:c.marginTop,marginBottom:c.marginBottom}]}))}))()");
   const assertHomeFits=async(label)=>{const g=await homeGeometry();console.log('HOME_GEOMETRY '+JSON.stringify(g));assert.ok(g.viewport.scrollHeight<=g.viewport.height+1,label+' '+JSON.stringify(g));};
@@ -567,10 +577,10 @@ try{
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
   const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");
-  // 四核心入口加設定及主題共六個控制項；數量精確核對，原幾何門檻不變。
-  const centers=await collapsedCenters();assert.equal(centers.length,6,'four core entries plus settings and theme');assert.ok(centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
+  // 五核心入口加設定及主題共七個控制項；數量精確核對，原幾何門檻不變。
+  const centers=await collapsedCenters();assert.equal(centers.length,7,'five core entries plus settings and theme');assert.ok(centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
-  const darkCenters=await collapsedCenters();assert.equal(darkCenters.length,6);assert.ok(darkCenters.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'dark collapsed alignment');
+  const darkCenters=await collapsedCenters();assert.equal(darkCenters.length,7);assert.ok(darkCenters.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'dark collapsed alignment');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);
   console.log('COLLAPSED_ALIGNMENT passed: all icon centers, square highlight and rail in both themes');
@@ -648,7 +658,7 @@ try{
   const zoomSelection=await captureNavSelection('/lessons');
   console.log('NAV_ZOOM_SELECTION '+JSON.stringify(zoomSelection));assert.equal(zoomSelection.found,true,'real shared selection animation required');assert.equal(zoomSelection.clipped,true,'shared selection stays in clipped sidebar');
   await size(720,700);await until(()=>ev("!document.querySelector('[data-nav-selection-layer]')"));await overflow();
-  await size(1440,900);await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await ev("document.querySelector('.sidebar a.active')?.getAttribute('aria-label')==='備課素材庫'&&!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')"),true,'desktop route after zoom uses sidebar directly');await wait(350);
+  await size(1440,900);await route('/notes');await until(()=>visible('main .note-collection'));assert.equal(await ev("document.querySelector('.sidebar a.active')?.getAttribute('aria-label')==='筆記庫'&&!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')"),true,'desktop route after zoom uses sidebar directly');await wait(350);
   console.log('NAV_ZOOM passed: enlarged desktop viewport, clipped shared selection and mobile breakpoint cleanup');
   await click('.sidebar a[href$="#/lessons"]');await until(()=>ev("document.querySelector('main').dataset.route==='/lessons'"));await until(()=>visible('main .lesson-list'));await openSample();await wait(350);
   const startInteractionSample=()=>ev("(()=>{const state={frames:[],tasks:[]};window.__interactionSample=state;const sample=t=>{if(window.__interactionSample!==state)return;state.frames.push(t);state.raf=requestAnimationFrame(sample)};state.raf=requestAnimationFrame(sample);if(PerformanceObserver.supportedEntryTypes.includes('longtask')){state.observer=new PerformanceObserver(l=>state.tasks.push(...l.getEntries().map(e=>e.duration)));state.observer.observe({type:'longtask'})}})()");

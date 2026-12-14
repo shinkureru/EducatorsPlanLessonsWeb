@@ -78,3 +78,41 @@ test('strict OPC manifest rejects unsupported XML, wrong type/root, and orphaned
  ];
  for(const [mutate,reason] of cases){const e=valid();mutate(e);await assert.rejects(preflightPptxOpc(zip(e)),new RegExp('pptx_opc_'+reason));}
 });
+
+
+// 合成文字擷取：投影片順序採實際關聯，不依ZIP或檔名順序；備忘稿與頁碼分離。
+import {extractPptxText,PPTX_TEXT_LIMITS} from '../worker/pptx-text.mjs';
+const DRAW='http://schemas.openxmlformats.org/drawingml/2006/main';
+function textDeck(){
+ const e=valid();
+ const add=(part,type)=>{e[0][1]=e[0][1].replace('</Types>','<Override PartName="/'+part+'" ContentType="application/vnd.openxmlformats-officedocument.presentationml.'+type+'+xml"/></Types>');};
+ add('ppt/slides/slide2.xml','slide');add('ppt/notesSlides/notesSlide1.xml','notesSlide');
+ e[2][1]='<p:presentation xmlns:p="'+P+'" xmlns:r="'+OFFICE.slice(0,-1)+'"><p:sldIdLst><p:sldId id="256" r:id="r2"/><p:sldId id="257" r:id="r1"/></p:sldIdLst></p:presentation>';
+ e[3][1]=e[3][1].replace('</Relationships>','<Relationship Id="r2" Type="'+OFFICE+'slide" Target="slides/slide2.xml"/></Relationships>');
+ e[4][1]='<p:sld xmlns:p="'+P+'" xmlns:a="'+DRAW+'"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>赤壁</a:t></a:r><a:r><a:t>賦 &amp; 蘇軾</a:t></a:r></a:p><a:p><a:r><a:t>北宋</a:t></a:r><a:br/><a:r><a:t>文學</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>';
+ e.push(['ppt/slides/slide2.xml','<p:sld xmlns:p="'+P+'"/>']);
+ e.push(['ppt/slides/_rels/slide1.xml.rels','<Relationships xmlns="'+REL+'"><Relationship Id="rN" Type="'+OFFICE+'notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>']);
+ e.push(['ppt/notesSlides/notesSlide1.xml','<p:notes xmlns:p="'+P+'" xmlns:a="'+DRAW+'"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>課堂比較前後赤壁意象</a:t></a:r></a:p></p:txBody></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>2</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>']);
+ return e;
+}
+test('PPTX text candidate preserves source bytes, actual slide order, Chinese text runs and notes body',async()=>{
+ const bytes=zip(textDeck()),before=Buffer.from(bytes);
+ const result=await extractPptxText(bytes);
+ assert.deepEqual(result,{profile:'pptx-text-v1',slideCount:2,slides:[{number:1,text:'',notes:''},{number:2,text:'赤壁賦 & 蘇軾\n北宋\n文學',notes:'課堂比較前後赤壁意象'}],limitations:['text-only','no-ocr','no-rendering'],externalApi:false});
+ assert.deepEqual(bytes,before);
+});
+test('PPTX text candidate rejects invalid slide mapping and malformed or active XML before returning content',async()=>{
+ for(const change of [
+  e=>{e[2][1]=e[2][1].replace('r:id="r2"','r:id="r1"');},
+  e=>{e[2][1]=e[2][1].replace('r:id="r2"','r:id="missing"');},
+  e=>{e[4][1]='<!DOCTYPE p:sld>'+e[4][1];},
+  e=>{e.push(['ppt/vbaProject.bin','not allowed']);}
+ ]){const e=textDeck();change(e);await assert.rejects(extractPptxText(zip(e)));}
+});
+test('PPTX text candidate fails closed on extracted character budget',async()=>{
+ const e=textDeck();
+ // deterministic varied characters avoid exceeding the existing archive compression ratio before text budget.
+ let state=123;const payload=Array.from({length:PPTX_TEXT_LIMITS.characters+1},()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return String.fromCharCode(0x4e00+state%18000);}).join('');
+ e[4][1]=e[4][1].replace('赤壁',payload);
+ await assert.rejects(extractPptxText(zip(e)),/pptx_text_budget/);
+});

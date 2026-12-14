@@ -289,6 +289,21 @@ try{
   assert.deepEqual(await ev("Array.from(document.querySelectorAll('main [data-material-hub] a')).map(a=>a.hash.slice(1)).sort()"),['/films','/ideas','/notes','/presentations','/reflection','/resources','/templates','/worksheets']);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
   console.log('IA_CORE_NAV passed: four task entries, eight reachable legacy collection routes, desktop/mobile overflow');
+  // IA-4 合成操作路徑：實際點擊可見導覽，記錄到達任務頁的點擊數與耗時；非真人理解或熟悉度測量。
+  const iaNav=[];
+  for(const [w,h] of [[390,844],[1440,900]]){
+   await size(w,h);const scope=w<900?'.mobile-tabbar':'.sidebar nav';
+   assert.deepEqual(await ev(`Array.from(document.querySelectorAll('${scope} a')).map(a=>a.getAttribute('aria-label'))`),['備課分析','我的課程','課程行事曆','備課素材庫']);
+   for(const path of ['/','/lessons','/calendar','/library']){
+    const selector=scope+' a[href$="#'+path+'"]';await until(()=>visible(selector));
+    await ev("window.__iaClicks=0;window.__iaListener=e=>{if(e.target.closest('a,button'))window.__iaClicks++};document.addEventListener('click',window.__iaListener,true)");
+    const started=Date.now();await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
+    const clicks=await ev("document.removeEventListener('click',window.__iaListener,true);window.__iaClicks");assert.equal(clicks,1);
+    assert.equal(await ev(`document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-current')`),'page');await overflow();
+    iaNav.push({width:w,path,clicks,routeMs:Date.now()-started});
+   }
+  }
+  console.log('IA4_CORE_TASK_ROUTES '+JSON.stringify(iaNav));
   await route('/');await size(1440,900);await until(()=>visible('main .analytics-counts'));await wait(350);
   const homeGeometry=()=>ev("(()=>({viewport:{width:innerWidth,height:innerHeight,scrollHeight:document.documentElement.scrollHeight},blocks:Object.fromEntries(['body','#root','.workspace','.sidebar','.main','.topbar','.content','.demo-banner','.page-heading','.analytics-home','.analytics-counts','.analytics-panels'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [s,{top:r.top,bottom:r.bottom,height:r.height,scrollHeight:e.scrollHeight,marginTop:c.marginTop,marginBottom:c.marginBottom}]}))}))()");
   const assertHomeFits=async(label)=>{const g=await homeGeometry();console.log('HOME_GEOMETRY '+JSON.stringify(g));assert.ok(g.viewport.scrollHeight<=g.viewport.height+1,label+' '+JSON.stringify(g));};
@@ -1101,6 +1116,20 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await route('/library');await until(()=>visible('[data-library-search] input'));
   const librarySearch=async(q,group='0')=>{await ev(`(()=>{const root=document.querySelector('[data-library-search]'),input=root.querySelector('input'),select=root.querySelector('select');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(q)});input.dispatchEvent(new Event('input',{bubbles:true}));select.value=${JSON.stringify(group)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`);await textButton('搜尋','[data-library-search]');};
   await librarySearch('閱讀角提案');const originalMaterial='00000000-0000-4000-8000-000000000201';
+  await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
+  // 未送出的輸入不改變查詢；舊結果顯示已套用條件，而不是假稱已套用新範圍。
+  await ev("(()=>{const root=document.querySelector('[data-library-search]'),i=root.querySelector('input'),s=root.querySelector('[aria-label=素材用途]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'尚未送出的條件');i.dispatchEvent(new Event('input',{bubbles:true}));s.value='4';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until(()=>ev("document.querySelector('[data-library-applied]')?.textContent.includes('全部素材 · 閱讀角提案（條件已變更，請按搜尋套用）')"));
+  assert.equal(await visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'),true);
+  await librarySearch('閱讀角提案');await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
+  assert.equal(await ev("document.querySelector('[data-library-applied]').textContent"),'搜尋結果：全部素材 · 閱讀角提案');
+  const iaGeometry=[];
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){
+   await size(w,h);await overflow();
+   const geometry=await ev("(()=>{const root=document.querySelector('[data-library-search]'),hub=root.querySelector('[data-material-hub]'),first=root.querySelector('[data-library-source]'),controls=[...root.querySelectorAll('form button,form select,form input,[data-material-hub] a')],a=hub.getBoundingClientRect(),b=first.getBoundingClientRect();return {width:innerWidth,managementBeforeResults:a.bottom<=b.top,managementHeight:Math.round(a.height),minControlHeight:Math.min(...controls.map(x=>x.getBoundingClientRect().height)),innerScroll:[...root.querySelectorAll('section,.lesson-rows')].filter(e=>/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1).length};})()");
+   assert.equal(geometry.managementBeforeResults,true);assert.equal(geometry.innerScroll,0);if(w<900)assert.ok(geometry.minControlHeight>=43.5,'mobile controls retain 44px target height');iaGeometry.push(geometry);
+  }
+  console.log('IA4_LIBRARY_CONTEXT '+JSON.stringify({pendingLabel:true,appliedLabel:true,originalId:originalMaterial,geometry:iaGeometry}));
   await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
   assert.equal(await ev(`document.querySelectorAll(${JSON.stringify('[data-library-search] [data-record-id="'+originalMaterial+'"]')}).length`),1,'material/presentation deduplicated');
   await click('[data-library-source=material] [data-record-id="'+originalMaterial+'"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/presentations'"));await until(()=>visible('main [data-presentation-assets] .reader-title'));

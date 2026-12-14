@@ -28,7 +28,7 @@ export async function extractPptxText(input){
   paragraph+=value;
  };
  const emit=value=>{
-  const clean=value.trim();if(!clean)return;
+  const clean=value.trim();if(!clean||notePart.test(current)&&!shape)return;
   if(++paragraphs>PPTX_TEXT_LIMITS.paragraphs)fail('budget');
   (shape?shape.lines:lines).push(clean);
  };

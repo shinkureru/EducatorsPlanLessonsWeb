@@ -1,8 +1,12 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.38 已發布公開 Demo（main ef0d61e）；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.39 已發布公開 Demo（main 8f17240）；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
 ## #119 現行候選
+2026-12-14｜#121 a916509 同SHA雙CI全綠（Verify49289757631/job151653805625 17/17、198/198；PPTX49289757574/job151653803501 30/30），人工合併 main 8f17240；Verify49294506918/job151670227928 17/17、198/198、audit0；Pages49294506923/build151670228000/deploy151671774659 成功。三環境 initial99415/98972/99530、lazy104220/102274/107953、total203635/201246/207483 B；main/Pages Aurora max200/183/183及250/200/200ms。main合成9954923B/190000字元兩樣本分別 wall438/44ms、CPU527388/33713µs、RSS delta13570048/4050944B；非遠端Workers或真人驗收。v0.10.39公開Demo已發布，正式PPTX仍預設off。
+
+#119 A3 本地候選：沿用原安全准入、R2原檔及owner/resource/attachment/ready綁定；離線分析job狀態、最多3次失敗重試、單次並行claim、D1 batch提交、刪除後級聯清除及deleting排除。ZIP v4格式不變，備份只含既有原檔；本地還原演練依新帳號/附件ID重算SHA-256及文字，不信任舊衍生索引。新增500份×200頁（100000頁）合成索引壓測、末頁/稀有詞/無結果/跨帳號及FTS5 trigram可用性探針；實測數據待同SHA CI。候選schema僅本地QA套用，不進正式migrations/router/UI，無自動排程或崩潰租約回收；真實PowerPoint、遠端Workers/D1資源與索引策略、正式備份還原與A4/A5仍待驗。原門檻及私人檔案off不變。
+
 2026-12-14｜#120 821a885 雙CI全綠，人工合併 main ef0d61e；Verify49287821348/job151647073910 17/17、193/193；Pages49287821431/build151647074248/deploy151648598835 成功。main/Pages 五核心各一次點擊，320/390/600px六控制項最小49.656/61.328/96.328×50px；Aurora max183/183/183與267/267/267ms；三環境 initial99415/98972/99533、lazy104220/102274/107966、total203635/201246/207499 B，原門檻不變。公開Demo v0.10.38 已發布，非真人/實機或遠端驗收。
 
 #119 A2 共用原准入的 CRC/ZIP解壓及有界SAX，完整OPC/媒體/工作簿/印表機政策成功後才回傳；保留原安全上限。新增單次解壓/後段CRC破壞/近20萬字元CPU及記憶體報告測試。A3 離線候選 schema、SHA-256、原文字與NFKC小寫搜尋副本、owner/附件/素材/ready綁定、逐頁字面查詢分頁；本地SQLite測試，不是D1 migration/API/ZIP接線。正式 D1 相容性、全庫效能、最大合法實檔、失敗/重試、備份還原及 A4/A5 待驗。原檔capability off，不部署、不放寬門檻。

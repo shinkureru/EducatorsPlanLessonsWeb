@@ -15,7 +15,8 @@ let analyticsFault=false;const categoryQueries=[],courseQueries=[],presentationQ
 const libraryQueries=[],libraryId='00000000-0000-4000-8000-000000000888';
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let probeMode='off',probeOutcome='accepted',probePosts=0,probeCancelled=0;
-let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
+let holdEntry=false,holdFonts=false,holdLibrary=false;const heldEntries=[],heldFonts=[],heldLibrary=[];
+function releaseLibrary(){holdLibrary=false;for(const send of heldLibrary.splice(0))send();}
 function releaseFonts(){holdFonts=false;for(const send of heldFonts.splice(0))send();}
 function releaseEntries(){holdEntry=false;for(const send of heldEntries.splice(0))send();}
 const isFontRequest=path=>/\/assets\/(?:fonts-[^/]+\.(?:css|js)|[^/]+\.woff2?)$/i.test(path);
@@ -70,6 +71,7 @@ const server=createServer((req,res)=>{
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
  if(!file.startsWith(root+'/')||!existsSync(file)){res.writeHead(404);return res.end();}
  const send=()=>{if(res.destroyed)return;res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));};
+ if(holdLibrary&&/^\/assets\/LibrarySearch-[^/]+\.js$/.test(path)){heldLibrary.push(send);return;}
  if(holdEntry&&path.startsWith('/assets/')&&path.endsWith('.js')){heldEntries.push(send);return;}
  if(holdFonts&&/\.woff2?$/.test(path)){heldFonts.push(send);return;}send();
 });
@@ -282,8 +284,18 @@ try{
   };
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
   const setText=async(selector,value)=>{await until(()=>visible(selector));await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
+  // 刻意阻擋搜尋模組的首次回應，確認原管理連結不依賴搜尋 bundle，並能實際開啟簡報庫。
+  holdLibrary=true;
+  try{
+   await route('/library');await until(()=>heldLibrary.length>0);
+   assert.equal(await visible('[data-library-search] input'),false);
+   const link='main [data-material-hub] a[href$="#/presentations"]';
+   await until(()=>visible(link));assert.equal(await ev("document.querySelectorAll('main [data-material-hub]').length"),1);
+   await click(link);await until(()=>ev("document.querySelector('main')?.dataset.route==='/presentations'"));
+   console.log('IA4_LIBRARY_COLD_MANAGEMENT passed: original link opens while search chunk response held');
+  }finally{releaseLibrary();}
   // 四入口在桌機與手機一致，素材庫提供所有舊子類入口，無新增資料或假搜尋。
-  await route('/library');await until(()=>visible('main [data-material-hub]'));
+  await route('/library');await until(()=>visible('[data-library-search] input'));await until(()=>visible('main [data-material-hub]'));
   assert.deepEqual(await ev("Array.from(document.querySelectorAll('.sidebar nav a')).map(a=>a.getAttribute('aria-label'))"),['備課分析','我的課程','課程行事曆','備課素材庫']);
   assert.equal(await ev("document.querySelectorAll('.mobile-tabbar a').length"),4);
   assert.deepEqual(await ev("Array.from(document.querySelectorAll('main [data-material-hub] a')).map(a=>a.hash.slice(1)).sort()"),['/films','/ideas','/notes','/presentations','/reflection','/resources','/templates','/worksheets']);
@@ -1419,4 +1431,4 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }
-}finally{releaseEntries();releaseFonts();ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}
+}finally{releaseLibrary();releaseEntries();releaseFonts();ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

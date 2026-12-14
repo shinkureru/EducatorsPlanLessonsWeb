@@ -1256,6 +1256,20 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));assert.equal(libraryQueries.filter(x=>x.favorite==='1'&&x.kind==='material'&&x.page===2).length,1);
  assert.ok(libraryQueries.filter(x=>x.favorite==='1').every(x=>x.account===account&&x.tag===null));assert.equal(writes.length,libraryWrites);
  console.log('IA_LIBRARY_FAVORITES_CLOUD passed: two owner-scoped favorite sources, second-page original ID, zero writes');
+ // 新增素材捷徑不可覆蓋另一頁保留的未儲存草稿，也不可在取消後自動重播。
+ await browserRoute('/resources');await until(()=>visible('main .lesson-library .collection-list .section-heading .primary'));await click('main .lesson-library .collection-list .section-heading .primary');
+ const resourceTitle='dialog[open] textarea[aria-label="教材標題"]';await until(()=>visible(resourceTitle));
+ await ev(`(()=>{const e=document.querySelector(${JSON.stringify(resourceTitle)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'IA3B保留草稿');e.dispatchEvent(new Event('input',{bubbles:true}));window.__libraryDraft=e;})()`);
+ await browserRoute('/library');await until(()=>visible('[data-library-search] [aria-label=新增素材類型]'));
+ await ev("document.querySelector('[aria-label=新增素材類型]').value='/resources'");await click('[data-library-search] form:last-child button[type=submit]');
+ await until(()=>visible(resourceTitle));assert.equal(await ev(`document.querySelector(${JSON.stringify(resourceTitle)})===window.__libraryDraft&&window.__libraryDraft.value==='IA3B保留草稿'`),true,'standalone request retains exact prior editor and draft');
+ await click('dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice(false);assert.equal(await ev(`document.querySelector(${JSON.stringify(resourceTitle)}).value`),'IA3B保留草稿');
+ await click('dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>visible('main .linked-create-pending'));
+ assert.equal(await visible(resourceTitle),false,'no automatic replay after discard');
+ await click('main .linked-create-pending button:first-of-type');await until(()=>visible(resourceTitle));assert.equal(await ev(`document.querySelector(${JSON.stringify(resourceTitle)}).value`),'','explicit standalone action opens blank draft');
+ await click('dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await ev("delete window.__libraryDraft");assert.equal(writes.length,libraryWrites);
+ console.log('IA_LIBRARY_CREATE_GUARD passed: same prior draft, rejected discard, explicit replay, zero writes');
+
  assert.equal(writes.length,libraryWrites);await browserRoute('/resources');await until(()=>ev("!document.querySelector('[data-library-source]')"));console.log('IA_LIBRARY_CLOUD passed: seven owner-scoped sources, second-page original ID, retained query/page, inactive DOM cleanup, zero writes');
 
  const presentationWrites=writes.length;await browserRoute('/presentations');await until(()=>visible('main [data-presentation-assets] .collection-state[data-state=empty]'));

@@ -58,6 +58,7 @@ await import('./check-local-backup-restore.mjs');
 
 await import('./check-local-original-api.mjs');
 await import('./check-local-analysis-topics.mjs');
+await import('./check-local-analysis-api.mjs');
 
  // 本地D1使用500份×200頁的合成索引，與實際附件生命周期分開；不寫入R2。
 const benchmark=await (await expect(fetch(origin+'/qa/analysis-benchmark',{method:'POST',signal:AbortSignal.timeout(90000)}),200)).json();

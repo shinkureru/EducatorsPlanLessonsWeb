@@ -2,15 +2,15 @@ import CollectionRow from './components/CollectionRow';
 import './collection-density.css';
 import CategoryScope from './components/CategoryScope';
 import {useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
-import CollectionState,{collectionFeedback} from './CollectionState';
+import CollectionState,{collectionFeedback,CollectionSearch,CollectionRefresh,CollectionAdd} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard,useScopeReset} from './lib/useCollectionRead';
-import {lockedOperation,describeDocumentError as describe} from './lib/lockedOperation';
-import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
-import {BookOpen,Plus,Search,RefreshCw,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
+import {useDocumentDraft,describeDocumentError as describe} from './lib/lockedOperation';
+import {lazy,Suspense,useCallback,useEffect,useState} from 'react';
+import {BookOpen,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {EditorLoading} from './LoadingFeedback';
-import {useConfirm,discard,deletion} from './Confirmation';
+import {deletion} from './Confirmation';
 import {ReaderFrame,ReaderStatus,SourceLink} from './ReadDocument';
 import {demo,lessonApi} from './lessonApi';
 import type {Draft,Filters,Summary} from './lessonApi';
@@ -28,9 +28,10 @@ const blank=(quick:boolean):Draft=>({id:crypto.randomUUID(),title_md:'',body_md:
 const assetKinds={presentation:['/presentations','簡報'],material:['/resources','教材','簡報與教材'],worksheet:['/worksheets','學習單'],calendar:['/calendar','課程','授課安排'],film:['/films','影片','影片與作文'],idea:['/ideas','靈感／提示詞'],reflection:['/reflection','教學反思']} satisfies Record<string,[LinkedCreate['path'],string,string?]>;
 function LessonAssets({id,active,initialOpen,onOpen}:{id:string;active:boolean;initialOpen:boolean;onOpen:(path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>void}){
  const [expanded,setExpanded]=useState(initialOpen),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
- const [kind,setKind]=useState<keyof typeof assetKinds>('material'),[all,setAll]=useState(false),[q,setQ]=useState(''),[classroom,setClassroom]=useState(false);
- // 上課模式僅查本課程的授課資產，切回備課時恢復預設清單，不儲存介面狀態。
- function toggleClassroom(){setClassroom(!classroom);setKind(classroom?'material':'presentation');setAll(false);setQ('');setPage(1);}
+ const [kind,setKind]=useState<keyof typeof assetKinds>('material'),[all,setAll]=useState(false),[q,setQ]=useState(''),[stage,setStage]=useState<'prep'|'class'|'after'>('prep');
+ const classroom=stage==='class';
+ // 三種教師任務只切換查詢範圍與操作，不建立新的課程或完成狀態；離開階段重置搜尋。
+ function changeStage(next:typeof stage){if(next===stage)return;setStage(next);setKind(next==='class'?'presentation':next==='after'?'calendar':'material');setAll(false);setQ('');setPage(1);}
  const [path,label]=assetKinds[kind];
  // 全部素材只供查閱，不會搬移舊關聯；新增草稿只在目前課程範圍。
  const related=all?null:id;
@@ -40,19 +41,17 @@ function LessonAssets({id,active,initialOpen,onOpen}:{id:string;active:boolean;i
   const {plannerApi}=await import('./plannerApi');signal.throwIfAborted();return plannerApi.list(kind,q,page,undefined,signal,null,undefined,null,related);
  },[related,page,kind,q,classroom]);
  const {rows,more,loading,listError}=useCollectionRead<ResourceSummary|EntrySummary>(active&&expanded,JSON.stringify([related,kind,page,q,classroom]),refresh,setRefresh,load,describe);
- return <details className="reader-attachments" data-linked-assets="" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>{classroom?'課程工作空間｜上課模式':'課程工作空間｜關聯簡報與教材'}</summary>{expanded&&<>
- <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(String(new FormData(e.currentTarget).get('q')||'').trim());setPage(1);}}><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}>{Object.entries(assetKinds).map(([key,[,label,name]])=>(classroom?key!=='idea'&&key!=='reflection':key!=='presentation')&&<option key={key} value={key}>{classroom&&key==='material'?'教材與講義':name||label}</option>)}</select><button type="button" className="secondary" aria-pressed={classroom} onClick={toggleClassroom}>{classroom?'返回備課':'上課模式'}</button>{!classroom&&<><button type="button" className="secondary" aria-pressed={all} onClick={()=>{setAll(v=>!v);setPage(1);}}>{all?'全部素材（查閱）':'已關聯素材'}</button>{!all&&<><button type="button" className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button type="button" className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</>}<input name="q" aria-label="搜尋課程素材" maxLength={80} placeholder="搜尋素材…" defaultValue={q}/><button className="secondary" type="submit">搜尋素材</button></>}</form>
+ return <details className="reader-attachments" data-linked-assets="" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>課程工作空間｜備課、上課、課後</summary>{expanded&&<>
+ <div className="lesson-filters" role="group" aria-label="課程工作階段">{(['prep','class','after'] as const).map((s,i)=><button key={s} type="button" className={s===stage?'primary':'secondary'} aria-current={s===stage?'true':undefined} onClick={()=>changeStage(s)}>{i===0?(stage==='prep'?'備課':'返回備課'):i===1?'上課模式':'課後整理'}</button>)}</div>
+ <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(String(new FormData(e.currentTarget).get('q')||'').trim());setPage(1);}}><select className="secondary" aria-label="課程關聯類型" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setPage(1);}}>{Object.entries(assetKinds).map(([key,[,label,name]])=>(stage==='after'?key==='calendar'||key==='reflection':classroom?key!=='idea'&&key!=='reflection':key!=='presentation'&&key!=='reflection')&&<option key={key} value={key}>{classroom&&key==='material'?'教材與講義':name||label}</option>)}</select>{!classroom&&<><button type="button" className="secondary" aria-pressed={all} onClick={()=>{setAll(v=>!v);setPage(1);}}>{all?'全部素材（查閱）':'已關聯素材'}</button>{!all&&<><button type="button" className="secondary" onClick={()=>onOpen(path,id)}>新增關聯{label}</button>{kind==='material'&&<button type="button" className="secondary" onClick={()=>onOpen('/presentations',id)}>新增關聯簡報</button>}</>}<input key={stage} name="q" aria-label="搜尋課程素材" maxLength={80} placeholder="搜尋素材…" defaultValue={q}/><button className="secondary" type="submit">搜尋素材</button></>}</form>
  {collectionFeedback(loading,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation=r.kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG),url=classroom&&'url' in r?r.url:undefined;return <div key={r.id} className="lesson-filters"><CollectionRow id={r.id} open={record=>onOpen(presentation?'/presentations':path,all?undefined:id,record)} title={r.title_md} detail={(presentation?'簡報':label)+' · '+('scheduled_date' in r&&r.scheduled_date?r.scheduled_date+' · '+(r.status==='done'?'已完成':'待處理'):r.category_md||'未分類')}/><SourceLink url={url}/></div>;})}</div>:<p className="small-note">{all||q?'沒有符合的素材。':'尚無關聯內容，可新增或在原資料庫設定關聯。'}</p>)}
  {(page>1||more)&&<CollectionPagination page={page} busy={loading} more={more} previous={()=>setPage(p=>p-1)} next={()=>setPage(p=>p+1)}/>}</>}</details>;
 }
 // 教案庫集中管理草稿、版本、確認視窗與閱讀導覽。
 export default function LessonLibrary({active,notify,scope,tagScope,clearScope,canLink,onLinkedOpen,keepCourse}:{active:boolean;canLink:boolean;keepCourse:boolean;onLinkedOpen:(path:LinkedCreate['path'],lessonId:string|undefined,resourceId?:string)=>void;scope:string|null;tagScope:boolean;clearScope:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
- const ask=useConfirm();const [opening,setOpening]=useState(false);
+ const {ask,lock,original,draft,setDraft,editing,dirty,setDirty,busy,opening,error,setError,leave:canLeave,run,accept,start,edit:beginEdit,cancel,read,clearReader}=useDocumentDraft<Draft>(describe);
  const [filters,setFilters]=useState(emptyFilters),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[tag,setTag]=useState('');
- const [draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false);
- const [editing,setEditing]=useState(false),[quick,setQuick]=useState(false);const original=useRef<Draft|null>(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
- const lock=useRef(false),[refresh,setRefresh]=useState(0);
+ const [quick,setQuick]=useState(false),[saved,setSaved]=useState(''),[refresh,setRefresh]=useState(0);
  // 分析頁帶入的分類或標籤改變時重設本地搜尋與頁碼。
  function resetFilters(){setSearch('');setCategory('');setTag('');setFilters(emptyFilters);}
  useScopeReset(scope,tagScope,resetFilters);
@@ -60,31 +59,28 @@ export default function LessonLibrary({active,notify,scope,tagScope,clearScope,c
  const load=useCallback((signal:AbortSignal)=>lessonApi.list(filters,signal,tagScope?null:scope,tagScope?scope:null),[filters,scope,tagScope]);
  const {rows,more,loading:listBusy,listError,retaining}=useCollectionRead(active,JSON.stringify([filters,scope,tagScope]),refresh,setRefresh,load,describe);
  useDraftGuard(dirty);
- const canLeave=async()=>!dirty||await ask(discard());
  function change(k:keyof Pick<Draft,'title_md'|'body_md'|'category_md'|'tags_md'>,v:string){if(lock.current)return;setDraft(d=>d?{...d,[k]:v}:d);setDirty(true);setSaved('');}
  // 快速建立只儲存必要標題及選填分類；正文仍可日後用原編輯器補充。
- async function create(quickStart=false){rememberList();if(lock.current||!await canLeave()||lock.current)return;original.current=editing?original.current:draft?{...draft}:null;setQuick(quickStart);setEditing(true);setDraft({...blank(quickStart),category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':''});setDirty(true);setSaved('');setError('');}
- function edit(){if(!draft||lock.current)return;setQuick(false);original.current={...draft};setEditing(true);setError('');}
- async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');setSaved('已儲存');}
- const run=(fn:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,describe,fn);
- async function open(id:string){if(lock.current||!await canLeave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const l=await lessonApi.get(id);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式':'已儲存');});}finally{setOpening(false);}}
+ async function create(quickStart=false){rememberList();if(lock.current||!await canLeave()||lock.current)return;setQuick(quickStart);start({...blank(quickStart),category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':''});setSaved('');}
+ function edit(){beginEdit(()=>setQuick(false));}
+ const cancelEdit=()=>cancel(()=>setSaved('已儲存'));
+ const open=(id:string)=>read(id,rememberList,async()=>{accept(await lessonApi.get(id));setSaved(demo?'展示模式':'已儲存');});
  // 儲存與另存副本共用版本契約；失敗不清除草稿。
- async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);setDraft(l);setDirty(false);original.current=null;setEditing(false);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
- async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setDirty(false);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}
+ async function save(copy=false){if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先輸入教案標題。');return;}const snapshot=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;if(copy&&editing){setDraft(snapshot);setDirty(true);setSaved('');}await run(async()=>{const l=await lessonApi.save(snapshot);accept(l);setSaved(demo?'展示模式已儲存（重整會消失）':'已儲存');notify('教案已儲存');setRefresh(n=>n+1);});}
+ async function remove(){if(!draft||lock.current||!draft.revision||!await ask(deletion('這份教案將永久刪除，且無法復原。')))return;await run(async()=>{await lessonApi.remove(draft);accept(null);setSaved('');notify('教案已刪除');setRefresh(n=>n+1);});}
  // 離開功能時重置閱讀器，保留未完成的浮窗草稿與篩選。
  // 本次素材往返保留已讀教案及查閱條件，其他離頁仍走原清理；隱藏素材查詢暫停。
- useResetReaderOnDeparture(active,editing||keepCourse,busy,opening,()=>{setDraft(null);original.current=null;setError('');});
+ useResetReaderOnDeparture(active,editing||keepCourse,busy,opening,clearReader);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const filtered=!!(scope!==null||filters.q||filters.category||filters.tag);
  const rememberList=useReadingNavigation(active,reading);
- function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}
+ function backToList(){if(lock.current||editing)return;clearReader();}
  return <section data-reading={reading} className="lesson-library" aria-label="教案庫">
  {!demo&&<p className="workspace-privacy">教案僅供你的帳號使用。請勿輸入學生個資。</p>}
  {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}
- {active&&<div className="lesson-list glass-section collection-list" hidden={reading}><div className="section-heading"><h2>教案庫</h2><div className="lesson-filters"><button className="primary" disabled={busy} onClick={()=>void create(true)}><Plus size={16}/>快速建立課程</button><button className="secondary" disabled={busy} onClick={()=>void create()}>新增教案</button></div></div>
- <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setFilters(f=>applyLessonFilters(f,search,category,tag,true));}}>
- <label className="search-field"><Search size={16}/><input aria-label="搜尋教案" value={search} maxLength={80} onChange={e=>setSearch(e.target.value)} placeholder="搜尋標題、內容、分類…"/></label>{scope===null&&<input aria-label="分類精確篩選" value={category} maxLength={80} onChange={e=>setCategory(e.target.value)} placeholder="分類"/>}<CategoryScope scope={scope} tag={tagScope} clear={clearScope}/><input aria-label="標籤篩選" value={tag} maxLength={80} onChange={e=>setTag(e.target.value)} placeholder="標籤"/><button className="secondary" type="submit">搜尋</button><button type="button" className="icon" title="重新載入清單" aria-label="重新載入清單" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></form>
- {collectionFeedback(listBusy&&!retaining,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows" aria-busy={listBusy}>{rows.map(r=><CollectionRow key={r.id} id={r.id} selected={draft?.id===r.id} busy={busy} open={open} icon={<BookOpen size={19}/>} title={r.title_md} detail={(r.category_md||'未分類')+(r.tags_md?' · '+r.tags_md:'')}/>)}</div>:<CollectionState kind={filtered?'search':'empty'} title={filtered?'沒有符合條件的教案':'建立第一份教案'} detail={filtered?'試試其他關鍵字，或清除篩選條件。':'從教學目標、課程流程與活動開始。'} actionLabel={filtered?'清除篩選':'新增第一份教案'} disabled={busy} onAction={()=>{if(filtered){resetFilters();clearScope();}else void create();}}/>)}
+ {active&&<div className="lesson-list glass-section collection-list" hidden={reading}><div className="section-heading"><h2>課程清單</h2><div className="lesson-filters"><CollectionAdd busy={busy} create={()=>void create(true)}>快速建立課程</CollectionAdd><button className="secondary" disabled={busy} onClick={()=>void create()}>新增教案</button></div></div>
+ <CollectionSearch label="搜尋教案" value={search} change={setSearch} placeholder="搜尋標題、內容、分類…" submit={()=>setFilters(f=>applyLessonFilters(f,search,category,tag,true))} after={<CollectionRefresh refresh={()=>setRefresh(n=>n+1)} size={17} title="重新載入清單"/>}>{scope===null&&<input aria-label="分類精確篩選" value={category} maxLength={80} onChange={e=>setCategory(e.target.value)} placeholder="分類"/>}<CategoryScope scope={scope} tag={tagScope} clear={clearScope}/><input aria-label="標籤篩選" value={tag} maxLength={80} onChange={e=>setTag(e.target.value)} placeholder="標籤"/></CollectionSearch>
+ {collectionFeedback(listBusy&&!retaining,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows" aria-busy={listBusy}>{rows.map(r=><CollectionRow key={r.id} id={r.id} selected={draft?.id===r.id} busy={busy} open={open} icon={<BookOpen size={19}/>} title={r.title_md} detail={(r.category_md||'未分類')+(r.tags_md?' · '+r.tags_md:'')}/>)}</div>:<CollectionState kind={filtered?'search':'empty'} title={filtered?'沒有符合條件的課程':'建立第一堂課程'} detail={filtered?'試試其他關鍵字，或清除篩選條件。':'只需要課程名稱，就能開始整理教材。'} actionLabel={filtered?'清除篩選':'建立課程'} disabled={busy} onAction={()=>{if(filtered){resetFilters();clearScope();}else void create(true);}}/>)}
  <CollectionPagination page={filters.page} busy={listBusy} more={more} previous={()=>setFilters(f=>({...f,page:f.page-1}))} next={()=>setFilters(f=>({...f,page:f.page+1}))}/></div>}
  {draft&&!editing&&!opening&&<ReaderFrame doc={draft} busy={busy} error={error} onBack={backToList} edit={edit} read={()=>void open(draft.id)} remove={()=>void remove()} editLabel="教案" copy={()=>void save(true)} lesson before={(active||keepCourse)&&canLink&&draft.revision>0&&<LessonAssets key={draft.id} id={draft.id} active={active} initialOpen={!draft.body_md.trim()} onOpen={onLinkedOpen}/>}/>}
  <ReaderStatus active={active} opening={opening} editing={editing} doc={draft} original={original.current} error={error}/>{draft&&editing&&<ChunkBoundary><Suspense fallback={active?<EditorLoading name="教案" cancel={cancelEdit}/>:null}><LessonEditor active={active} quick={quick} draft={draft} busy={busy} dirty={dirty} saved={saved} error={error} notify={notify} change={change} cancelEdit={cancelEdit} save={save} open={open} remove={remove}/></Suspense></ChunkBoundary>}</section>;

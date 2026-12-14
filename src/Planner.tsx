@@ -5,16 +5,16 @@ import {useLinkedCreate,LinkedCreatePending} from './components/LinkedCreate';
 import type {LinkedCreate} from './components/LinkedCreate';
 import {useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
 import './features/planner/calendar-layout.css';
-import CollectionState,{collectionFeedback} from './CollectionState';
+import CollectionState,{collectionFeedback,CollectionSearch,CollectionRefresh,CollectionAdd} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard,useDebouncedQuery,useScopeReset} from './lib/useCollectionRead';
-import {lockedOperation,describeDocumentError as detail} from './lib/lockedOperation';
+import {useDocumentDraft,describeDocumentError as detail} from './lib/lockedOperation';
 import {useLinkedLessons} from './lib/useLinkedLessons';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {ChevronLeft,ChevronRight,Plus,Search,RefreshCw,BookOpen,CheckCircle2} from 'lucide-react';
+import {ChevronLeft,ChevronRight,Plus,BookOpen,CheckCircle2} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {EditorLoading} from './LoadingFeedback';
-import {useConfirm,discard,deletion} from './Confirmation';
+import {deletion} from './Confirmation';
 import {ReaderFrame,ReaderStatus} from './ReadDocument';
 import {lessonApi,demo} from './lessonApi';
 import type {Summary} from './lessonApi';
@@ -25,15 +25,13 @@ import {todayLocal,calendarPeriodAnchor,calendarRange,shiftPeriod,validDate} fro
 const PlannerEditor=lazy(()=>import('./features/planner/PlannerEditor'));
 const weekday=['一','二','三','四','五','六','日'];
 export default function Planner({kind,active,notify,scope,tagScope,clearScope,courseScope,clearCourse,linkedCreate,clearLinkedCreate,onLinkedCreate}:{kind:Kind;active:boolean;scope:string|null;tagScope:boolean;clearScope:()=>void;courseScope:CourseScope|null;clearCourse:()=>void;linkedCreate:LinkedCreate|null;clearLinkedCreate:()=>void;onLinkedCreate:(path:LinkedCreate['path'],lessonId:string)=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
- const ask=useConfirm();const [opening,setOpening]=useState(false);
+ const {ask,lock,original,draft,setDraft,editing,dirty,setDirty,busy,opening,error,setError,leave,run,accept,start,edit:beginEdit,cancel,read,clearReader}=useDocumentDraft<Entry>(detail);
  const meta=plannerPages.find(p=>p.kind===kind)!;
  const calendar=kind==='calendar';
  const [anchor,setAnchor]=useState(todayLocal),[mode,setMode]=useState<'month'|'week'>(()=>window.matchMedia('(max-width: 600px)').matches?'week':'month'),[selected,setSelected]=useState(todayLocal);
- const [draft,setDraft]=useState<Entry|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [editing,setEditing]=useState(false);const original=useRef<Entry|null>(null);
  const [search,setSearch]=useState(''),[q,setQ]=useState(''),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
  const [lp,setLp]=useState(1);
- const lock=useRef(false),templateCopy=useRef<{source:string;id:string}|null>(null);
+ const templateCopy=useRef<{source:string;id:string}|null>(null);
  // 選取日期仍在相同顯示區間時，不另發清單查詢。
  const periodAnchor=calendar?calendarPeriodAnchor(anchor,mode):null;
  const range=useMemo(()=>periodAnchor?calendarRange(periodAnchor,mode):null,[periodAnchor,mode]);
@@ -45,23 +43,21 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  const {rows,more,loading,listError,retaining}=useCollectionRead(active,JSON.stringify([kind,q,page,from,to,scope,course?.filter,tagScope]),refresh,setRefresh,load,detail);
  const {lessons,more:lm,optionsBusy,lessonError}=useLinkedLessons(active&&!!draft&&editing,lp,refresh);
  useDraftGuard(dirty);
- const leave=async()=>!dirty||await ask(discard());
  function change(v:Partial<Entry>){if(lock.current)return;setDraft(d=>d?{...d,...v}:d);setDirty(true);}
- function startDraft(lessonId:string|null=null){original.current=editing?original.current:draft?{...draft}:null;setEditing(true);setDraft({id:crypto.randomUUID(),kind,title_md:'',body_md:meta.starter,category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':'',scheduled_date:calendar?selected:null,start_time:null,end_time:null,status:'planned',lesson_id:lessonId,revision:0});setDirty(true);setError('');}
+ function startDraft(lessonId:string|null=null){start({id:crypto.randomUUID(),kind,title_md:'',body_md:meta.starter,category_md:tagScope?'':scope??'',tags_md:tagScope?scope??'':'',scheduled_date:calendar?selected:null,start_time:null,end_time:null,status:'planned',lesson_id:lessonId,revision:0});}
  async function create(){rememberList();if(lock.current||!await leave()||lock.current)return;startDraft();}
- function edit(){if(!draft||lock.current)return;original.current={...draft};setEditing(true);setError('');}
- async function cancelEdit(){if(lock.current||(dirty&&!await ask(discard()))||lock.current)return;setDraft(original.current);original.current=null;setEditing(false);setDirty(false);setError('');}
- const run=(f:()=>Promise<void>)=>lockedOperation(lock,setBusy,setError,detail,f);
+ const edit=()=>beginEdit();
+ const cancelEdit=()=>cancel();
  // 從課程工作空間開啟時再次核對關聯，避免讀取已改綁的紀錄。
- async function open(id:string,lessonId?:string){if(lock.current||!await leave()||lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>{const e=await plannerApi.get(id);if(e.kind!==kind||lessonId&&e.lesson_id!==lessonId)throw new Error('linked_entry_changed');setDraft(e);setDirty(false);original.current=null;setEditing(false);});}finally{setOpening(false);}}
+ const open=(id:string,lessonId?:string)=>read(id,rememberList,async()=>{const e=await plannerApi.get(id);if(e.kind!==kind||lessonId&&e.lesson_id!==lessonId)throw new Error('linked_entry_changed');accept(e);});
  async function save(copy=false){
   if(!draft||lock.current)return;if(!draft.title_md.trim()){setError('請先填寫標題');return;}
   if(calendar&&(!validDate(draft.scheduled_date)||!((!draft.start_time&&!draft.end_time)||(draft.start_time&&draft.end_time&&draft.start_time<draft.end_time)))){setError('日期不正確，時間須同時填寫且結束晚於開始；或兩者留空。');return;}
   const e=copy?{...draft,id:crypto.randomUUID(),revision:0}:draft;
   if(copy&&editing){setDraft(e);setDirty(true);}
-  await run(async()=>{const next=await plannerApi.save(e);setDraft(next);setDirty(false);original.current=null;setEditing(false);if(next.scheduled_date){setAnchor(next.scheduled_date);setSelected(next.scheduled_date);}setRefresh(x=>x+1);notify('已儲存');});
+  await run(async()=>{const next=await plannerApi.save(e);accept(next);if(next.scheduled_date){setAnchor(next.scheduled_date);setSelected(next.scheduled_date);}setRefresh(x=>x+1);notify('已儲存');});
  }
- async function remove(){if(!draft?.revision||!await ask(deletion('這筆內容將永久刪除，無法復原。')))return;await run(async()=>{await plannerApi.remove(draft);setDraft(null);original.current=null;setEditing(false);setDirty(false);setRefresh(x=>x+1);notify('已刪除');});}
+ async function remove(){if(!draft?.revision||!await ask(deletion('這筆內容將永久刪除，無法復原。')))return;await run(async()=>{await plannerApi.remove(draft);accept(null);setRefresh(x=>x+1);notify('已刪除');});}
  async function useTemplate(){if(!draft||dirty||!draft.revision||!await ask({title:'建立新教案？',message:'將此範本複製為一份獨立教案，原範本不會變更。',confirmLabel:'建立教案'}))return;const key=draft.id+':'+draft.revision;if(templateCopy.current?.source!==key)templateCopy.current={source:key,id:crypto.randomUUID()};await run(async()=>{await lessonApi.save({id:templateCopy.current!.id,title_md:draft.title_md,body_md:draft.body_md,category_md:draft.category_md,tags_md:draft.tags_md,revision:0});templateCopy.current=null;notify('已建立獨立教案，請前往教案規劃查看');});}
  async function copyPrompt(){if(!draft)return;try{await navigator.clipboard.writeText(draft.body_md);notify('已複製 Markdown，可貼至 GPT');}catch{setError('無法存取剪貼簿，請使用 Markdown 匯出或手動複製。');}}
  function shift(n:number){const next=shiftPeriod(anchor,mode,n);if(validDate(next)){setAnchor(next);setSelected(next);}}
@@ -77,21 +73,21 @@ export default function Planner({kind,active,notify,scope,tagScope,clearScope,co
  }
  const chooseMode=(next:'month'|'week')=>{setAnchor(selected);setMode(next);};
  // 共用離頁清理流程；各庫仍負責清除自己的資料及附件。
- useResetReaderOnDeparture(active,editing,busy,opening,()=>{setDraft(null);original.current=null;setError('');});
+ useResetReaderOnDeparture(active,editing,busy,opening,clearReader);
  const reading=opening||(!editing&&!!draft)||(editing&&!!original.current);
  const rememberList=useReadingNavigation(active,reading);
  const linkedBlocked=editing||dirty||busy||opening;
  function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const {lessonId,resourceId}=linkedCreate;clearLinkedCreate();if(resourceId){void open(resourceId,lessonId);return;}rememberList();startDraft(lessonId);}
  useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
- function backToList(){if(lock.current||editing)return;setDraft(null);original.current=null;setError('');}
+ function backToList(){if(lock.current||editing)return;clearReader();}
  const shortcut=course?.filter==='material'?'/resources':course?.filter==='worksheet'?'/worksheets':null;
  const results=active?(collectionFeedback(loading&&!retaining,shown.length,listError,()=>setRefresh(n=>n+1))??(shown.length?<div className="lesson-rows" aria-busy={loading}>{shown.map(e=>{const row=<CollectionRow key={e.id} id={e.id} selected={draft?.id===e.id} busy={busy} open={open} icon={e.status==='done'?<CheckCircle2 size={18}/>:<BookOpen size={18}/>} title={e.title_md} detail={(calendar?(course?e.scheduled_date+' · ':'')+(e.start_time?e.start_time+' – '+e.end_time:'未指定時間'):e.category_md||'未分類')+' · '+(e.status==='done'?'完成':'待處理')}/>;return shortcut&&e.lesson_id?<div key={e.id} className="course-action-row">{row}<button type="button" className="secondary course-create" disabled={busy||loading||editing} aria-label={(shortcut==='/resources'?'新增關聯教材：':'新增關聯學習單：')+e.title_md} onClick={()=>{if(e.lesson_id)onLinkedCreate(shortcut,e.lesson_id);}}><Plus size={16}/>{shortcut==='/resources'?'新增教材':'新增學習單'}</button></div>:row;})}</div>:<CollectionState kind={course||(scope!==null||q)&&!calendar?'search':'empty'} title={course?'目前沒有符合條件的課程':calendar?'這一天尚無課程':(scope!==null||q)?'沒有符合條件的資料':'尚未建立'+meta.label} detail={course?'可清除篩選回到一般行事曆。':calendar?'可以直接為選取日期安排新課程。':(scope!==null||q)?'清除關鍵字，回到完整清單。':'從一份新的教學文件開始。'} actionLabel={course?'清除課程篩選':(scope!==null||q)&&!calendar?'清除篩選':calendar?'安排課程':'建立'+meta.label} disabled={busy} onAction={()=>{if(course){clearCourse();}else if((scope!==null||q)&&!calendar){setSearch('');setQ('');setPage(1);clearScope();}else void create();}}/>)):null;
  return <section data-reading={reading} className="lesson-library" aria-label={meta.label}>
  {!demo&&<p className="workspace-privacy">私人教學工作區；請勿輸入學生姓名、成績或聯絡資料。</p>}
  {active&&linkedCreate&&!editing&&<LinkedCreatePending request={linkedCreate} blocked={linkedBlocked} start={startLinked} clear={clearLinkedCreate}/>}
  {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}
- {active&&<div className={"glass-section collection-list"+(calendar?" calendar-workspace":"")} hidden={reading}><div className="section-heading"><h2>{course?({total:'近期未完成排課',unlinked:'未關聯教案',material:'無關聯教材',worksheet:'無關聯學習單'}[course.filter]):calendar?'選擇日期':meta.label+'管理'}</h2>{course?<button className="secondary" onClick={clearCourse}>回到行事曆</button>:<button className="primary" disabled={busy} onClick={create}><Plus size={16}/>新增{meta.label}</button>}</div>
- {course?<div className="calendar-agenda course-agenda" aria-label="近期課程篩選"><div className="section-heading"><h3>{course.from} — {course.to}</h3><button className="icon" aria-label="重新載入清單" onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={16}/></button></div>{results}<p className="workspace-privacy">依目前已儲存關聯計算；未關聯不代表未備課。</p></div>:calendar&&range?<div className="calendar-board"><div className="calendar-picker"><div className="calendar-controls"><button className="icon" aria-label="上一期間" onClick={()=>shift(-1)}><ChevronLeft size={18}/></button><span>{mode==='month'?anchor.slice(0,7):range.from+' — '+range.to}</span><button className="icon" aria-label="下一期間" onClick={()=>shift(1)}><ChevronRight size={18}/></button><button className="secondary" onClick={()=>{const t=todayLocal();setAnchor(t);setSelected(t);}}>今天</button><button className="secondary" aria-pressed={mode==='month'} onClick={()=>chooseMode('month')}>月</button><button className="secondary" aria-pressed={mode==='week'} onClick={()=>chooseMode('week')}>週</button></div><label className="calendar-jump">前往日期<input type="date" aria-label="前往日期" min="2000-01-01" max="2099-12-31" value={selected} onChange={e=>{if(validDate(e.target.value)){setAnchor(e.target.value);setSelected(e.target.value);}}}/></label><div className="calendar-grid" data-mode={mode} aria-busy={loading}>{weekday.map(d=><div key={d} className="calendar-weekday">{d}</div>)}{range.dates.map(date=>{const count=loading&&!retaining?0:counts.get(date)||0;return <button key={date} type="button" disabled={!validDate(date)} aria-label={date+'，'+count+' 筆課程'} aria-pressed={date===selected} className={'calendar-day '+(date===selected?'selected ':'')+(date===today?'today ':'')+(date.slice(0,7)!==anchor.slice(0,7)&&mode==='month'?'outside':'')} onClick={()=>selectCalendarDate(date)}><span>{Number(date.slice(-2))}</span>{count>0&&<small><span className="calendar-count-dot" aria-hidden="true"/>{count}<span className="calendar-count-unit"> 筆</span></small>}</button>;})}</div></div><div ref={agendaRef} className="calendar-agenda" aria-label="當日課程"><div className="section-heading"><h3>{selected} 課程</h3><span>{loading?'載入中':shown.length+' 筆'}</span></div>{results}</div></div>:<><form className="lesson-filters" onSubmit={e=>{e.preventDefault();setQ(search.trim());setPage(1);}}><label className="search-field"><Search size={16}/><input aria-label="搜尋內容" value={search} maxLength={80} onChange={e=>setSearch(e.target.value)} placeholder="搜尋標題、分類、內容"/></label><CategoryScope scope={scope} tag={tagScope} clear={clearScope}/><button className="secondary">搜尋</button><button className="icon" type="button" aria-label="重新載入清單" onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={16}/></button></form>{results}</>}
+ {active&&<div className={"glass-section collection-list"+(calendar?" calendar-workspace":"")} hidden={reading}><div className="section-heading"><h2>{course?({total:'近期未完成排課',unlinked:'未關聯教案',material:'無關聯教材',worksheet:'無關聯學習單'}[course.filter]):calendar?'選擇日期':meta.label+'管理'}</h2>{course?<button className="secondary" onClick={clearCourse}>回到行事曆</button>:<CollectionAdd busy={busy} create={create}>新增{meta.label}</CollectionAdd>}</div>
+ {course?<div className="calendar-agenda course-agenda" aria-label="近期課程篩選"><div className="section-heading"><h3>{course.from} — {course.to}</h3><CollectionRefresh refresh={()=>setRefresh(x=>x+1)}/></div>{results}<p className="workspace-privacy">依目前已儲存關聯計算；未關聯不代表未備課。</p></div>:calendar&&range?<div className="calendar-board"><div className="calendar-picker"><div className="calendar-controls"><button className="icon" aria-label="上一期間" onClick={()=>shift(-1)}><ChevronLeft size={18}/></button><span>{mode==='month'?anchor.slice(0,7):range.from+' — '+range.to}</span><button className="icon" aria-label="下一期間" onClick={()=>shift(1)}><ChevronRight size={18}/></button><button className="secondary" onClick={()=>{const t=todayLocal();setAnchor(t);setSelected(t);}}>今天</button><button className="secondary" aria-pressed={mode==='month'} onClick={()=>chooseMode('month')}>月</button><button className="secondary" aria-pressed={mode==='week'} onClick={()=>chooseMode('week')}>週</button></div><label className="calendar-jump">前往日期<input type="date" aria-label="前往日期" min="2000-01-01" max="2099-12-31" value={selected} onChange={e=>{if(validDate(e.target.value)){setAnchor(e.target.value);setSelected(e.target.value);}}}/></label><div className="calendar-grid" data-mode={mode} aria-busy={loading}>{weekday.map(d=><div key={d} className="calendar-weekday">{d}</div>)}{range.dates.map(date=>{const count=loading&&!retaining?0:counts.get(date)||0;return <button key={date} type="button" disabled={!validDate(date)} aria-label={date+'，'+count+' 筆課程'} aria-pressed={date===selected} className={'calendar-day '+(date===selected?'selected ':'')+(date===today?'today ':'')+(date.slice(0,7)!==anchor.slice(0,7)&&mode==='month'?'outside':'')} onClick={()=>selectCalendarDate(date)}><span>{Number(date.slice(-2))}</span>{count>0&&<small><span className="calendar-count-dot" aria-hidden="true"/>{count}<span className="calendar-count-unit"> 筆</span></small>}</button>;})}</div></div><div ref={agendaRef} className="calendar-agenda" aria-label="當日課程"><div className="section-heading"><h3>{selected} 課程</h3><span>{loading?'載入中':shown.length+' 筆'}</span></div>{results}</div></div>:<><CollectionSearch label="搜尋內容" value={search} change={setSearch} placeholder="搜尋標題、分類、內容" submit={()=>{setQ(search.trim());setPage(1);}} after={<CollectionRefresh refresh={()=>setRefresh(x=>x+1)}/>}><CategoryScope scope={scope} tag={tagScope} clear={clearScope}/></CollectionSearch>{results}</>}
  {!calendar&&<CollectionPagination page={page} busy={loading} more={more} previous={()=>setPage(x=>x-1)} next={()=>setPage(x=>x+1)} size={16}/>}</div>}
  {draft&&!editing&&!opening&&<ReaderFrame doc={draft} busy={busy} error={error} onBack={backToList} edit={edit} read={()=>void open(draft.id)} remove={()=>void remove()} editLabel={meta.label} copy={()=>void save(true)} actions={<>{kind==='template'&&<button className="secondary" disabled={busy} onClick={()=>void useTemplate()}>套用至新教案</button>}{kind==='idea'&&<button className="secondary" disabled={busy} onClick={()=>void copyPrompt()}>複製內容至 GPT</button>}</>}/>}
  <ReaderStatus active={active} opening={opening} editing={editing} doc={draft} original={original.current} error={error}/>{draft&&editing&&<ChunkBoundary><Suspense fallback={active?<EditorLoading name="規劃" cancel={cancelEdit}/>:null}><PlannerEditor active={active} kind={kind} label={meta.label} draft={draft} busy={busy} dirty={dirty} error={error} notify={notify} change={change} cancelEdit={cancelEdit} save={save} open={open} remove={remove} useTemplate={useTemplate} copyPrompt={copyPrompt} optionsBusy={optionsBusy} lessons={lessons} lessonError={lessonError} lp={lp} lm={lm} previousLessons={()=>setLp(x=>x-1)} nextLessons={()=>setLp(x=>x+1)}/></Suspense></ChunkBoundary>}

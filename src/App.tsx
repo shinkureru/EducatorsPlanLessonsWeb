@@ -11,15 +11,15 @@ import {publicDemo,staging} from './demoMode';
 // 僅 Staging 建置保留診斷的延遲載入入口；正式及公開 Demo 不產生此 chunk。
 const StagingMetrics=import.meta.env.MODE==='staging'?lazy(()=>import('./StagingMetrics')):null;
 const AnalyticsHome=lazy(()=>import('./features/analytics/AnalyticsHome'));
-import {NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
-import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Film,FileText,Lightbulb,LibraryBig,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,Layers3,StickyNote} from 'lucide-react';
+import {Link,NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
+import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,StickyNote} from 'lucide-react';
 const loadNote=()=>import('./CloudNote');const CloudNote=lazy(loadNote);
 const BackupPanel=lazy(()=>import('./BackupPanel'));
 const CategorySettings=lazy(()=>import('./features/settings/CategorySettings'));
 const loadLessons=()=>import('./LessonLibrary');const LessonLibrary=lazy(loadLessons);
 const loadResources=()=>import('./ResourceLibrary');const ResourceLibrary=lazy(loadResources);
 const loadPlanner=()=>import('./Planner');const Planner=lazy(loadPlanner);
-const warmed=new Set<string>();function warmRoute(path:string){const key=path==='/notes'?'home':path==='/lessons'?'lesson':['/resources','/films','/presentations'].includes(path)?'resource':path==='/settings'?'settings':'planner';if(path==='/'||key==='settings'||warmed.has(key))return;const c=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;if(c?.saveData||['slow-2g','2g'].includes(c?.effectiveType||''))return;warmed.add(key);const load=key==='home'?loadNote:key==='lesson'?loadLessons:key==='resource'?loadResources:loadPlanner;void load().catch(()=>warmed.delete(key));}
+const warmed=new Set<string>();function warmRoute(path:string){const key=path==='/notes'?'home':path==='/lessons'?'lesson':['/resources','/films','/presentations'].includes(path)?'resource':path==='/settings'?'settings':'planner';if(path==='/'||path==='/library'||key==='settings'||warmed.has(key))return;const c=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;if(c?.saveData||['slow-2g','2g'].includes(c?.effectiveType||''))return;warmed.add(key);const load=key==='home'?loadNote:key==='lesson'?loadLessons:key==='resource'?loadResources:loadPlanner;void load().catch(()=>warmed.delete(key));}
 import {plannerPages} from './features/planner/pages';
 import ConnectionBanner from './ConnectionBanner';
 import {useCloudStatus} from './useCloudStatus';
@@ -27,19 +27,27 @@ import {clamp} from './lib/policy.mjs';
 
 // 導覽與頁面標題的共用來源；簡報庫沿用教材元件，不建立另一套資料。
 const pages=[
- {path:'/',label:'備課分析',en:'Insights',Icon:LayoutGrid,desc:'掌握累積內容、準備方向與值得補充的素材'},
- {path:'/lessons',label:'教案規劃',en:'Lessons',Icon:BookOpen,desc:'整理教學目標與課堂流程'},
- {path:'/calendar',label:'課程行事曆',en:'Schedule',Icon:CalendarDays,desc:'規劃每週與單元進度'},
- {path:'/resources',label:'教材資源庫',en:'Resources',Icon:FolderOpen,desc:'收藏教材、參考資料與附件'},
- {path:'/films',label:'影片與作文',en:'Film & writing',Icon:Film,desc:'短片主題、引導提問與作文題目'},
- {path:'/worksheets',label:'學習單與活動',en:'Worksheets',Icon:FileText,desc:'課堂任務、學習單與活動設計'},
- {path:'/ideas',label:'靈感與提示詞',en:'Ideas',Icon:Lightbulb,desc:'收藏備課靈感及 GPT 提示詞'},
- {path:'/templates',label:'教案範本',en:'Templates',Icon:LibraryBig,desc:'建立可重複使用的教學結構'},
- {path:'/reflection',label:'教學反思',en:'Reflection',Icon:Layers3,desc:'課後調整與教學心得（不含學生個資）'},
- {path:'/notes',label:'筆記庫',en:'Notes',Icon:StickyNote,desc:'集中隨手記、快速筆記與備課想法'},
- {path:'/settings',label:'工作台設定',en:'Settings',Icon:Settings,desc:'外觀、資料及安全設定'},
- {path:'/presentations',label:'簡報資產庫',en:'Presentations',Icon:FileText,desc:'整理 PowerPoint 原檔、雲端簡報連結與課程教材'}
+ {path:'/',label:'備課分析',en:'Insights',desc:'掌握累積內容、準備方向與值得補充的素材'},
+ {path:'/lessons',label:'我的課程',en:'Lessons',desc:'建立課程，從備課到上課、課後整理'},
+ {path:'/calendar',label:'課程行事曆',en:'Schedule',desc:'依日期安排授課與查看進度'},
+ {path:'/resources',label:'教材資源庫',en:'Resources',desc:'收藏教材、參考資料與附件'},
+ {path:'/films',label:'影片與作文',en:'Film & writing',desc:'短片主題、引導提問與作文題目'},
+ {path:'/worksheets',label:'學習單與活動',en:'Worksheets',desc:'課堂任務、學習單與活動設計'},
+ {path:'/ideas',label:'靈感與提示詞',en:'Ideas',desc:'收藏備課靈感及 GPT 提示詞'},
+ {path:'/templates',label:'教案範本',en:'Templates',desc:'建立可重複使用的教學結構'},
+ {path:'/reflection',label:'教學反思',en:'Reflection',desc:'課後調整與教學心得（不含學生個資）'},
+ {path:'/notes',label:'筆記庫',en:'Notes',desc:'集中隨手記、快速筆記與備課想法'},
+ {path:'/settings',label:'工作台設定',en:'Settings',desc:'外觀、資料及安全設定'},
+ {path:'/presentations',label:'簡報資產庫',en:'Presentations',desc:'整理 PowerPoint 原檔、雲端簡報連結與課程教材'},
+ {path:'/library',label:'備課素材庫',en:'Library',desc:'收藏、查找與重用教學內容'}
 ];
+// 舊路由仍是精確資料入口；導覽選取歸屬四個任務，不改分析或資料查詢路徑。
+const corePages=[{...pages[0],Icon:LayoutGrid},{...pages[1],Icon:BookOpen},{...pages[2],Icon:CalendarDays},{...pages[12],Icon:FolderOpen}];
+const corePath=(path:string)=>path==='/'||path==='/lessons'||path==='/calendar'||path==='/settings'?path:'/library';
+// IA-2 提供可達的用途入口；跨庫搜尋與統一清單留待 IA-3，不宣稱此頁已搜尋全庫。
+const libraryGroups=[['教學素材','上課會用到的簡報、教材與活動',[11,3,4,5]],['備課筆記','準備課程時的想法、提示詞與範本',[6,7,9]],['歷史教學紀錄','找回以前的課後心得',[8]]] as const;
+function LibraryEntry(){return <div data-material-hub="">{libraryGroups.map(([title,desc,indices])=><section key={title} className="glass-section"><div className="section-heading"><h2>{title}</h2></div><p className="small-note">{desc}</p><div className="lesson-filters">{indices.map(i=>{const {path,label}=pages[i];return <Link className="secondary" key={path} to={path} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)}>{label}</Link>})}</div></section>)}</div>}
+
 const MemoNote=memo(CloudNote),MemoLessons=memo(LessonLibrary),MemoResources=memo(ResourceLibrary),MemoPlanner=memo(Planner),MemoBackup=memo(BackupPanel);
 const waitView=<Skeleton variant="workspace" label="載入工作區…"/>;
 // Start the analytical module after the shell font decision, keeping startup bandwidth for the shell.
@@ -69,7 +77,7 @@ export default function App(){
  }
  const themeIntent=useRef(theme),themeTransition=useRef<ViewTransition|null>(null),contentRef=useRef<HTMLDivElement>(null),previousPage=useRef('');const spotlight=useNavSpotlight();
  const [toast,setToast]=useState('');const [toastKind,setToastKind]=useState<'success'|'error'|'info'>('success');const toastTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const location=useLocation(),navigate=useNavigate();const page=pages.find(p=>p.path===location.pathname)||pages[0];
+ const location=useLocation(),navigate=useNavigate();const page=pages.find(p=>p.path===location.pathname)||pages[0],sectionPath=corePath(page.path);
  const [categoryScope,setCategoryScope]=useState<{path:string;category:string;tag?:boolean}|null>(null);
  const openCategory=useCallback((path:string,category:string)=>{setCategoryScope({path,category});navigate(path);},[navigate]);
  const openTopic=useCallback((path:string,tag:string)=>{setCategoryScope({path,category:tag,tag:true});navigate(path);},[navigate]);
@@ -97,7 +105,7 @@ export default function App(){
  const seen=(path:string)=>path===page.path||visited.has(path);
  useEffect(()=>{setVisited(old=>old.has(page.path)?old:new Set([...old,page.path]));},[page.path]);
  useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'});const changed=previousPage.current&&previousPage.current!==page.path;previousPage.current=page.path;if(changed){themeTransition.current?.skipTransition();if(contentRef.current)return animatePage(contentRef.current);}},[page.path]);
- useNavSelection(drawerRef,page.path,mobileLayout,collapsed,left);
+ useNavSelection(drawerRef,sectionPath,mobileLayout,collapsed,left);
  useEffect(()=>{const m=window.matchMedia('(max-width: 900px)');const close=()=>{setMobileLayout(m.matches);if(!m.matches)setMobileOpen(false);};m.addEventListener('change',close);return()=>m.removeEventListener('change',close);},[]);
  useLayoutEffect(()=>{
   if(drawerOpen){
@@ -117,18 +125,19 @@ export default function App(){
  // 拖曳側欄寬度：用指標捕獲與逐幀更新，結束時解除所有監聽。
  function resize(e:PointerEvent<HTMLDivElement>){if(e.button!==0||collapsed)return;const el=e.currentTarget,workspace=el.closest<HTMLElement>('.workspace');el.setPointerCapture(e.pointerId);workspace?.setAttribute('data-resizing','true');const start=e.clientX,base=left;let frame=0,next=left;const move=(ev:globalThis.PointerEvent)=>{next=clamp(base+ev.clientX-start,184,310);if(!frame)frame=requestAnimationFrame(()=>{frame=0;setLeft(next);});};const end=()=>{if(frame)cancelAnimationFrame(frame);setLeft(next);workspace?.removeAttribute('data-resizing');el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);el.removeEventListener('lostpointercapture',end);};el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);}
  function keyboard(e:KeyboardEvent<HTMLDivElement>){if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const d=e.key==='ArrowRight'?12:-12;setLeft(v=>clamp(v+d,184,310));}
- const mobileLinks=[{...pages[0],short:'分析'},{...pages[1],short:'教案'},{...pages[2],short:'課程'},{...pages[3],short:'教材'}];
+ const mobileLinks=corePages.map((p,i)=>({...p,short:['分析','課程','行事曆','素材'][i]}));
  const toggleTheme=()=>{themeIntent.current=themeIntent.current==='dark'?'light':'dark';revealTheme(themeTransition,()=>flushSync(()=>setTheme(themeIntent.current)));};
  return <div className={'workspace '+(collapsed?'collapsed ':'')} style={{'--left':(collapsed?72:left)+'px'} as CSSProperties}>
  <aside id="workspace-navigation" ref={drawerRef} className={'sidebar '+(drawerOpen?'mobile-open':'')} role={drawerOpen?'dialog':undefined} aria-modal={drawerOpen?true:undefined} aria-label={drawerOpen?'工作台導覽':undefined} inert={mobileLayout&&!drawerOpen} aria-hidden={mobileLayout&&!drawerOpen?true:undefined} onKeyDown={drawerKeys} onPointerMove={spotlight.move} onPointerLeave={spotlight.leave} onPointerCancel={spotlight.leave}>
  <div className="nav-controls"><div className="nav-label nav-primary-label">Workspace</div><button className="icon desktop-toggle" aria-label={collapsed?'展開導覽':'收合導覽'} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button><button className="icon mobile-close" aria-label="關閉導覽" onClick={()=>closeDrawer()}><X size={18}/></button></div>
- <div className="nav-scroll"><nav aria-label="主選單">{pages.slice(0,6).map(({path,label,Icon})=><NavLink key={path} to={path} end={path==='/'} title={label} aria-label={label} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)} onClick={()=>closeDrawer(true)}><Icon size={18}/><span>{label}</span></NavLink>)}<NavLink to="/presentations" title="簡報資產庫" aria-label="簡報資產庫" onPointerEnter={()=>warmRoute('/presentations')} onFocus={()=>warmRoute('/presentations')} onClick={()=>closeDrawer(true)}><FileText size={18}/><span>簡報資產庫</span></NavLink></nav><div className="nav-label">Collection</div><nav aria-label="收藏與整理">{pages.slice(6,10).map(({path,label,Icon})=><NavLink key={path} to={path} title={label} aria-label={label} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)} onClick={()=>closeDrawer(true)}><Icon size={18}/><span>{label}</span></NavLink>)}</nav></div>
+ <div className="nav-scroll"><nav aria-label="主選單">{corePages.map(({path,label,Icon})=><Link key={path} to={path} className={sectionPath===path?'active':''} aria-current={sectionPath===path?(page.path===path?'page':'location'):undefined} title={label} aria-label={label} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)} onClick={()=>closeDrawer(true)}><Icon size={18}/><span>{label}</span></Link>)}</nav></div>
  <div className="sidebar-bottom"><NavLink to="/settings" title="設定" aria-label="工作台設定" onClick={()=>closeDrawer(true)}><Settings size={18}/><span>工作台設定</span></NavLink><button className="theme-btn" data-theme-toggle="true" onClick={toggleTheme} title="切換主題" aria-label="切換側欄主題">{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}<span>{theme==='dark'?'明亮模式':'深色模式'}</span></button><div className="account"><span className="avatar">L</span><div>{cloud.label}<small>{cloud.detail}</small></div></div></div></aside>
  {drawerOpen&&<button className="scrim" tabIndex={-1} aria-hidden="true" onClick={()=>closeDrawer()}/>}
  <div className="resizer left-resizer" aria-hidden={collapsed?true:undefined} tabIndex={collapsed?-1:0} role="separator" aria-label="調整左欄寬度" aria-orientation="vertical" aria-valuemin={184} aria-valuemax={310} aria-valuenow={left} onPointerDown={e=>resize(e)} onKeyDown={e=>keyboard(e)}/>
- <main className="main" inert={drawerOpen} data-route={page.path}><header className="topbar"><div className="breadcrumb"><button className="icon mobile-menu" onClick={openDrawer} aria-label="開啟導覽" aria-controls="workspace-navigation" aria-expanded={drawerOpen}><Menu size={20}/></button><span>Workspace</span><span>/</span><span>{page.en}</span></div><div className="top-actions"><span className="mode-pill"><span className="dot"/> {cloud.label}</span><button className="icon" data-theme-toggle="true" onClick={toggleTheme} aria-label="切換明暗主題">{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button><button className="icon notes-shortcut" onPointerEnter={()=>warmRoute('/notes')} onFocus={()=>warmRoute('/notes')} onClick={()=>navigate('/notes')} aria-label="前往筆記庫" title="筆記庫"><StickyNote size={19}/></button></div></header>
- <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div>{canLink&&courseRoute===page.path&&page.path!=='/lessons'&&<button type="button" className="secondary" onClick={()=>{setCourseRoute('/lessons');clearLinkedCreate();navigate('/lessons');}}>返回原課程</button>}</div>
+ <main className="main" inert={drawerOpen} data-route={page.path}><header className="topbar"><div className="breadcrumb"><button className="icon mobile-menu" onClick={openDrawer} aria-label="開啟導覽" aria-controls="workspace-navigation" aria-expanded={drawerOpen}><Menu size={20}/></button><span>Workspace</span><span>/</span><span>{sectionPath==='/library'&&page.path!=='/library'?'備課素材庫 / ':''}{page.en}</span></div><div className="top-actions"><span className="mode-pill"><span className="dot"/> {cloud.label}</span><button className="icon" data-theme-toggle="true" onClick={toggleTheme} aria-label="切換明暗主題">{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button><button className="icon notes-shortcut" onPointerEnter={()=>warmRoute('/notes')} onFocus={()=>warmRoute('/notes')} onClick={()=>navigate('/notes')} aria-label="前往筆記庫" title="筆記庫"><StickyNote size={19}/></button></div></header>
+ <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div>{sectionPath==='/library'&&page.path!=='/library'&&courseRoute!==page.path&&<Link className="secondary" to="/library">返回素材庫</Link>}{canLink&&courseRoute===page.path&&page.path!=='/lessons'&&<button type="button" className="secondary" onClick={()=>{setCourseRoute('/lessons');clearLinkedCreate();navigate('/lessons');}}>返回原課程</button>}</div>
  <Routes><Route path="/" element={<AnalyticsEntry kind={cloud.kind} onCategory={openCategory} onCourse={openCourse} onTopic={openTopic}/>}/>
+ <Route path="/library" element={<LibraryEntry/>}/>
  <Route path="/presentations" element={null}/>
  <Route path="/notes" element={null}/><Route path="/lessons" element={null}/><Route path="/resources" element={null}/><Route path="/films" element={null}/>
  {plannerPages.map(p=><Route key={p.path} path={p.path} element={null}/>)}
@@ -142,6 +151,6 @@ export default function App(){
  {seen('/films')&&<div hidden={page.path!=='/films'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources active={page.path==='/films'} scope={scopeFor('/films')} tagScope={tagFor('/films')} clearScope={clearCategory} kind="film" linkedCreate={linkedFor('/films')} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}
  {plannerPages.filter(p=>seen(p.path)).map(p=><div key={p.kind} hidden={page.path!==p.path}><ChunkBoundary><Suspense fallback={waitView}><MemoPlanner kind={p.kind} active={page.path===p.path} courseScope={p.path==='/calendar'&&page.path==='/calendar'?courseScope:null} clearCourse={clearCourse} linkedCreate={linkedFor(p.path)} clearLinkedCreate={clearLinkedCreate} onLinkedCreate={openLinkedCreate} scope={scopeFor(p.path)} tagScope={tagFor(p.path)} clearScope={clearCategory} notify={notify}/></Suspense></ChunkBoundary></div>)}</div></main>
 
- <nav className="mobile-tabbar" inert={drawerOpen} aria-label="手機快速導覽">{mobileLinks.map(p=><NavLink key={p.path} to={p.path} end={p.path==='/'} onPointerEnter={()=>warmRoute(p.path)} onFocus={()=>warmRoute(p.path)} onClick={()=>{setMobileOpen(false);}}><p.Icon size={21}/><span>{p.short}</span></NavLink>)}<button type="button" aria-label="更多功能" aria-expanded={drawerOpen} aria-controls="workspace-navigation" className={!mobileLinks.some(p=>p.path===page.path)?'active':''} onClick={openDrawer}><Menu size={21}/><span>更多</span></button></nav>
+ <nav className="mobile-tabbar" inert={drawerOpen} aria-label="手機快速導覽">{mobileLinks.map(p=><Link key={p.path} to={p.path} className={sectionPath===p.path?'active':''} aria-current={sectionPath===p.path?(page.path===p.path?'page':'location'):undefined} onPointerEnter={()=>warmRoute(p.path)} onFocus={()=>warmRoute(p.path)} onClick={()=>{setMobileOpen(false);}}><p.Icon size={21}/><span>{p.short}</span></Link>)}<button type="button" aria-label="更多功能" aria-expanded={drawerOpen} aria-controls="workspace-navigation" className={!mobileLinks.some(p=>p.path===sectionPath)?'active':''} onClick={openDrawer}><Menu size={21}/><span>更多</span></button></nav>
  {toast&&<div inert={drawerOpen} role={toastKind==='error'?'alert':'status'} className={"toast toast-"+toastKind}>{toastKind==='error'?<AlertCircle size={19}/>:toastKind==='info'?<Info size={19}/>:<CheckCircle2 size={19}/>}{toast}<button className="icon" aria-label="關閉提示" onClick={()=>setToast('')}><X size={16}/></button></div>}</div>;
 }

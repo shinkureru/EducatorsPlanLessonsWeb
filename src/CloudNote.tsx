@@ -1,12 +1,12 @@
 import CollectionRow from './components/CollectionRow';
 import './collection-density.css';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
-import CollectionState,{collectionFeedback} from './CollectionState';
+import CollectionState,{collectionFeedback,CollectionSearch,CollectionRefresh,CollectionAdd} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
 import {lazy,memo,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Plus,Search,RefreshCw,ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
+import {ChevronLeft,ChevronRight,StickyNote,Copy,Trash2,Download} from 'lucide-react';
 import {Skeleton,PendingStatus} from './LoadingFeedback';
 import {useConfirm,discard,deletion} from './Confirmation';
 import ChunkBoundary from './ChunkBoundary';
@@ -48,9 +48,9 @@ export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:st
  const open=useCallback(async(id:string)=>{if(lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>setSelected(await workspaceApi.getHistory(id)));}finally{setOpening(false);}},[rememberList,run]);
  return <section data-reading={reading} className={'cloud-note note-history '+(slot==='focus'?'note-compact':'')} aria-label={label}>
  {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}
- {active&&<div className="glass-section collection-list note-collection" hidden={reading}><div className="note-history-head"><button className="primary" disabled={busy} onClick={()=>create()}><Plus size={17}/>新增筆記</button>{slot==='home'&&<button className="secondary" disabled={busy} onClick={()=>create('focus')}><Plus size={17}/>新增快速筆記</button>}<button className="icon" aria-label="重新載入筆記" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></div>
+ {active&&<div className="glass-section collection-list note-collection" hidden={reading}><div className="note-history-head"><CollectionAdd busy={busy} create={()=>create()} size={17}>新增筆記</CollectionAdd>{slot==='home'&&<CollectionAdd busy={busy} create={()=>create('focus')} size={17} secondary>新增快速筆記</CollectionAdd>}<CollectionRefresh note size={17} refresh={()=>setRefresh(n=>n+1)}/></div>
  <div className="section-heading"><h3>歷史紀錄</h3><span>每次新增獨立保存</span></div>
- <div className="note-query-tools"><form className="note-search" onSubmit={e=>{e.preventDefault();setQuery(input.trim());setPage(1);}}><label className="search-field"><Search size={16}/><input aria-label={label+'搜尋'} maxLength={80} placeholder="搜尋筆記內容…" value={input} onChange={e=>setInput(e.target.value)}/></label><button className="secondary">搜尋</button></form>
+ <div className="note-query-tools"><CollectionSearch className="note-search" label={label+'搜尋'} value={input} change={setInput} placeholder="搜尋筆記內容…" submit={()=>{setQuery(input.trim());setPage(1);}}/>
  {slot==='home'&&<div className="note-filters">{([['','全部'],['home','隨手記'],['focus','快速筆記']] as const).map(([v,t])=><button key={v} className="secondary" aria-pressed={filter===v} onClick={()=>{setFilter(v);setPage(1);}}>{t}</button>)}</div>}</div>
  {collectionFeedback(loading&&!retaining,rows.length,listError,()=>setRefresh(n=>n+1),'載入筆記…')??(rows.length?<NoteRows rows={rows} selectedId={selected?.id} busy={busy} loading={loading} onOpen={open}/>:<CollectionState kind={query||slot==='home'&&filter?'search':'empty'} title={query||slot==='home'&&filter?'沒有符合條件的筆記':'記下第一個靈感'} detail={query||slot==='home'&&filter?'清除篩選後即可查看所有筆記。':'隨時記錄課程想法與待辦事項。'} actionLabel={query||slot==='home'&&filter?'清除篩選':'建立第一則筆記'} disabled={busy} onAction={()=>{if(query||slot==='home'&&filter){setInput('');setQuery('');setFilter(slot==='focus'?'focus':'');setPage(1);}else create();}}/>)}
  <CollectionPagination page={page} busy={loading} more={more} previous={()=>setPage(x=>x-1)} next={()=>setPage(x=>x+1)} note size={16}/>

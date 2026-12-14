@@ -58,7 +58,7 @@ const server=createServer((req,res)=>{
   if(req.method==='GET'&&parsed.searchParams.get('q')==='IA3跨庫測試'){
    const kind=parsed.searchParams.get('kind')||'note',page=Number(parsed.searchParams.get('page'));
    libraryQueries.push({path,kind,page,account:req.headers['x-lesson-account'],tag:parsed.searchParams.get('exactTag')});
-   const items=kind==='material'&&page===2?[{id:libraryId,kind:'material',title_md:'第二頁原始簡報',category_md:'測試',tags_md:'簡報',favorite:0,revision:7}]:[];
+   const items=kind==='material'?(page===2?[{id:libraryId,kind:'material',title_md:'第二頁原始簡報',category_md:'測試',tags_md:'簡報',favorite:0,revision:7}]:Array.from({length:30},(_,i)=>({id:'00000000-0000-4000-8000-000000000'+String(900+i),kind:'material',title_md:'第一頁素材 '+i,category_md:'測試',tags_md:'',favorite:0,revision:1}))):[];
    res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({items,hasMore:kind==='material'&&page===1}));
   }
   if(req.method==='GET'&&path==='/api/resources/'+libraryId){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({resource:{id:libraryId,kind:'material',title_md:'第二頁原始簡報',body_md:'原始正文',category_md:'測試',tags_md:'簡報',favorite:0,lesson_id:null,url:'',revision:7},files:[]}));}
@@ -1105,7 +1105,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
   await click('[data-library-source=material] [data-record-id="'+originalMaterial+'"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/presentations'"));await until(()=>visible('main [data-presentation-assets] .reader-title'));
   await click('main .page-heading a[href$="#/library"]');await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
   assert.equal(await ev("document.querySelector('[data-library-search] input').value"),'閱讀角提案');
-  await librarySearch('兩節課共用教案範本','2');await until(()=>visible('[data-library-source=template] [data-record-id]'));await click('[data-library-source=template] [data-record-id]');await until(()=>visible('main .reader-title'));assert.equal(await ev("document.querySelector('main').dataset.route"),'/templates');
+  await librarySearch('兩節課共用教案範本','2');await until(()=>visible('[data-library-source=template] [data-record-id]'));assert.deepEqual(await ev("Array.from(document.querySelectorAll('[data-library-source]'),x=>x.dataset.librarySource)"),['idea','template','note']);await click('[data-library-source=template] [data-record-id]');await until(()=>visible('main .reader-title'));assert.equal(await ev("document.querySelector('main').dataset.route"),'/templates');
   await click('main .page-heading a[href$="#/library"]');await librarySearch('下次投影提醒','2');await until(()=>visible('[data-library-source=note] [data-record-id="00000000-0000-4000-8000-000000000402"]'));await click('[data-library-source=note] [data-record-id="00000000-0000-4000-8000-000000000402"]');await until(()=>ev("document.querySelector('main .note-reader')?.textContent.includes('下次投影提醒')"));
   await click('main .page-heading a[href$="#/library"]');await until(()=>visible('[data-library-source=note] [data-record-id="00000000-0000-4000-8000-000000000402"]'));
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
@@ -1215,7 +1215,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  assert.deepEqual(libraryQueries.map(x=>x.kind).sort(),['film','idea','material','note','reflection','template','worksheet']);
  assert.ok(libraryQueries.every(x=>x.page===1&&x.account===account&&x.tag===null));
  await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
- await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));
+ assert.equal(await ev("document.querySelectorAll('[data-library-source=material] [data-record-id]').length"),30,'first page has 30 records');await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));
  assert.equal(libraryQueries.filter(x=>x.kind==='material'&&x.page===2).length,1);
  await click('[data-library-source=material] [data-record-id="'+libraryId+'"]');await until(()=>visible('main [data-presentation-assets] .reader-title'));assert.ok(requests.includes('/api/resources/'+libraryId));
  await click('main .page-heading a[href="/library"]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));assert.equal(await ev("document.querySelector('[data-library-search] input').value"),'IA3跨庫測試');

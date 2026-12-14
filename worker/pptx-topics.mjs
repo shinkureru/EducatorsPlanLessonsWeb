@@ -1,5 +1,6 @@
 // A4 離線候選。固定詞庫與頁級證據，不使用 AI、外部 API、全文回傳或教師欄位寫入。
 // 每個原檔雜湊在詞頻語料只算一次；教材計數與唯一原檔計數是不同指標。
+import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
 export const TOPIC_RULE_VERSION='zh-teaching-topics-v1';
 export const TOPIC_RULES=Object.freeze([
  {id:'classical',label:'古典文學',terms:['古文','文言文','唐詩','宋詞','赤壁','蘇軾','詩詞']},
@@ -40,8 +41,8 @@ export async function buildLocalTopicSummary(db,owner){
  FROM attachments a JOIN resources r ON r.id=a.resource_id AND r.owner_id=a.owner_id
  LEFT JOIN pptx_analysis_jobs_candidate j ON j.attachment_id=a.id AND j.owner_id=a.owner_id AND j.resource_id=a.resource_id
  LEFT JOIN pptx_analysis_candidate p ON p.attachment_id=a.id AND p.owner_id=a.owner_id AND p.resource_id=a.resource_id
- WHERE a.owner_id=? AND a.state='ready' AND a.media_type='application/vnd.openxmlformats-officedocument.presentationml.presentation' ORDER BY a.id LIMIT 501`;
- const rows=(await db.prepare(sql).bind(owner).all()).results;
+ WHERE a.owner_id=? AND a.state='ready' AND a.media_type=? ORDER BY a.id LIMIT 501`;
+ const rows=(await db.prepare(sql).bind(owner,PPTX_MEDIA_TYPE).all()).results;
  if(rows.length>limits.attachments)fail();
  const accumulator=createTopicAccumulator(owner);
  for(const row of rows){
@@ -50,9 +51,12 @@ export async function buildLocalTopicSummary(db,owner){
   const p=await db.prepare(`SELECT p.slides_json FROM pptx_analysis_candidate p JOIN attachments a ON a.id=p.attachment_id AND a.owner_id=p.owner_id AND a.resource_id=p.resource_id
  JOIN pptx_analysis_jobs_candidate j ON j.attachment_id=p.attachment_id AND j.owner_id=p.owner_id AND j.resource_id=p.resource_id
  JOIN resources r ON r.id=a.resource_id AND r.owner_id=a.owner_id
- WHERE p.owner_id=? AND p.attachment_id=? AND p.resource_id=? AND p.source_sha256=? AND p.profile=? AND a.state='ready' AND a.media_type='application/vnd.openxmlformats-officedocument.presentationml.presentation' AND j.state='ready'`).bind(owner,row.attachment_id,row.resource_id,row.source_sha256,row.profile).first();
+ WHERE p.owner_id=? AND p.attachment_id=? AND p.resource_id=? AND p.source_sha256=? AND p.profile=? AND a.state='ready' AND a.media_type=? AND j.state='ready'`).bind(owner,row.attachment_id,row.resource_id,row.source_sha256,row.profile,PPTX_MEDIA_TYPE).first();
   if(!p)fail();accumulator.add(row,JSON.parse(p.slides_json));
  }
+ // 分段讀取期間若附件／工作狀態有變更，整批拒絕，不回傳過期或部分聚合。
+ const current=(await db.prepare(sql).bind(owner,PPTX_MEDIA_TYPE).all()).results;
+ if(JSON.stringify(current)!==JSON.stringify(rows))fail();
  return accumulator.finish();
 }
 export function createTopicAccumulator(owner){

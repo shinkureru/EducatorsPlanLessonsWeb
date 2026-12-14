@@ -5,6 +5,7 @@ import {fixtureHashes} from './vendor/qa-fixture-hashes.mjs';
 import {createSyntheticPptxFileHandler,handleFiles,handleResources} from '../../worker/resources.mjs';
 import {preflightPptxOpc} from '../../worker/pptx-opc.mjs';
 import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from '../../worker/pptx-analysis-lifecycle.mjs';
+import {refreshTopicEvidence,readStoredTopicSummary,saveTopicReview} from '../../worker/pptx-topic-store.mjs';
 import {buildLocalTopicSummary} from '../../worker/pptx-topics.mjs';
 import {runAnalysisBenchmark} from './local-analysis-qa.mjs';
 const resource='00000000-0000-4000-8000-000000000001';
@@ -39,6 +40,17 @@ export default {async fetch(req,env){
    const analysis=await q(env,'SELECT count(*) AS n FROM pptx_analysis_candidate').first();
    const jobs=await q(env,'SELECT count(*) AS n FROM pptx_analysis_jobs_candidate').first();
    return Response.json({analysis:analysis.n,jobs:jobs.n});
+  }
+  const storedRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/stored(?:\/([0-9a-f-]+))?$/);
+  if(storedRoute){
+   const [,owner,id]=storedRoute;
+   if(!id&&req.method==='GET')return Response.json(await readStoredTopicSummary(env.DB,owner));
+   if(!id&&req.method==='POST')return Response.json(await refreshTopicEvidence(env.DB,owner,Number(u.searchParams.get('limit')||10)));
+   if(id&&req.method==='PUT'){
+    const result=await saveTopicReview(env.DB,owner,id,await req.json());
+    return Response.json(result,{status:result.status==='saved'?200:409});
+   }
+   return new Response(null,{status:405});
   }
   const topicRoute=u.pathname.match(/^\/qa\/(a|b)\/analysis\/topics$/);
   if(topicRoute&&req.method==='GET')return Response.json(await buildLocalTopicSummary(env.DB,topicRoute[1]));

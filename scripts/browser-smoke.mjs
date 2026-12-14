@@ -1221,6 +1221,35 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
    assert.equal(await visible('main .lesson-error[role=alert]'),false);
    console.log('IA4_LIBRARY_FAILURE_RECOVERY '+JSON.stringify({failedResponses:failedLibraryResponses,managementLinks:8,originalReader:true,cancelReload:true,recoveredOriginalId:'00000000-0000-4000-8000-000000000201'}));
   }finally{failLibrary=false;}
+  // A4 首頁示範與既有素材入口；只操作合成記憶體資料，不改原首頁計數。
+  await route('/');await until(()=>visible('.analytics-counts'));
+  const a4Count=await analyticsCount('material'),a4Panel='[data-demo-pptx-topics]';
+  await click('[aria-label="簡報分析示範"]');await until(()=>visible(a4Panel+' [data-pptx-confirmed]'));
+  await until(()=>ev("document.querySelector('[data-demo-pptx-topics]').textContent.includes('閱讀角提案')"));
+  assert.equal(await analyticsCount('material'),a4Count);
+  assert.equal(await ev("document.querySelector('[data-pptx-confirmed]').textContent"),'0');
+  const chooseWriting=a4Panel+' [aria-label="調整簡報主題"] button:nth-child(4)';
+  await click(chooseWriting);assert.equal(await ev(`document.querySelector(${JSON.stringify(chooseWriting)}).getAttribute('aria-pressed')`),'true');
+  await textButton('取消調整',a4Panel);assert.equal(await ev(`document.querySelector(${JSON.stringify(chooseWriting)}).getAttribute('aria-pressed')`),'false');
+  await click(chooseWriting);await textButton('確認分類',a4Panel);
+  await until(()=>ev("document.querySelector('[data-pptx-confirmed]').textContent==='1'"));
+  await click(a4Panel+' summary');
+  assert.equal(await ev("document.querySelector('[data-demo-pptx-topics] details').open"),true);
+  for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){
+   await size(w,h);await overflow();
+   assert.equal(await ev("Array.from(document.querySelectorAll('[data-demo-pptx-topics] button'),b=>b.getBoundingClientRect()).every(r=>r.width>=44&&r.height>=44)"),true);
+  }
+  await size(390,844);await textButton('開啟原教材',a4Panel);
+  await until(()=>ev("document.querySelector('main').dataset.route==='/resources'&&Array.from(document.querySelectorAll('main .reader-title')).some(e=>e.getClientRects().length&&e.textContent.includes('閱讀角提案'))"));
+  await route('/');await until(()=>visible('[aria-label="簡報分析示範"]'));await click('[aria-label="簡報分析示範"]');
+  await until(()=>ev("document.querySelector('[data-pptx-confirmed]')?.textContent==='1'"));
+  assert.equal(await analyticsCount('material'),a4Count);
+  const a4Origin=await ev('performance.timeOrigin');
+  await cdp('Page.reload',{ignoreCache:true});await until(()=>ev(`performance.timeOrigin!==${a4Origin}`));await until(()=>visible('[aria-label="簡報分析示範"]'));
+  await click('[aria-label="簡報分析示範"]');await until(()=>visible(a4Panel+' [data-pptx-confirmed]'));
+  assert.equal(await ev("document.querySelector('[data-pptx-confirmed]').textContent"),'0');
+  await textButton('返回分類',a4Panel);await until(()=>visible('.category-stat'));assert.equal(await analyticsCount('material'),a4Count);
+  console.log('A4_DEMO_TOPICS passed: adjustment cancel/confirm, 44px controls five widths, exact original resource, memory reset, no original count change');
   assert.equal(requests.some(x=>x.includes('/api/')),false,'demo must not contact any API');assert.deepEqual(nativeDialogs,[],'all app confirmations must be custom');assert.equal(await visible('.jelly-overlay'),false);console.log('Custom feedback verified: delete cancel/confirm, nested Escape, import cancel/confirm, nonblocking save toast');
   assert.match(readFileSync(join(root,'index.html'),'utf8'),/connect-src 'none'/);
   console.log('LESSON_DEMO_SMOKE passed: independent Pages base and hash routes, all eight readers, edit cancel/save, demo reset, no API requests, mobile/tablet/desktop');

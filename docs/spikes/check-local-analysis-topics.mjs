@@ -14,6 +14,9 @@ const topics=async owner=>(await (await expect(call('/qa/'+owner+'/analysis/topi
 const resource=(owner,id,method='GET',body)=>call('/qa/'+owner+'/resources'+(id?'/'+id:''),method,body===undefined?undefined:JSON.stringify(body),{'content-type':'application/json'});
 const attachment=(owner,id,method='GET',body)=>call('/qa/'+owner+'/fixture/files/'+id,method,body,body?{'content-type':PPTX_MEDIA_TYPE,'x-file-name':encodeURIComponent('合成主題.pptx')}:undefined);
 const upload=async(owner,id)=>(await (await expect(attachment(owner,id,'POST',bytes),201)).json()).file;
+const stored=async owner=>(await (await expect(call('/qa/'+owner+'/analysis/stored'),200)).json());
+const refresh=async(owner,limit=10)=>(await (await expect(call('/qa/'+owner+'/analysis/stored?limit='+limit,'POST'),200)).json());
+const review=(owner,id,sourceKey,revision,topics)=>call('/qa/'+owner+'/analysis/stored/'+id,'PUT',JSON.stringify({sourceKey,revision,topics,ruleVersion:'zh-teaching-topics-v1'}),{'content-type':'application/json'});
 const counts=async()=> (await (await expect(call('/qa/analysis-counts'),200)).json());
 const before=(await (await expect(resource('a',rid),200)).json()).resource;
 const bId=crypto.randomUUID(),aId=crypto.randomUUID();
@@ -61,13 +64,46 @@ try{
   assert.ok(evidence.page>=1);assert.ok(['text','notes'].includes(evidence.field));
  }
  assert.ok(b.suggestions.flatMap(s=>s.topics.flatMap(t=>t.sources)).every(e=>e.attachmentId===other.id));
+ // A4 證據每批可恢復；首頁只聚合已保存詞頻，不重新解析投影片。
+ assert.deepEqual(await stored('a'),{complete:false,remaining:3});
+ assert.deepEqual(await stored('b'),{complete:false,remaining:1});
+ assert.deepEqual(await refresh('a',1),{saved:1,remaining:2});
+ assert.deepEqual(await stored('a'),{complete:false,remaining:2});
+ assert.deepEqual(await refresh('a'),{saved:2,remaining:0});
+ assert.deepEqual(await refresh('a'),{saved:0,remaining:0});
+ assert.deepEqual(await refresh('b'),{saved:1,remaining:0});
+ const summary=await stored('a');
+ assert.deepEqual(summary.topics.map(({confirmedMaterialCount,...t})=>t),a.topics);
+ assert.equal(summary.confirmedMaterials,0);
+ await expect(review('b',rid,sha,0,['reading']),409);
+ await expect(review('a',rid,sha,0,['reading']),200);
+ await expect(review('a',rid,sha,0,['writing']),409);
+ await expect(review('a',rid,sha,1,['writing']),200);
+ const confirmed=await stored('a');assert.equal(confirmed.confirmedMaterials,1);
+ assert.equal(confirmed.topics.find(t=>t.id==='writing').confirmedMaterialCount,1);
+ assert.equal((await stored('b')).confirmedMaterials,0);
  // 同一素材同雜湊的其中一份刪除，不降低素材或唯一原檔統計。
  await expect(attachment('a',duplicate.id,'DELETE'),200);files.splice(files.findIndex(f=>f.id===duplicate.id),1);
  const afterDuplicate=await topics('a');assert.equal(afterDuplicate.uniqueOriginals,1);assert.deepEqual(afterDuplicate.topics,a.topics);
+ assert.equal((await stored('a')).suggestions.find(s=>s.resourceId===rid).review.state,'confirmed');
  // 另一素材的原件進入 deleting 時，聚合立刻排除，實際刪除重試仍走原 handler。
  await expect(call('/qa/a/delete-failure/files/'+another.id,'DELETE'),500);
  const deleting=await topics('a');assert.equal(deleting.materials,1);assert.equal(deleting.uniqueOriginals,1);assert.ok(deleting.topics.every(t=>t.materialCount<=1));
  await expect(attachment('a',another.id,'DELETE'),200);files.splice(files.findIndex(f=>f.id===another.id),1);
+ // 新的不同原檔需更新證據並使舊確認失效；舊決策仍保留，不計入已確認統計。
+ const bytes2=new Uint8Array(readFileSync(new URL('./fixtures/zh-teaching-4x3.pptx',import.meta.url)));
+ const hash2=createHash('sha256').update(bytes2).digest('hex');
+ const added=(await (await expect(attachment('a',rid,'POST',bytes2),201)).json()).file;
+ files.push({owner:'a',id:added.id});await expect(analysis('a','run',added.id),200);
+ assert.deepEqual(await stored('a'),{complete:false,remaining:1});
+ await expect(review('a',rid,sha,2,['reading']),409);
+ assert.deepEqual(await refresh('a'),{saved:1,remaining:0});
+ const changed=await stored('a');assert.equal(changed.confirmedMaterials,0);
+ const stale=changed.suggestions.find(s=>s.resourceId===rid);
+ assert.equal(stale.review.state,'stale');assert.deepEqual(stale.review.topics,['writing']);
+ await expect(review('a',rid,[sha,hash2].sort().join(','),2,[]),200);
+ assert.equal((await stored('a')).confirmedMaterials,1);
+ console.log('LOCAL_A4_STORED_REVIEW passed: segmented evidence, equivalent aggregation, revision conflict, owner isolation, duplicate retention, source change invalidation, empty confirmation');
  const after=(await (await expect(resource('a',rid),200)).json()).resource;
  assert.deepEqual(after,before);
  const teacher=(await (await expect(resource('a',aId),200)).json()).resource;
@@ -83,3 +119,4 @@ try{
 }
 assert.deepEqual(await counts(),{analysis:0,jobs:0});
 assert.equal((await topics('a')).attachments,0);assert.equal((await topics('b')).attachments,0);
+assert.equal((await stored('a')).attachments,0);assert.equal((await stored('b')).attachments,0);

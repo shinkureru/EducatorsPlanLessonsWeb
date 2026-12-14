@@ -6,8 +6,8 @@ export function pptxCapabilities(env){
  const mode=env?.PPTX_ORIGINALS;
  return {pptxUpload:mode==='enabled',pptxDownload:mode==='enabled'||mode==='read-only'};
 }
-export async function validateOriginalPptx(bytes){
- const report=await preflightPptxOpc(bytes);
+export async function validateOriginalPptx(bytes,{xmlObserver}={}){
+ const report=await preflightPptxOpc(bytes,{xmlObserver});
  // 印表機中繼資料有大小與關聯檢查，但仍視為不透明原檔部分，不獨立解析或提供。
  if(report.unparsedParts>1)throw Error('pptx_printer_budget');
  return true;

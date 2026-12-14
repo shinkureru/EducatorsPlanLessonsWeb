@@ -34,9 +34,14 @@ export async function handlePptxAnalysis(req,db,bucket,owner){
  }
  const owned=await q(db,'SELECT id FROM resources WHERE id=? AND owner_id=?',id,owner).first();if(!owned)return fail(404,'not_found');
  if(method==='GET'){
+  const files=(await q(db,`SELECT a.id,a.filename,CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'failed' ELSE coalesce(j.state,'unanalysed') END AS state,
+   coalesce(j.attempts,0) AS attempts FROM attachments a JOIN resources r ON r.id=a.resource_id AND r.owner_id=a.owner_id
+   LEFT JOIN pptx_analysis_jobs_candidate j ON j.attachment_id=a.id AND j.owner_id=a.owner_id AND j.resource_id=a.resource_id
+   WHERE a.owner_id=? AND a.resource_id=? AND a.state='ready' AND a.media_type=? ORDER BY a.id LIMIT 501`,owner,id,PPTX_MEDIA_TYPE).all()).results;
+  if(files.length>500)return fail(503,'topic_limit');
   const result=await readStoredTopicSummary(db,owner);
-  if(!result.complete)return json(result);
-  return json({complete:true,ruleVersion:result.ruleVersion,suggestion:result.suggestions.find(s=>s.resourceId===id)||null});
+  if(!result.complete)return json({...result,files});
+  return json({complete:true,ruleVersion:result.ruleVersion,files,suggestion:result.suggestions.find(s=>s.resourceId===id)||null});
  }
  if(method==='PUT'){
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return fail(415,'invalid_content_type');

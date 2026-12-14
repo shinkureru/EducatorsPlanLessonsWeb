@@ -42,7 +42,7 @@ const server=createServer((req,res)=>{
    if(path==='/api/pptx-analysis/resources/'+libraryId){
     if(req.method==='PUT'){analysisConfirmed=true;return respond({status:'saved',revision:1});}
     if(analysisState==='ready'&&!analysisEvidence)return respond({complete:false,remaining:1,files});
-    return respond({complete:true,files,ruleVersion:'zh-teaching-topics-v1',suggestion:analysisEvidence?{review:{state:analysisConfirmed?'confirmed':'pending',topics:analysisConfirmed?['reading']:[],sourceKey:'a'.repeat(64),revision:Number(analysisConfirmed)},topics:[{id:'reading',label:'閱讀理解',sources:[{page:2,field:'text',term:'閱讀'}]}]}:null});
+    return respond({complete:true,files,ruleVersion:'zh-teaching-topics-v1',topics:[{id:'reading',label:'閱讀理解',materialCount:1,confirmedMaterialCount:Number(analysisConfirmed)},{id:'writing',label:'寫作表達',materialCount:0,confirmedMaterialCount:0}],suggestion:analysisEvidence?{review:{state:analysisConfirmed?'confirmed':'pending',topics:analysisConfirmed?['reading']:[],sourceKey:'a'.repeat(64),revision:Number(analysisConfirmed)},topics:[{id:'reading',label:'閱讀理解',sources:[{page:2,field:'text',term:'閱讀'}]}]}:null});
    }
   }
   if(staging&&path==='/api/attachment-capabilities'){

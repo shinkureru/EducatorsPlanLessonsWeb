@@ -1,11 +1,13 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.32 已發布公開 Demo（main e43e466）；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.35 已發布公開 Demo（main f313afe）；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
 ## #112 首次使用阻礙
 #111 962bd23 同 SHA Verify49112671350/job151075831813、PPTX49112671347/job151075831724 全綠，188/188、23/5/4/4，P2 ID d8f07b21-4741-47f5-bb05-8877c4bdd0a4 前後一致；人工合併 main 0ee26d9，Verify49115416659/job151084477003 成功（P2 ID 2bc2629a-d76e-4d72-bf5d-c5c5758d7e4d、Aurora max300/300/300ms、p95 67/67/50ms）。Pages49115416546 首輪 build151084477367 因 max350/283/250ms 未達嚴格<350ms，deploy skipped；僅原 SHA 失敗工作重跑一次，第二輪 build151089956025/deploy151090664825 成功，max217/167/167ms、p95皆33ms，三情境字型零請求與 loader、P2 ID afcee3e8-a911-4987-8693-2cd76b003df8 前後一致、完整 Demo 回歸通過。三環境 lazy106052/104762/109980、total205108/203430/209177 B 為舊產品基線，原門檻不變；#95 間歇性根因未證實。v0.10.32 已發布，文件已合併。
 
-使用者核准四核心入口；IA-2 v0.10.33 候選已開始，待 CI/Merge/Pages。G0 仍指已發布 v0.10.32，G1/P5 須在改版後依教師工作單重新驗收；G2–G7 及授權界線不變。
+2026-12-14｜#115 83442a9 雙 CI 全綠（Verify49207791997、PPTX49207792012），190/190、36/36；人工合併 main f313afe，Verify49208884657/job151383641229 17步全綠、Pages49208884692/build151383641222/deploy151384562745 成功。main/Pages P2 ID 分別8989c578-a57c-4592-98a3-3fbc6c5a6255、a06e6920-9657-499e-8819-a886421e2987前後一致；IA_LIBRARY_ACTIONS_DEMO 八類取消、收藏編輯同ID、刪除後0筆（main 70361b62-5e19-4365-9007-bd93485a398c、Pages 08130090-89f4-45d1-8dd4-e61c2be0f09b）；PPTX client 動態埠及附件/ZIP v4、Staging無寫入/dry-run通過。Aurora max283/283/267及200/200/200ms；三環境lazy104116/102140/107798、total203448/201059/207262 B，Staging JS餘2202B、CSS餘115B。IA-3 v0.10.35 已發布公開Demo，非真人/實機或遠端驗收。
+
+IA-1～IA-3 已發布；IA-4a 自動化及介面修正候選待雙CI/Merge/Pages。G1/P5 依更新教師工作單做無提示試走與原流程比較；真人、真機及 G2–G7 未測或未授權，不用自動化代替。
 
 ## 1. 已完成與尚待驗收
 
@@ -20,8 +22,7 @@
 
 ## 2. 放行閘門（依序執行）
 
-- [x] G0｜已發布產品基線 v0.10.32（main e43e466）：2026-12-13｜#109 P4 bc72984 同 SHA Verify49099699128、PPTX49099699080 全綠；合併 main ebfa870 Verify49100877574 通過，但 Pages49100877580 首輪 Aurora p95 167/max400ms 超標，第二輪提前字型請求1≠0，均未部署。#110 7263c18 僅修正 browser-smoke.mjs 舊頁字型穩定與 CDP loader/零請求診斷，Verify49103584428/job151047009416、PPTX49103584394/job151047009421 雙綠。人工合併 main e43e466，Verify49104125346/job151048718980、Pages49104125297/build151048719253/deploy151049469204 成功；188/188、audit0、三情境 server/CDP 零字型請求且 loader 不同，FONT_PRIORITY/STARTUP/DEADLINE 通過。main Aurora max183/183/183ms、p95皆33ms，Pages max183/200/183ms、p95 33/34/33ms，median皆17ms、nonIncreasing0；兩邊 editor max183ms、longTasks0，trace 對齊且無資料遺失。P1–P4、草稿/原關聯/閱讀/投影/附件/DEMO/STAGING smoke 及 dry-run 通過。Production/Demo/Staging lazy106052/104762/109980、total205108/203430/209177 B，Staging JS餘20B、CSS餘115B。原 gate 不變，#95 保持 open；兩類歷史失敗根因未證實，不宣稱永久修復。P1–P4 已發布公開 Demo，非真實教師或雲端驗收。
-  本文件整理 PR 尚待適用 CI 與人工 Merge，不把文件候選視為已發布。歷史版本詳見 [CHANGELOG](../CHANGELOG.md)。
+- [x] G0｜已發布產品基線 v0.10.35（main f313afe）：2026-12-14｜#115 83442a9 雙 CI 全綠（Verify49207791997、PPTX49207792012），190/190、36/36；人工合併 main f313afe，Verify49208884657/job151383641229 17步全綠、Pages49208884692/build151383641222/deploy151384562745 成功。main/Pages P2 ID 分別8989c578-a57c-4592-98a3-3fbc6c5a6255、a06e6920-9657-499e-8819-a886421e2987前後一致；IA_LIBRARY_ACTIONS_DEMO 八類取消、收藏編輯同ID、刪除後0筆（main 70361b62-5e19-4365-9007-bd93485a398c、Pages 08130090-89f4-45d1-8dd4-e61c2be0f09b）；PPTX client 動態埠及附件/ZIP v4、Staging無寫入/dry-run通過。Aurora max283/283/267及200/200/200ms；三環境lazy104116/102140/107798、total203448/201059/207262 B，Staging JS餘2202B、CSS餘115B。IA-3 v0.10.35 已發布公開Demo，非真人/實機或遠端驗收。 歷史版本詳見 [CHANGELOG](../CHANGELOG.md)。
 - [ ] G1｜先完成 [P5 赤壁賦連續試走](TEACHER_ACCEPTANCE.md)（P5-1～P5-8），記錄教師原流程與本系統操作步驟、耗時及使用意願；在公開 Demo 以虛構教材走完下方教師流程與真機表；不輸入私人或學生資料、Demo 重整重置，不用於日常資料保存。記錄裝置與實際可用性。
 - [ ] G2｜經使用者批准後，按 [Staging 前置準備](STAGING_SETUP.md) 完成獨立 Worker、D1、R2、專用 token、GitHub Environment；先執行 operation=check、mode=bootstrap、pptx_originals=off。保存 read-only readiness run，不視為部署。
 - [ ] G3｜另經批准才執行鎖定 bootstrap deploy；核對專用 Access、測試 allowlist、Secret、私有 R2、獨立 DB/AUD；再做 staging check 與經批准的 staging deploy。不得動正式 Worker/DB/R2 或其他網站。PPTX 預設 off；deploy off 必須確認零既有 PPTX，不可假勾。

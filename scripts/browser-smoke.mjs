@@ -12,6 +12,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
 let analyticsFault=false;const categoryQueries=[],courseQueries=[],presentationQueries=[];
+const libraryQueries=[],libraryId='00000000-0000-4000-8000-000000000888';
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
 let probeMode='off',probeOutcome='accepted',probePosts=0,probeCancelled=0;
 let holdEntry=false,holdFonts=false;const heldEntries=[],heldFonts=[];
@@ -53,6 +54,14 @@ const server=createServer((req,res)=>{
   }
   if(listFault&&path==='/api/lessons'&&req.method==='GET'){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
   if(path==='/api/analytics'&&analyticsFault){res.writeHead(503,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'storage_unavailable'}));}
+  // 跨庫搜尋的第二頁才有目標，並保留同一 ID 的精確讀取；測試不接受第一頁本機篩選。
+  if(req.method==='GET'&&parsed.searchParams.get('q')==='IA3跨庫測試'){
+   const kind=parsed.searchParams.get('kind')||'note',page=Number(parsed.searchParams.get('page'));
+   libraryQueries.push({path,kind,page,account:req.headers['x-lesson-account'],tag:parsed.searchParams.get('exactTag')});
+   const items=kind==='material'&&page===2?[{id:libraryId,kind:'material',title_md:'第二頁原始簡報',category_md:'測試',tags_md:'簡報',favorite:0,revision:7}]:[];
+   res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({items,hasMore:kind==='material'&&page===1}));
+  }
+  if(req.method==='GET'&&path==='/api/resources/'+libraryId){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({resource:{id:libraryId,kind:'material',title_md:'第二頁原始簡報',body_md:'原始正文',category_md:'測試',tags_md:'簡報',favorite:0,lesson_id:null,url:'',revision:7},files:[]}));}
   const range=courseRange();
   const data=path==='/api/analytics'?{dayBasis:'Asia/Taipei',asOf:range.from,groups:[],days:[],topics:[],registeredCategories:['未準備分類'],coverage:{...range,total:0,linked:0,missingMaterial:0,missingWorksheet:0}}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
@@ -1087,6 +1096,21 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
 
 
 
+  // 從單一搜尋入口跨庫查找，直接開啟原 ID；不新增或改綁資料。
+  await route('/library');await until(()=>visible('[data-library-search] input'));
+  const librarySearch=async(q,group='0')=>{await ev(`(()=>{const root=document.querySelector('[data-library-search]'),input=root.querySelector('input'),select=root.querySelector('select');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(q)});input.dispatchEvent(new Event('input',{bubbles:true}));select.value=${JSON.stringify(group)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`);await textButton('搜尋','[data-library-search]');};
+  await librarySearch('閱讀角提案');const originalMaterial='00000000-0000-4000-8000-000000000201';
+  await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
+  assert.equal(await ev("document.querySelectorAll('[data-library-search] [data-record-id=\""+originalMaterial+"\"]').length"),1,'material/presentation deduplicated');
+  await click('[data-library-source=material] [data-record-id="'+originalMaterial+'"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/presentations'"));await until(()=>visible('main [data-presentation-assets] .reader-title'));
+  await click('main .page-heading a[href$="#/library"]');await until(()=>visible('[data-library-source=material] [data-record-id="'+originalMaterial+'"]'));
+  assert.equal(await ev("document.querySelector('[data-library-search] input').value"),'閱讀角提案');
+  await librarySearch('兩節課共用教案範本','2');await until(()=>visible('[data-library-source=template] [data-record-id]'));await click('[data-library-source=template] [data-record-id]');await until(()=>visible('main .reader-title'));assert.equal(await ev("document.querySelector('main').dataset.route"),'/templates');
+  await click('main .page-heading a[href$="#/library"]');await librarySearch('下次投影提醒','2');await until(()=>visible('[data-library-source=note] [data-record-id="00000000-0000-4000-8000-000000000402"]'));await click('[data-library-source=note] [data-record-id="00000000-0000-4000-8000-000000000402"]');await until(()=>visible('main .note-reader'));assert.equal(await ev("document.querySelector('main .note-reader').textContent.includes('下次投影提醒')"),true);
+  await click('main .page-heading a[href$="#/library"]');await until(()=>visible('[data-library-source=note] [data-record-id="00000000-0000-4000-8000-000000000402"]'));
+  for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+  console.log('IA_LIBRARY_DEMO passed: original presentation/template/note, deduplication, purpose filter, retained query and four widths');
+
   await route('/presentations');
   await cdp('Page.reload',{ignoreCache:true});await until(()=>visible(assetLibrary+' .collection-list .lesson-row'));
   assert.equal(await ev("!document.querySelector('main [data-presentation-assets] .collection-list').textContent.includes('簡報資產回歸測試')"),true);
@@ -1184,6 +1208,19 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('textarea[aria-label=\"教案標題\"]').value==='草稿保留測試'"));
  assert.equal(await visible('dialog.edit-dialog[open]'),true,'new lesson must open modal');
  const browserRoute=async(path)=>{await ev(`(()=>{history.pushState({usr:null,key:'smoke-route',idx:(history.state?.idx||0)+1},'',${JSON.stringify(path)});dispatchEvent(new PopStateEvent('popstate',{state:history.state}));})()`);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));};
+ // 跨庫搜尋驗證伺服器查詢而非第一頁篩選，逐來源分頁、原始 ID 與帳號，不寫入。
+ await browserRoute('/library');await until(()=>visible('[data-library-search] input'));const libraryWrites=writes.length;
+ await ev("(()=>{const input=document.querySelector('[data-library-search] input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'IA3跨庫測試');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+ await click('[data-library-search] button[type=submit]');await until(()=>libraryQueries.length===7);
+ assert.deepEqual(libraryQueries.map(x=>x.kind).sort(),['film','idea','material','note','reflection','template','worksheet']);
+ assert.ok(libraryQueries.every(x=>x.page===1&&x.account===account&&x.tag===null));
+ await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
+ await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));
+ assert.equal(libraryQueries.filter(x=>x.kind==='material'&&x.page===2).length,1);
+ await click('[data-library-source=material] [data-record-id="'+libraryId+'"]');await until(()=>visible('main [data-presentation-assets] .reader-title'));assert.ok(requests.includes('/api/resources/'+libraryId));
+ await click('main .page-heading a[href="/library"]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));assert.equal(await ev("document.querySelector('[data-library-search] input').value"),'IA3跨庫測試');
+ assert.equal(writes.length,libraryWrites);await browserRoute('/resources');await until(()=>ev("!document.querySelector('[data-library-source]')"));console.log('IA_LIBRARY_CLOUD passed: seven owner-scoped sources, second-page original ID, retained query/page, inactive DOM cleanup, zero writes');
+
  const presentationWrites=writes.length;await browserRoute('/presentations');await until(()=>visible('main [data-presentation-assets] .collection-state[data-state=empty]'));
  assert.ok(presentationQueries.some(q=>q.kind==='material'&&q.account===account),'authenticated exact presentation tag request');assert.equal(writes.length,presentationWrites);
  assert.equal(await ev("!document.querySelector('[data-demo-presentation],[data-edit-canvas]')"),true);await overflow();

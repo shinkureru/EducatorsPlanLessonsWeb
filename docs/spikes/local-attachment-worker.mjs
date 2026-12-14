@@ -44,6 +44,10 @@ export default {async fetch(req,env){
    const jobs=await q(env,'SELECT count(*) AS n FROM pptx_analysis_jobs_candidate').first();
    return Response.json({analysis:analysis.n,jobs:jobs.n});
   }
+  if(req.method==='DELETE'&&u.pathname==='/qa/a/review-cleanup/'+resource){
+   await q(env,'DELETE FROM pptx_topic_reviews_candidate WHERE owner_id=? AND resource_id=?','a',resource).run();
+   return Response.json({ok:true});
+  }
   const backupRoute=u.pathname.match(/^\/qa\/(a|b)\/review-backup$/);
   if(backupRoute&&req.method==='GET')return Response.json(await exportReviewDecisions(env.DB,backupRoute[1]));
   // Local rehearsal only: inspect the exact archive before destination writes, then

@@ -11,6 +11,7 @@ import {publicDemo,staging} from './demoMode';
 // 僅 Staging 建置保留診斷的延遲載入入口；正式及公開 Demo 不產生此 chunk。
 const StagingMetrics=import.meta.env.MODE==='staging'?lazy(()=>import('./StagingMetrics')):null;
 const AnalyticsHome=lazy(()=>import('./features/analytics/AnalyticsHome'));
+const LibrarySearch=lazy(()=>import('./LibrarySearch'));
 import {Link,NavLink,Route,Routes,useNavigate,useLocation,Navigate} from 'react-router-dom';
 import {BookOpen,LayoutGrid,CalendarDays,FolderOpen,Settings,Sun,Moon,PanelLeftClose,PanelLeftOpen,CheckCircle2,AlertCircle,Info,Menu,X,StickyNote} from 'lucide-react';
 const loadNote=()=>import('./CloudNote');const CloudNote=lazy(loadNote);
@@ -44,7 +45,7 @@ const pages=[
 // 舊路由仍是精確資料入口；導覽選取歸屬四個任務，不改分析或資料查詢路徑。
 const corePages=[{...pages[0],Icon:LayoutGrid},{...pages[1],Icon:BookOpen},{...pages[2],Icon:CalendarDays},{...pages[12],Icon:FolderOpen}];
 const corePath=(path:string)=>path==='/'||path==='/lessons'||path==='/calendar'||path==='/settings'?path:'/library';
-// IA-2 提供可達的用途入口；跨庫搜尋與統一清單留待 IA-3，不宣稱此頁已搜尋全庫。
+// 保留用途分組的原管理入口；IA-3 搜尋另依已授權的各庫 API 讀取分頁摘要。
 const libraryGroups=[['教學素材','上課會用到的簡報、教材與活動',[11,3,4,5]],['備課筆記','準備課程時的想法、提示詞與範本',[6,7,9]],['歷史教學紀錄','找回以前的課後心得',[8]]] as const;
 function LibraryEntry(){return <div data-material-hub="">{libraryGroups.map(([title,desc,indices])=><section key={title} className="glass-section"><div className="section-heading"><h2>{title}</h2></div><p className="small-note">{desc}</p><div className="lesson-filters">{indices.map(i=>{const {path,label}=pages[i];return <Link className="secondary" key={path} to={path} onPointerEnter={()=>warmRoute(path)} onFocus={()=>warmRoute(path)}>{label}</Link>})}</div></section>)}</div>}
 
@@ -137,14 +138,15 @@ export default function App(){
  <main className="main" inert={drawerOpen} data-route={page.path}><header className="topbar"><div className="breadcrumb"><button className="icon mobile-menu" onClick={openDrawer} aria-label="開啟導覽" aria-controls="workspace-navigation" aria-expanded={drawerOpen}><Menu size={20}/></button><span>Workspace</span><span>/</span><span>{sectionPath==='/library'&&page.path!=='/library'?'備課素材庫 / ':''}{page.en}</span></div><div className="top-actions"><span className="mode-pill"><span className="dot"/> {cloud.label}</span><button className="icon" data-theme-toggle="true" onClick={toggleTheme} aria-label="切換明暗主題">{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button><button className="icon notes-shortcut" onPointerEnter={()=>warmRoute('/notes')} onFocus={()=>warmRoute('/notes')} onClick={()=>navigate('/notes')} aria-label="前往筆記庫" title="筆記庫"><StickyNote size={19}/></button></div></header>
  <div className="content" ref={contentRef}><ConnectionBanner/>{staging&&<div className="demo-banner staging-banner" role="note">獨立雲端測試站 · 資料會保留，僅限虛構測試資料。</div>}{publicDemo&&<div className="demo-banner" role="note">開發測試站 · 僅使用示範資料，重新整理即重置。請勿輸入私人資料。</div>}<div className="page-heading"><div><div className="eyebrow">{page.en.toUpperCase()}</div><h1 tabIndex={-1}>{page.label}</h1><p>{page.desc}</p></div>{sectionPath==='/library'&&page.path!=='/library'&&courseRoute!==page.path&&<Link className="secondary" to="/library">返回素材庫</Link>}{canLink&&courseRoute===page.path&&page.path!=='/lessons'&&<button type="button" className="secondary" onClick={()=>{setCourseRoute('/lessons');clearLinkedCreate();navigate('/lessons');}}>返回原課程</button>}</div>
  <Routes><Route path="/" element={<AnalyticsEntry kind={cloud.kind} onCategory={openCategory} onCourse={openCourse} onTopic={openTopic}/>}/>
- <Route path="/library" element={<LibraryEntry/>}/>
+ <Route path="/library" element={null}/>
  <Route path="/presentations" element={null}/>
  <Route path="/notes" element={null}/><Route path="/lessons" element={null}/><Route path="/resources" element={null}/><Route path="/films" element={null}/>
  {plannerPages.map(p=><Route key={p.path} path={p.path} element={null}/>)}
  <Route path="/settings" element={<div className="settings"><div className="settings-quick"><section aria-label="外觀設定"><h2>外觀</h2><button className="secondary" data-theme-toggle="true" onClick={toggleTheme}>切換{theme==='dark'?'明亮':'深色'}模式</button></section><section aria-label="版面設定"><h2>版面</h2><button className="secondary" onClick={()=>{setLeft(232);setCollapsed(false);notify('已恢復預設版面');}}>恢復預設欄寬</button></section></div><ChunkBoundary><Suspense fallback={waitView}><CategorySettings notify={notify}/></Suspense></ChunkBoundary><section className="settings-account" aria-label="資料與登入"><h2>資料與登入</h2>{publicDemo&&<p>高三專題閱讀與研究示範資料僅存在記憶體，重新整理會恢復原始資料。</p>}<p>{cloud.detail}。教案、教材、附件與筆記可於登入後跨裝置使用。請勿輸入學生個資。</p></section>{StagingMetrics&&<ChunkBoundary><Suspense fallback={waitView}><StagingMetrics/></Suspense></ChunkBoundary>}</div>}/>
  <Route path="*" element={<Navigate to="/" replace/>}/></Routes>
+ {seen('/library')&&<div hidden={page.path!=='/library'}>{canLink&&<ChunkBoundary><Suspense fallback={waitView}><LibrarySearch active={page.path==='/library'} onOpen={openLinkedCreate}/></Suspense></ChunkBoundary>}{page.path==='/library'&&<LibraryEntry/>}</div>}
  {seen('/presentations')&&<div hidden={page.path!=='/presentations'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources presentation active={page.path==='/presentations'} scope={null} tagScope={false} clearScope={clearCategory} kind="material" linkedCreate={linkedFor('/presentations')} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}
- {seen('/notes')&&<div hidden={page.path!=='/notes'}><ChunkBoundary><Suspense fallback={waitView}><MemoNote slot="home" label="備課隨手記" active={page.path==='/notes'} notify={notify}/></Suspense></ChunkBoundary></div>}
+ {seen('/notes')&&<div hidden={page.path!=='/notes'}><ChunkBoundary><Suspense fallback={waitView}><MemoNote slot="home" label="備課隨手記" active={page.path==='/notes'} linkedCreate={linkedFor('/notes')} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}
  {seen('/settings')&&<div hidden={page.path!=='/settings'}><ChunkBoundary><Suspense fallback={waitView}><MemoBackup active={page.path==='/settings'} notify={notify}/></Suspense></ChunkBoundary></div>}
  {seen('/lessons')&&<div hidden={page.path!=='/lessons'}><ChunkBoundary><Suspense fallback={waitView}><MemoLessons keepCourse={keepCourse} canLink={canLink} onLinkedOpen={openLinkedCreate} active={page.path==='/lessons'} scope={scopeFor('/lessons')} tagScope={tagFor('/lessons')} clearScope={clearCategory} notify={notify}/></Suspense></ChunkBoundary></div>}
  {seen('/resources')&&<div hidden={page.path!=='/resources'}><ChunkBoundary><Suspense fallback={waitView}><MemoResources active={page.path==='/resources'} scope={scopeFor('/resources')} tagScope={tagFor('/resources')} clearScope={clearCategory} kind="material" linkedCreate={linkedFor('/resources')} clearLinkedCreate={clearLinkedCreate} notify={notify}/></Suspense></ChunkBoundary></div>}

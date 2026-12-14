@@ -1,6 +1,6 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.36 已發布公開 Demo（main 878ac00）；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.37 已發布公開 Demo（main 95b8612）；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
 ## #112 首次使用阻礙
 #111 962bd23 同 SHA Verify49112671350/job151075831813、PPTX49112671347/job151075831724 全綠，188/188、23/5/4/4，P2 ID d8f07b21-4741-47f5-bb05-8877c4bdd0a4 前後一致；人工合併 main 0ee26d9，Verify49115416659/job151084477003 成功（P2 ID 2bc2629a-d76e-4d72-bf5d-c5c5758d7e4d、Aurora max300/300/300ms、p95 67/67/50ms）。Pages49115416546 首輪 build151084477367 因 max350/283/250ms 未達嚴格<350ms，deploy skipped；僅原 SHA 失敗工作重跑一次，第二輪 build151089956025/deploy151090664825 成功，max217/167/167ms、p95皆33ms，三情境字型零請求與 loader、P2 ID afcee3e8-a911-4987-8693-2cd76b003df8 前後一致、完整 Demo 回歸通過。三環境 lazy106052/104762/109980、total205108/203430/209177 B 為舊產品基線，原門檻不變；#95 間歇性根因未證實。v0.10.32 已發布，文件已合併。
@@ -9,7 +9,9 @@
 
 2026-12-14｜#116 b77b213 雙 CI 全綠（Verify49215966512、PPTX49215966485），190/190、36/36；人工合併 main 878ac00，Verify49218091891/job151413113002 17步全綠、Pages49218092002/build151413113258/deploy151414092734 成功。main/Pages P2 ID 分別5d96425e-8afa-43ae-8b3d-2bd3a88f8ff6、123fbabd-93d1-422e-a156-9651a2a4a5b9前後一致；冷載入原管理入口、四核心各1次點擊、搜尋已套用/待送出、IA-3/P1–P4通過。四尺寸320/390/768/1440管理區435/383/340/337px、最小控制項44/44/44/38px、檢查範圍內層捲動0。Aurora max183/183/200及283/250/233ms；三環境lazy104233/102268/107938、total203618/201226/207454 B，Staging JS餘2062B、CSS餘115B，無寫入/dry-run通過。IA-4a v0.10.36 已發布公開Demo，非真人驗收。
 
-IA-1～IA-4a 已發布；v0.10.37 收斂候選待雙CI/Merge/Pages。G1/P5：先獨立教師任務卡、無提示觀察，再操作指南與P5連續劇本；僅依實際回饋修正阻塞，不以非必要功能擴張或容量重構延後交付。G2–G7須各自驗收/授權。
+2026-12-14｜#117 72fc3a4 雙 CI 全綠（Verify49220916169/job151422107957、PPTX49220916189/job151422108261，17/17及30/30，190/190、36/36）；人工合併 main 95b8612，Verify49226029290/job151438546511 17步全綠，Pages49226029303/build151438546874/deploy151439538493 成功。main/Pages P2 前後 ID 分別 d89e886b-1de6-41ae-9ac0-d7e50fdf8dc3、668a3472-1e81-4e2f-af29-bdc0a983146a 一致；八類取消/收藏/編輯同ID/刪除0筆（main f1368a03-afbe-4f7b-85d6-fc4754803203、Pages a761a124-bc55-41c2-a36a-ce8e104bca18）。兩組 IA4_LIBRARY_GEOMETRY 320/390/768/1440px 管理區312/312/314/337px（原435/383/340/337），縮減123/71/26/0px、最小控制項44/44/44/38px、管理區在結果前、內層捲動0；教學素材兩欄、備課筆記三入口同行。IA4_LIBRARY_FAILURE_RECOVERY 一次HTTP503、八入口、原簡報閱讀、取消重整及恢復原ID 00000000-0000-4000-8000-000000000201；冷載入及四核心各1次點擊通過。main/Pages Aurora max283/267/267及217/250/250ms，190/190、audit0；三環境 initial99385/98961/99517、lazy104255/102272/107927、total203640/201233/207444 B，initial CSS raw56607（餘393B）、lazy CSS gzip3885（餘115B），Staging lazy餘2073B，原門檻不變，Staging metrics/PPTX probe 零寫入、dry-run通過。v0.10.37 已發布公開Demo，G0完成；非真人、實機或遠端驗收。
+
+IA-1～IA-4a 及 v0.10.37 交付收斂已發布。G1/P5：先獨立教師任務卡、無提示觀察，再操作指南與P5連續劇本；僅依實際回饋修正阻塞，不以非必要功能擴張或容量重構延後交付。G2–G7須各自驗收/授權。
 
 ## 1. 已完成與尚待驗收
 
@@ -24,7 +26,7 @@ IA-1～IA-4a 已發布；v0.10.37 收斂候選待雙CI/Merge/Pages。G1/P5：先
 
 ## 2. 放行閘門（依序執行）
 
-- [x] G0｜已發布產品基線 v0.10.36（main 878ac00）：2026-12-14｜#116 b77b213 雙 CI 全綠（Verify49215966512、PPTX49215966485），190/190、36/36；人工合併 main 878ac00，Verify49218091891/job151413113002 17步全綠、Pages49218092002/build151413113258/deploy151414092734 成功。main/Pages P2 ID 分別5d96425e-8afa-43ae-8b3d-2bd3a88f8ff6、123fbabd-93d1-422e-a156-9651a2a4a5b9前後一致；冷載入原管理入口、四核心各1次點擊、搜尋已套用/待送出、IA-3/P1–P4通過。四尺寸320/390/768/1440管理區435/383/340/337px、最小控制項44/44/44/38px、檢查範圍內層捲動0。Aurora max183/183/200及283/250/233ms；三環境lazy104233/102268/107938、total203618/201226/207454 B，Staging JS餘2062B、CSS餘115B，無寫入/dry-run通過。IA-4a v0.10.36 已發布公開Demo，非真人驗收。 歷史版本詳見 [CHANGELOG](../CHANGELOG.md)。
+- [x] G0｜已發布產品基線 v0.10.37（main 95b8612）：2026-12-14｜#117 72fc3a4 雙 CI 全綠（Verify49220916169/job151422107957、PPTX49220916189/job151422108261，17/17及30/30，190/190、36/36）；人工合併 main 95b8612，Verify49226029290/job151438546511 17步全綠，Pages49226029303/build151438546874/deploy151439538493 成功。main/Pages P2 前後 ID 分別 d89e886b-1de6-41ae-9ac0-d7e50fdf8dc3、668a3472-1e81-4e2f-af29-bdc0a983146a 一致；八類取消/收藏/編輯同ID/刪除0筆（main f1368a03-afbe-4f7b-85d6-fc4754803203、Pages a761a124-bc55-41c2-a36a-ce8e104bca18）。兩組 IA4_LIBRARY_GEOMETRY 320/390/768/1440px 管理區312/312/314/337px（原435/383/340/337），縮減123/71/26/0px、最小控制項44/44/44/38px、管理區在結果前、內層捲動0；教學素材兩欄、備課筆記三入口同行。IA4_LIBRARY_FAILURE_RECOVERY 一次HTTP503、八入口、原簡報閱讀、取消重整及恢復原ID 00000000-0000-4000-8000-000000000201；冷載入及四核心各1次點擊通過。main/Pages Aurora max283/267/267及217/250/250ms，190/190、audit0；三環境 initial99385/98961/99517、lazy104255/102272/107927、total203640/201233/207444 B，initial CSS raw56607（餘393B）、lazy CSS gzip3885（餘115B），Staging lazy餘2073B，原門檻不變，Staging metrics/PPTX probe 零寫入、dry-run通過。v0.10.37 已發布公開Demo，G0完成；非真人、實機或遠端驗收。 歷史版本詳見 [CHANGELOG](../CHANGELOG.md)。
 - [ ] G1｜先完成 [P5 赤壁賦連續試走](TEACHER_ACCEPTANCE.md)（P5-1～P5-8），記錄教師原流程與本系統操作步驟、耗時及使用意願；在公開 Demo 以虛構教材走完下方教師流程與真機表；不輸入私人或學生資料、Demo 重整重置，不用於日常資料保存。記錄裝置與實際可用性。
 - [ ] G2｜經使用者批准後，按 [Staging 前置準備](STAGING_SETUP.md) 完成獨立 Worker、D1、R2、專用 token、GitHub Environment；先執行 operation=check、mode=bootstrap、pptx_originals=off。保存 read-only readiness run，不視為部署。
 - [ ] G3｜另經批准才執行鎖定 bootstrap deploy；核對專用 Access、測試 allowlist、Secret、私有 R2、獨立 DB/AUD；再做 staging check 與經批准的 staging deploy。不得動正式 Worker/DB/R2 或其他網站。PPTX 預設 off；deploy off 必須確認零既有 PPTX，不可假勾。

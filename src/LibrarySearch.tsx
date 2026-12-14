@@ -1,0 +1,32 @@
+import {useCallback,useState} from 'react';
+import {resourceApi} from './resourceApi';
+import {plannerApi} from './plannerApi';
+import {workspaceApi} from './workspaceApi';
+import {PRESENTATION_TAG,splitTags} from './lib/tags.mjs';
+import {useCollectionRead} from './lib/useCollectionRead';
+import {CollectionSearch,collectionFeedback} from './CollectionState';
+import CollectionRow from './components/CollectionRow';
+import CollectionPagination from './components/CollectionPagination';
+import type {LinkedCreate} from './components/LinkedCreate';
+import type {ResourceSummary} from './resourceApi';
+import type {EntrySummary} from './plannerApi';
+import type {HistorySummary} from './workspaceApi';
+
+// 統一入口只讀取各庫原有分頁摘要；簡報屬於 material，不再發出重複查詢。
+const sources=[['material','簡報與教材',1,'/resources'],['film','影片與作文',1,'/films'],['worksheet','學習單與活動',1,'/worksheets'],['idea','靈感與提示詞',2,'/ideas'],['template','教案範本',2,'/templates'],['note','備課筆記',2,'/notes'],['reflection','教學反思',3,'/reflection']] as const;
+type Source=typeof sources[number];
+type Row=ResourceSummary|EntrySummary|HistorySummary;
+type Open=(path:LinkedCreate['path'],lessonId:undefined,id:string)=>void;
+const errorText=()=> '無法確認此類素材，請重新載入。';
+function Results({source,active,q,onOpen}:{source:Source;active:boolean;q:string;onOpen:Open}){
+ const [kind,label,,path]=source,[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
+ const load=useCallback((signal:AbortSignal):Promise<{items:Row[];hasMore:boolean}>=>kind==='material'||kind==='film'?resourceApi.list(kind,q,false,page,signal):kind==='note'?workspaceApi.listHistory('',q,page,signal):plannerApi.list(kind,q,page,undefined,signal),[kind,q,page]);
+ const {rows,more,loading,listError}=useCollectionRead<Row>(active,JSON.stringify([kind,q,page]),refresh,setRefresh,load,errorText,false,true);
+ // 每類資料的 hasMore 各自決定分頁；零筆僅表示此類已確認無結果，錯誤不呈現為零。
+ return active?<section className="glass-section" data-library-source={kind}><div className="section-heading"><h3>{label}</h3></div>{collectionFeedback(loading,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows">{rows.map(r=>{const presentation='tags_md' in r&&kind==='material'&&splitTags(r.tags_md).includes(PRESENTATION_TAG);return <CollectionRow key={r.id} id={r.id} open={id=>onOpen(presentation?'/presentations':path,undefined,id)} title={'title_md' in r?r.title_md:r.excerpt.trim().split('\n')[0].replace(/^\s*[#>\-]+\s*/,'').slice(0,64)||'備課筆記'} detail={presentation?'簡報':label}/>;})}</div>:<p className="small-note">沒有符合的素材。</p>)}{(page>1||more)&&<CollectionPagination page={page} busy={loading} more={more&&!listError} previous={()=>setPage(p=>p-1)} next={()=>setPage(p=>p+1)}/>}</section>:null;
+}
+// 搜尋只在使用者送出後開始；返回素材庫保留條件與分頁，離頁取消讀取，失去授權由外殼卸載。
+export default function LibrarySearch({active,onOpen}:{active:boolean;onOpen:Open}){
+ const [input,setInput]=useState(''),[group,setGroup]=useState('0'),[search,setSearch]=useState<{q:string;group:string;run:number}|null>(null);
+ return <div data-library-search="">{active&&<section className="glass-section"><div className="section-heading"><h2>搜尋備課素材</h2></div><CollectionSearch label="搜尋全部素材" placeholder="輸入關鍵字，或留空瀏覽" value={input} change={setInput} submit={()=>setSearch(s=>({q:input.trim(),group,run:(s?.run||0)+1}))}><select aria-label="素材用途" className="secondary" value={group} onChange={e=>setGroup(e.target.value)}>{['全部素材','教學素材','備課筆記','歷史教學紀錄'].map((label,i)=><option key={i} value={i}>{label}</option>)}</select></CollectionSearch><p className="small-note">搜尋原資料庫的標題或內容，各類結果獨立分頁；點選即可開啟原紀錄。</p></section>}{search&&sources.filter(s=>search.group==='0'||String(s[2])===search.group).map(s=><Results key={s[0]+search.run} source={s} active={active} q={search.q} onOpen={onOpen}/>)}</div>;
+}

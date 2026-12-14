@@ -232,6 +232,6 @@ html[data-theme-reveal=sweep]::view-transition-new(root){z-index:1;mask-image:li
 }
 
 /* 素材庫用途入口沿用既有玻璃面板與控制元件，無額外固定欄或巢狀捲動。 */
-[data-material-hub]{display:grid;gap:12px}[data-material-hub] .lesson-filters{margin-top:8px}[data-material-hub] a,.page-heading>a.secondary{text-decoration:none;color:var(--text)}
+[data-material-hub],[data-library-search]{display:grid;gap:12px}[data-library-search]{margin-bottom:12px}[data-material-hub] .lesson-filters{margin-top:8px}[data-material-hub] a,.page-heading>a.secondary{text-decoration:none;color:var(--text)}
 [aria-label="課程工作階段"]{margin-block:8px}
 @media(max-width:900px){[data-material-hub] a,.page-heading>a.secondary{min-height:44px}}

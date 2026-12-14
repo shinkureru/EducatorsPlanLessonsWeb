@@ -16,7 +16,7 @@ export function assertEntryBoundaries(bundle,mode='production'){
  if(browserModules.some(id=>/\/src\/features\/presentation\/(?:DemoPresentation\.tsx|demoDeck\.mjs)$/.test(id)))throw Error('Retired native slide editor leaked into application build');
  const workerLeaks=browserModules.filter(id=>/\/worker\/(?:lessons|resources|planner)\.mjs$/.test(id));
  if(workerLeaks.length)throw Error('Worker route module leaked into browser bundle: '+workerLeaks.join(', '));
- const forbidden=/\/src\/(?:plannerApi|lessonApi|resourceApi|workspaceApi|demoSamples|Planner|LessonLibrary|ResourceLibrary|CloudNote)\.(?:ts|tsx)$/;
+ const forbidden=/\/src\/(?:plannerApi|lessonApi|resourceApi|workspaceApi|demoSamples|Planner|LessonLibrary|ResourceLibrary|CloudNote|LibrarySearch)\.(?:ts|tsx)$/;
  const violations=entryModules(bundle).filter(id=>forbidden.test(id));
  if(violations.length)throw Error('Feature implementation leaked into static entry: '+violations.map(x=>x.split('/src/').at(-1)).join(', '));
  const analyticsRoots=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&id.replaceAll('\\','/').split('?')[0].endsWith('/src/features/analytics/AnalyticsHome.tsx'))).map(([file])=>file);
@@ -29,8 +29,9 @@ export function assertEntryBoundaries(bundle,mode='production'){
  if(analyticsLeaks.length)throw Error('Feature implementation leaked into analytics static graph: '+analyticsLeaks.map(x=>x.split('/src/').at(-1)).join(', '));
  const heavy=/\/src\/(?:features\/(?:notes\/NoteEditor|lessons\/LessonEditor|resources\/ResourceEditor|planner\/PlannerEditor)|components\/EditorFields|EditDialog|MarkdownEditor|MarkdownPreview)\.tsx$/;
  const entryHeavy=entryModules(bundle).filter(id=>heavy.test(id)||/\/src\/features\/presentation\/(?:DemoPresentation\.tsx|demoDeck\.mjs)$/.test(id));if(entryHeavy.length)throw Error('Editor or preview leaked into static entry: '+entryHeavy.map(x=>x.split('/src/').at(-1)).join(', '));
- for(const [component,label] of [['CloudNote','note'],['LessonLibrary','lesson'],['ResourceLibrary','resource'],['Planner','planner']]){
+ // 搜尋只需分頁摘要；筆記及搜尋皆不得提前載入三文件庫的閱讀介面。
+ for(const [component,label] of [['CloudNote','note'],['LibrarySearch','library search'],['LessonLibrary','lesson'],['ResourceLibrary','resource'],['Planner','planner']]){
   const roots=Object.entries(bundle).filter(([,c])=>c.type==='chunk'&&Object.entries(c.modules||{}).some(([id,m])=>m.renderedLength>0&&id.replaceAll('\\','/').split('?')[0].endsWith('/src/'+component+'.tsx'))).map(([file])=>file);
-  const violations=entryModules(bundle,roots).filter(id=>heavy.test(id)||/\/src\/features\/presentation\/(?:DemoPresentation\.tsx|demoDeck\.mjs)$/.test(id)||component==='CloudNote'&&/\/src\/ReadDocument\.tsx$/.test(id));if(violations.length)throw Error('Editor or preview leaked into '+label+' list: '+violations.map(x=>x.split('/src/').at(-1)).join(', '));
+  const violations=entryModules(bundle,roots).filter(id=>heavy.test(id)||/\/src\/features\/presentation\/(?:DemoPresentation\.tsx|demoDeck\.mjs)$/.test(id)||(component==='CloudNote'||component==='LibrarySearch')&&/\/src\/(?:ReadDocument|LessonLibrary|ResourceLibrary|Planner)\.tsx$/.test(id));if(violations.length)throw Error('Editor or preview leaked into '+label+' list: '+violations.map(x=>x.split('/src/').at(-1)).join(', '));
  }
 }

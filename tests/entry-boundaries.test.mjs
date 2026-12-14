@@ -94,3 +94,12 @@ test('document icons stay in a pure lazy chunk outside entry and analytics',()=>
  bundle[file].modules={...module(icon),...module('/repo/src/EditDialog.tsx')};assert.throws(()=>assertEntryBoundaries(bundle),/only selected lazy icons/);
  bundle[file].modules=module(icon);bundle['assets/other.js']=bundle[file];delete bundle[file];bundle['lessons.js'].imports=['assets/other.js'];assert.throws(()=>assertEntryBoundaries(bundle),/only selected lazy icons/);
 });
+
+// 素材搜尋的靜態依賴只含摘要查詢，不提前載入閱讀器；三庫共用 chunk 也不得進入筆記與首頁。
+test('library search and notes stay outside shared document reader graph',()=>{
+ const bundle={'main.js':chunk(module('/repo/src/App.tsx'),[],true,['search.js','note.js','doc.js']),'search.js':chunk(module('/repo/src/LibrarySearch.tsx'),['api.js']),'note.js':chunk(module('/repo/src/CloudNote.tsx')),'api.js':chunk(module('/repo/src/resourceApi.ts')),'doc.js':chunk({...module('/repo/src/ReadDocument.tsx'),...module('/repo/src/LessonLibrary.tsx'),...module('/repo/src/ResourceLibrary.tsx'),...module('/repo/src/Planner.tsx')})};
+ assert.doesNotThrow(()=>assertEntryBoundaries(bundle));
+ bundle['search.js'].imports.push('doc.js');assert.throws(()=>assertEntryBoundaries(bundle),/library search list/);bundle['search.js'].imports.pop();
+ bundle['note.js'].imports.push('doc.js');assert.throws(()=>assertEntryBoundaries(bundle),/note list/);bundle['note.js'].imports.pop();
+ bundle['main.js'].imports.push('search.js');assert.throws(()=>assertEntryBoundaries(bundle),/static entry/);
+});

@@ -3,6 +3,8 @@ import './collection-density.css';
 import {ReaderToolbar,ReaderEnd,useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
 import CollectionState,{collectionFeedback,CollectionSearch,CollectionRefresh,CollectionAdd} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
+import {useLinkedCreate,LinkedCreatePending} from './components/LinkedCreate';
+import type {LinkedCreate} from './components/LinkedCreate';
 import {useCollectionRead,useDraftGuard,useDebouncedQuery} from './lib/useCollectionRead';
 import {lockedOperation} from './lib/lockedOperation';
 import {lazy,memo,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
@@ -25,7 +27,7 @@ const NoteRows=memo(function NoteRows({rows,selectedId,busy,loading,onOpen}:{row
  const display=useMemo(()=>rows.map(n=>({id:n.id,title:headline(n.excerpt),source:n.slot==='home'?'隨手記':'快速筆記',created:time(n.created_at),excerpt:n.excerpt})),[rows]);
  return <div className="note-rows" aria-busy={loading}>{display.map(n=><CollectionRow key={n.id} id={n.id} selected={selectedId===n.id} busy={busy} open={onOpen} icon={<StickyNote size={18}/>} title={n.title} detail={n.source+' · '+n.created} excerpt={n.excerpt}/>)}</div>;
 });
-export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:string;active:boolean;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
+export default function CloudNote({slot,label,active,notify,linkedCreate,clearLinkedCreate}:{slot:Slot;label:string;active:boolean;linkedCreate:LinkedCreate|null;clearLinkedCreate:()=>void;notify:(s:string,kind?:'success'|'error'|'info')=>void}){
  const ask=useConfirm();const [opening,setOpening]=useState(false);
  const [page,setPage]=useState(1),[input,setInput]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState<Slot|''>(slot==='focus'?'focus':'');
  const [selected,setSelected]=useState<HistoryNote|null>(null),[draft,setDraft]=useState<HistoryNote|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
@@ -46,7 +48,12 @@ export default function CloudNote({slot,label,active,notify}:{slot:Slot;label:st
  useResetReaderOnDeparture(active,draft,busy,opening,()=>{setSelected(null);setError('');});
  const reading=opening||!!selected;const rememberList=useReadingNavigation(active,reading);
  const open=useCallback(async(id:string)=>{if(lock.current)return;rememberList(id);setOpening(true);try{await run(async()=>setSelected(await workspaceApi.getHistory(id)));}finally{setOpening(false);}},[rememberList,run]);
+ // 素材庫捷徑只開啟既有筆記 ID；草稿或操作進行中時保留待處理捷徑，不自動重播。
+ const linkedBlocked=!!draft||dirty||busy||opening;
+ function startLinked(){if(!active||!linkedCreate||linkedBlocked||lock.current)return;const id=linkedCreate.resourceId;clearLinkedCreate();if(id)void open(id);}
+ useLinkedCreate(active,linkedCreate,linkedBlocked||lock.current,startLinked,notify);
  return <section data-reading={reading} className={'cloud-note note-history '+(slot==='focus'?'note-compact':'')} aria-label={label}>
+ {active&&linkedCreate&&!draft&&<LinkedCreatePending request={linkedCreate} blocked={linkedBlocked} start={startLinked} clear={clearLinkedCreate}/>}
  {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}
  {active&&<div className="glass-section collection-list note-collection" hidden={reading}><div className="note-history-head"><CollectionAdd busy={busy} create={()=>create()} size={17}>新增筆記</CollectionAdd>{slot==='home'&&<CollectionAdd busy={busy} create={()=>create('focus')} size={17} secondary>新增快速筆記</CollectionAdd>}<CollectionRefresh note size={17} refresh={()=>setRefresh(n=>n+1)}/></div>
  <div className="section-heading"><h3>歷史紀錄</h3><span>每次新增獨立保存</span></div>

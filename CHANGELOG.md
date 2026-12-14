@@ -2,7 +2,11 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.33 候選（#112 IA-2；尚未合併）
+## 0.10.34 候選（#112 IA-3a；尚未合併）
+- IA-3a：素材庫單一搜尋表單（可留空瀏覽）及三用途篩選。七個原來源各自以 q、page、hasMore 查詢完整集合：material（含精確簡報標籤、只查一次）、film、worksheet、idea、template、note（home/focus 歷史）、reflection；不將第一頁當全庫，不聲稱跨來源全域排序或總筆數。只回傳現有摘要；各類錯誤獨立顯示與重試，離頁取消讀取及移除清單 DOM，返回保留查詢/各來源頁碼，失去授權卸載。結果依原 ID 開啟真實閱讀器，沿用原 kind/簡報標籤檢查、owner/revision/附件/API/草稿；範本及筆記納入既有捷徑，筆記草稿或忙碌時待使用者明確操作，不自動重播。不複製、改綁或新增資料，保留舊入口及分析導流。搜尋模組延遲載入，不改 Worker/schema/ZIP/依賴；新增模擬第二頁原 ID、七來源帳號及無寫入、Demo簡報/範本/筆記、用途與返回/四尺寸測試。待新 SHA 雙 CI、容量及人工 Merge。IA-3 後續視首次試走改善收藏/管理操作整合，IA-4/P5、G1–G7 人工/授權未測。
+
+## 0.10.33（#112 IA-2；已合併並發布）
+- 2026-12-14｜#113 a250a68 雙 CI 通過（Verify49190192238、PPTX49190192302），189/189、36/36；人工合併 main 2198ffd，Verify49193407064/job151333659442、Pages49193407107/build151333660057/deploy151334534826 均成功。main/Pages P2 前後 ID 分別 2cc7dbd8-9c92-4bdf-8e08-4917fe5179a9、10b0a571-cd56-41bb-a298-dbb7b062fb40 一致；Aurora max200/200/200及183/217/200ms，原門檻通過。Production/Demo/Staging lazy106002/104999/109909、total205327/203920/209401 B，Staging JS餘91B、CSS餘115B。Staging metrics/PPTX probe無寫入及dry-run通過。v0.10.33 已發布公開 Demo，IA-2 結案；非真實教師或遠端雲端驗收。
 - IA-1：App 保留原 page.path、categoryScope/tagScope、courseScope、linkedCreate、courseRoute、keepCourse、visited/active；分析首頁九類 Link 及分類、主題、排課導流完全不改，精確舊路由仍是真實集合。useNavSelection 改用核心歸屬，不影響實際路由及草稿清理。ResourceLibrary 的簡報仍為 material 精確標籤，Planner 及筆記保持原讀寫/分頁；未改 Worker/API/schema/ZIP。IA-2 候選：桌機/手機四主入口，設定在底部，既有頂部筆記快速捷徑保留為輔助工具（非核心入口）；/library 為用途入口（教學素材、備課筆記、歷史教學紀錄），八個原資料類型可達，原子頁可返回素材庫，課程捷徑優先返回原課程；子頁選中素材庫。我的課程以快速建立為主，空狀態直接進入只填標題；原全文編輯保留。課程工作空間提供備課／上課／課後三階段：備課查原素材及準備事項，上課僅本教案資產與安全來源，課後只查排課及反思（可跨課查閱、不改綁）；階段切換重設搜尋、範圍與分頁，原課程返回保留階段；既有長文閱讀預設收合，空正文預設展開，避免壓縮正文。原排課仍獨立按日期及狀態管理。IA-3 才整合跨庫清單、搜尋、必要篩選及一致操作；本批用途入口不假稱全庫搜尋，不新增資料。真實教師與 G1–G7 未測/未授權。
 - 新增四入口、八舊路由可達性、四視窗與課程三階段回歸；原效能/容量、安全與 P1–P4 驗收不放寬，待同 SHA 雙 CI。
 

@@ -64,8 +64,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,label){for(let i=0;i<250;i++){if(await fn())return;await wait(100);}throw Error('timeout: '+label);}
 let ws,seq=0;const pending=new Map();
 try{
- await until(()=>existsSync(join(profile,'DevToolsActivePort')),'Chrome port');
- const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];
+ // Chromium 可能先建立空白 DevToolsActivePort 再寫入動態埠號；不可把空字串交給 fetch（會落到 HTTP 80）。
+ // 沿用原 250 次／100ms 啟動等待，只接受完整且有效的動態埠；不重試或略過任何產品驗收。
+ const portFile=join(profile,'DevToolsActivePort');let port='';
+ await until(()=>{
+  if(chrome.exitCode!==null||chrome.signalCode!==null)throw Error('Chrome exited before DevTools port was ready');
+  if(!existsSync(portFile))return false;
+  const match=/^(\d+)\r?\n\/devtools\/browser\/[^\r\n]+/.exec(readFileSync(portFile,'utf8'));
+  if(!match||Number(match[1])<1||Number(match[1])>65535)return false;
+  port=match[1];return true;
+ },'complete Chrome DevTools port');
+ console.log('PPTX_CLIENT_DEVTOOLS_READY: valid dynamic port and browser endpoint');
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);}};

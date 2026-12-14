@@ -55,12 +55,19 @@ export async function readStoredTopicSummary(db,owner){
  // 不回傳不完整分類統計；保留明確待處理數，不把缺失證據當成零。
  if(missingCount.n)return {complete:false,remaining:missingCount.n};
  const a=createTopicAccumulator(owner,{cached:true}),keys=new Map();
- for(const row of rows){
-  if(row.state!=='ready'){a.add(row);continue;}
-  if(!keys.has(row.resource_id))keys.set(row.resource_id,new Set());keys.get(row.resource_id).add(row.source_sha256);
-  if(a.hasOriginal(row.source_sha256)){a.add(row);continue;}
-  const e=await q(db,`SELECT (SELECT e.evidence_json FROM pptx_topic_evidence_candidate e WHERE ${match}) AS evidence_json ${live} AND p.attachment_id=? AND p.resource_id=? AND p.source_sha256=? AND p.profile=?`,TOPIC_RULE_VERSION,owner,PPTX_MEDIA_TYPE,row.attachment_id,row.resource_id,row.source_sha256,row.profile).first();
-  if(!e?.evidence_json)throw Error('topic_changed');a.add(row,e.evidence_json);
+ // 20 筆 metadata 一段，最多25段；每個 SHA 只讀一份詞頻證據，避免逐附件 D1 請求。
+ for(let i=0;i<rows.length;i+=20){
+  const page=rows.slice(i,i+20),want=new Map();
+  for(const row of page)if(row.state==='ready'&&!a.hasOriginal(row.source_sha256)&&!want.has(row.source_sha256))want.set(row.source_sha256,row.attachment_id);
+  const cached=want.size?(await q(db,`SELECT p.attachment_id,(SELECT e.evidence_json FROM pptx_topic_evidence_candidate e WHERE ${match}) AS evidence_json ${live} AND p.attachment_id IN (SELECT value FROM json_each(?))`,TOPIC_RULE_VERSION,owner,PPTX_MEDIA_TYPE,JSON.stringify([...want.values()])).all()).results:[];
+  const byId=new Map(cached.map(e=>[e.attachment_id,e.evidence_json]));
+  for(const row of page){
+   if(row.state!=='ready'){a.add(row);continue;}
+   if(!keys.has(row.resource_id))keys.set(row.resource_id,new Set());keys.get(row.resource_id).add(row.source_sha256);
+   if(a.hasOriginal(row.source_sha256)){a.add(row);continue;}
+   const evidence=byId.get(row.attachment_id);if(!evidence)throw Error('topic_changed');
+   a.add(row,evidence);
+  }
  }
  const reviews=(await q(db,`SELECT v.resource_id,v.rule_version,v.source_key,v.selected_json,v.revision FROM pptx_topic_reviews_candidate v JOIN resources r ON r.id=v.resource_id AND r.owner_id=v.owner_id WHERE v.owner_id=? ORDER BY v.resource_id LIMIT 501`,owner).all()).results;
  if(reviews.length>500)throw Error('topic_review_limit');
@@ -72,6 +79,7 @@ export async function readStoredTopicSummary(db,owner){
   const key=[...(keys.get(s.resourceId)||[])].sort().join(','),v=map.get(s.resourceId);
   const state=!v?'pending':key&&v.source_key===key&&v.rule_version===TOPIC_RULE_VERSION?'confirmed':'stale';
   s.review={state,sourceKey:key,revision:v?.revision||0,topics:v?selected(JSON.parse(v.selected_json)):[]};
+  s.needsTeacherReview=state!=='confirmed';
   if(state==='confirmed'){confirmedMaterials++;for(const id of s.review.topics)confirmed[id]++;}
  }
  return {...result,confirmedMaterials,topics:result.topics.map(t=>({...t,confirmedMaterialCount:confirmed[t.id]}))};

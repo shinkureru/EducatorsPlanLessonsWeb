@@ -59,8 +59,8 @@ export async function readStoredTopicSummary(db,owner){
   if(row.state!=='ready'){a.add(row);continue;}
   if(!keys.has(row.resource_id))keys.set(row.resource_id,new Set());keys.get(row.resource_id).add(row.source_sha256);
   if(a.hasOriginal(row.source_sha256)){a.add(row);continue;}
-  const e=await q(db,`SELECT e.evidence_json ${live} AND p.attachment_id=? AND p.resource_id=? AND p.source_sha256=? AND p.profile=? AND EXISTS(SELECT 1 FROM pptx_topic_evidence_candidate e WHERE ${match})`.replace('SELECT e.evidence_json','SELECT (SELECT e.evidence_json FROM pptx_topic_evidence_candidate e WHERE '+match+') AS evidence_json'),TOPIC_RULE_VERSION,owner,PPTX_MEDIA_TYPE,row.attachment_id,row.resource_id,row.source_sha256,row.profile,TOPIC_RULE_VERSION).first();
-  if(!e)throw Error('topic_changed');a.add(row,e.evidence_json);
+  const e=await q(db,`SELECT (SELECT e.evidence_json FROM pptx_topic_evidence_candidate e WHERE ${match}) AS evidence_json ${live} AND p.attachment_id=? AND p.resource_id=? AND p.source_sha256=? AND p.profile=?`,TOPIC_RULE_VERSION,owner,PPTX_MEDIA_TYPE,row.attachment_id,row.resource_id,row.source_sha256,row.profile).first();
+  if(!e?.evidence_json)throw Error('topic_changed');a.add(row,e.evidence_json);
  }
  const reviews=(await q(db,`SELECT v.resource_id,v.rule_version,v.source_key,v.selected_json,v.revision FROM pptx_topic_reviews_candidate v JOIN resources r ON r.id=v.resource_id AND r.owner_id=v.owner_id WHERE v.owner_id=? ORDER BY v.resource_id LIMIT 501`,owner).all()).results;
  if(reviews.length>500)throw Error('topic_review_limit');

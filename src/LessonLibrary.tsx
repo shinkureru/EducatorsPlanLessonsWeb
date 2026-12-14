@@ -2,12 +2,12 @@ import CollectionRow from './components/CollectionRow';
 import './collection-density.css';
 import CategoryScope from './components/CategoryScope';
 import {useReadingNavigation,useResetReaderOnDeparture} from './ReadingNavigation';
-import CollectionState,{collectionFeedback} from './CollectionState';
+import CollectionState,{collectionFeedback,CollectionSearch,CollectionRefresh,CollectionAdd} from './CollectionState';
 import CollectionPagination from './components/CollectionPagination';
 import {useCollectionRead,useDraftGuard,useScopeReset} from './lib/useCollectionRead';
 import {lockedOperation,describeDocumentError as describe} from './lib/lockedOperation';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
-import {BookOpen,Plus,Search,RefreshCw,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
+import {BookOpen,ChevronLeft,ChevronRight,Copy} from 'lucide-react';
 import ChunkBoundary from './ChunkBoundary';
 import {EditorLoading} from './LoadingFeedback';
 import {useConfirm,discard,deletion} from './Confirmation';
@@ -83,9 +83,8 @@ export default function LessonLibrary({active,notify,scope,tagScope,clearScope,c
  return <section data-reading={reading} className="lesson-library" aria-label="教案庫">
  {!demo&&<p className="workspace-privacy">教案僅供你的帳號使用。請勿輸入學生個資。</p>}
  {/* 保留父層狀態與編輯器；不活躍的清單無須保留 DOM。 */}
- {active&&<div className="lesson-list glass-section collection-list" hidden={reading}><div className="section-heading"><h2>課程清單</h2><div className="lesson-filters"><button className="primary" disabled={busy} onClick={()=>void create(true)}><Plus size={16}/>快速建立課程</button><button className="secondary" disabled={busy} onClick={()=>void create()}>新增教案</button></div></div>
- <form className="lesson-filters" onSubmit={e=>{e.preventDefault();setFilters(f=>applyLessonFilters(f,search,category,tag,true));}}>
- <label className="search-field"><Search size={16}/><input aria-label="搜尋教案" value={search} maxLength={80} onChange={e=>setSearch(e.target.value)} placeholder="搜尋標題、內容、分類…"/></label>{scope===null&&<input aria-label="分類精確篩選" value={category} maxLength={80} onChange={e=>setCategory(e.target.value)} placeholder="分類"/>}<CategoryScope scope={scope} tag={tagScope} clear={clearScope}/><input aria-label="標籤篩選" value={tag} maxLength={80} onChange={e=>setTag(e.target.value)} placeholder="標籤"/><button className="secondary" type="submit">搜尋</button><button type="button" className="icon" title="重新載入清單" aria-label="重新載入清單" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></button></form>
+ {active&&<div className="lesson-list glass-section collection-list" hidden={reading}><div className="section-heading"><h2>課程清單</h2><div className="lesson-filters"><CollectionAdd busy={busy} create={()=>void create(true)}>快速建立課程</CollectionAdd><button className="secondary" disabled={busy} onClick={()=>void create()}>新增教案</button></div></div>
+ <CollectionSearch label="搜尋教案" value={search} change={setSearch} placeholder="搜尋標題、內容、分類…" submit={()=>setFilters(f=>applyLessonFilters(f,search,category,tag,true))} after={<CollectionRefresh refresh={()=>setRefresh(n=>n+1)} size={17} title="重新載入清單"/>}>{scope===null&&<input aria-label="分類精確篩選" value={category} maxLength={80} onChange={e=>setCategory(e.target.value)} placeholder="分類"/>}<CategoryScope scope={scope} tag={tagScope} clear={clearScope}/><input aria-label="標籤篩選" value={tag} maxLength={80} onChange={e=>setTag(e.target.value)} placeholder="標籤"/></CollectionSearch>
  {collectionFeedback(listBusy&&!retaining,rows.length,listError,()=>setRefresh(n=>n+1))??(rows.length?<div className="lesson-rows" aria-busy={listBusy}>{rows.map(r=><CollectionRow key={r.id} id={r.id} selected={draft?.id===r.id} busy={busy} open={open} icon={<BookOpen size={19}/>} title={r.title_md} detail={(r.category_md||'未分類')+(r.tags_md?' · '+r.tags_md:'')}/>)}</div>:<CollectionState kind={filtered?'search':'empty'} title={filtered?'沒有符合條件的課程':'建立第一堂課程'} detail={filtered?'試試其他關鍵字，或清除篩選條件。':'只需要課程名稱，就能開始整理教材。'} actionLabel={filtered?'清除篩選':'建立課程'} disabled={busy} onAction={()=>{if(filtered){resetFilters();clearScope();}else void create(true);}}/>)}
  <CollectionPagination page={filters.page} busy={listBusy} more={more} previous={()=>setFilters(f=>({...f,page:f.page-1}))} next={()=>setFilters(f=>({...f,page:f.page+1}))}/></div>}
  {draft&&!editing&&!opening&&<ReaderFrame doc={draft} busy={busy} error={error} onBack={backToList} edit={edit} read={()=>void open(draft.id)} remove={()=>void remove()} editLabel="教案" copy={()=>void save(true)} lesson before={(active||keepCourse)&&canLink&&draft.revision>0&&<LessonAssets key={draft.id} id={draft.id} active={active} initialOpen={!draft.body_md.trim()} onOpen={onLinkedOpen}/>}/>}

@@ -42,7 +42,7 @@ const server=createServer((req,res)=>{
    if(path==='/api/pptx-analysis/resources/'+libraryId){
     if(req.method==='PUT'){analysisConfirmed=true;return respond({status:'saved',revision:1});}
     if(analysisState==='ready'&&!analysisEvidence)return respond({complete:false,remaining:1,files});
-    return respond({complete:true,files,ruleVersion:'zh-teaching-topics-v1',topics:[{id:'reading',label:'閱讀理解',materialCount:1,confirmedMaterialCount:Number(analysisConfirmed)},{id:'writing',label:'寫作表達',materialCount:0,confirmedMaterialCount:0}],suggestion:analysisEvidence?{review:{state:analysisConfirmed?'confirmed':'pending',topics:analysisConfirmed?['reading']:[],sourceKey:'a'.repeat(64),revision:Number(analysisConfirmed)},topics:[{id:'reading',label:'閱讀理解',sources:[{page:2,field:'text',term:'閱讀'}]}]}:null});
+    return respond({complete:true,files,ruleVersion:'zh-teaching-topics-v1',topics:[{id:'reading',label:'閱讀理解',materialCount:1,confirmedMaterialCount:Number(analysisConfirmed)},{id:'writing',label:'寫作表達',materialCount:0,confirmedMaterialCount:0}],suggestion:analysisEvidence?{review:{state:analysisConfirmed?'confirmed':'pending',topics:analysisConfirmed?['reading']:[],sourceKey:'a'.repeat(64),revision:Number(analysisConfirmed)},topics:[{id:'reading',label:'閱讀理解',sources:[{attachmentId:analysisFile,filename:'測試原檔.pptx',page:2,field:'text',term:'閱讀'}]}]}:null});
    }
   }
   if(staging&&path==='/api/attachment-capabilities'){
@@ -1527,7 +1527,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>visible(privatePanel));await textClick('分析原檔',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('失敗（1/3）')"));await textClick('重試分析',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已分析（2/3）')"));await textClick('建立分類證據',privatePanel);
- await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('第2頁')"));await textClick('確認分類',privatePanel);
+ await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('測試原檔.pptx 第2頁')"));await textClick('確認分類',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已確認')"));
  for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  console.log('PRIVATE_PPTX_ANALYSIS_UI passed: explicit mock capability, live summary, exact source, failed retry, evidence, teacher confirmation, five widths');

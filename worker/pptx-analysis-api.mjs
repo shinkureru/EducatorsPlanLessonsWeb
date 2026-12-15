@@ -1,5 +1,6 @@
 // Authenticated router candidate. No production authorization until v5 backup acceptance.
 import {read} from './resources.mjs';
+import {exportReviewDecisions} from './pptx-review-backup.mjs';
 import {ID} from '../src/lib/documentValidation.mjs';
 import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
 import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from './pptx-analysis-lifecycle.mjs';
@@ -10,6 +11,8 @@ export const analysisAllowed=(env,candidate)=>candidate===true&&env.PPTX_ANALYSI
 export async function handlePptxAnalysis(req,db,bucket,owner){
  const u=new URL(req.url),path=u.pathname,method=req.method;
  const schema=await q(db,'SELECT version FROM schema_meta WHERE version=8').first();if(!schema)return fail(503,'migration_required');
+ // 備份只讀教師決策，不包含 owner、全文或衍生索引；沿用固定帳號與候選授權。
+ if(path==='/api/pptx-analysis/backup-reviews'&&method==='GET')return json({topicReviews:await exportReviewDecisions(db,owner)});
  // 搜尋沿用同帳號 ready 原檔索引；分頁只回傳原素材與頁碼及文字，不暴露雜湊。
  if(path==='/api/pptx-analysis/search'&&method==='GET'){
   const query=u.searchParams.get('q')||'',offset=Number(u.searchParams.get('offset')??'0');

@@ -1,4 +1,4 @@
-import {jsonBodyRequest} from './apiClient';
+import {jsonRequest} from './apiClient';
 import {lessonApi} from './lessonApi';
 import {TEXT_FIELDS,RESOURCE_FIELDS,PLANNER_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {PPTX_MEDIA_TYPE} from './lib/attachmentPolicy.mjs';
@@ -23,7 +23,7 @@ export async function exportBackup(progress:Progress){
  const hasPptx=i.files.some(f=>f.media_type===PPTX_MEDIA_TYPE),caps=await attachmentCapabilities();
  if(hasPptx&&!caps.pptxDownload)throw Error('pptx_backup_disabled');
  // 明確授權時保留教師決策，即使原附件已刪除；雙次讀取比對完整決策。
- const reviews=caps.pptxAnalysis?await jsonBodyRequest<{topicReviews:unknown[]}>('/api/pptx-analysis/backup-reviews','GET'):null;
+ const reviews=caps.pptxAnalysis?await jsonRequest<{topicReviews:unknown[]}>('/api/pptx-analysis/backup-reviews','GET'):null;
  const m:Backup={format:'lesson-studio',version:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
  // 進度總數及原始順序不變；逐筆檢查版本與 manifest 大小，才加入備份。
@@ -45,7 +45,7 @@ export async function exportBackup(progress:Progress){
  const manifest=reviews?{...m,version:5,topicReviews:reviews.topicReviews}:m;
  const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(manifest)],{type:'application/json'})},...parts]);
  const z=await openZip(blob);
- if(reviews){await (await import('./lib/reviewBackupValidation.mjs')).inspectReviewBackup(manifest,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await jsonBodyRequest('/api/pptx-analysis/backup-reviews','GET'))||JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');}
+ if(reviews){await (await import('./lib/reviewBackupValidation.mjs')).inspectReviewBackup(manifest,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await jsonRequest('/api/pptx-analysis/backup-reviews','GET'))||JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');}
  else await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }

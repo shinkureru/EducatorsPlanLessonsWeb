@@ -7,6 +7,7 @@ import {plannerApi} from './plannerApi';
 import {workspaceApi} from './workspaceApi';
 import type {Backup,Inventory} from './workspaceApi';
 import {makeZip,openZip,MANIFEST_LIMIT,ZIP_LIMIT} from './lib/zip.mjs';
+import {inspectReviewBackup} from './lib/reviewBackupValidation.mjs';
 import {validateBackup,checkCapacity,planCategoryRestore,assertBackupRestoreEnabled} from './lib/backupValidation.mjs';
 import {getCategories,saveCategories} from './features/settings/categoryCatalog';
 export {ZIP_LIMIT};
@@ -23,7 +24,10 @@ export async function exportBackup(progress:Progress){
  const hasPptx=i.files.some(f=>f.media_type===PPTX_MEDIA_TYPE),caps=await attachmentCapabilities();
  if(hasPptx&&!caps.pptxDownload)throw Error('pptx_backup_disabled');
  // 明確授權時保留教師決策，即使原附件已刪除；雙次讀取比對完整決策。
- const reviews=caps.pptxAnalysis?await jsonRequest<{topicReviews:unknown[]}>('/api/pptx-analysis/backup-reviews','GET'):null;
+ const readReviews=()=>jsonRequest<{topicReviews:unknown[]}>('/api/pptx-analysis/backup-reviews');
+ const reviews=caps.pptxAnalysis?await readReviews():null;
+ // 兩次快照比對共用同一契約，保留 ZIP 建立及預檢前後的競爭檢查。
+ const unchanged=async()=>{if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');};
  const m:Backup={format:'lesson-studio',version:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
  // 進度總數及原始順序不變；逐筆檢查版本與 manifest 大小，才加入備份。
@@ -41,11 +45,11 @@ export async function exportBackup(progress:Progress){
   const blob=await readAttachmentOriginal(f);
   const item={id:f.id,resource_id:f.resource_id!,filename:f.filename,media_type:f.media_type,size_bytes:f.size_bytes,state:f.state};m.files.push(item);track(item);parts.push({name:'files/'+f.id,blob});tick();
  }
- if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');
+ await unchanged();
  const manifest=reviews?{...m,version:5,topicReviews:reviews.topicReviews}:m;
  const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(manifest)],{type:'application/json'})},...parts]);
  const z=await openZip(blob);
- if(reviews){await (await import('./lib/reviewBackupValidation.mjs')).inspectReviewBackup(manifest,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await jsonRequest('/api/pptx-analysis/backup-reviews','GET'))||JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');}
+ if(reviews){await inspectReviewBackup(manifest,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');await unchanged();}
  else await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
@@ -60,7 +64,7 @@ async function verifyRestore(m:Backup,zip:Awaited<ReturnType<typeof openZip>>){
  if(m.version===5||m.version===4){
   const caps=await attachmentCapabilities();
   if(!caps.pptxUpload||m.version===5&&!caps.pptxAnalysis)throw Error('pptx_restore_disabled');
-  if(m.version===5){await (await import('./lib/reviewBackupValidation.mjs')).inspectReviewBackup(m,zip,verifyPptxForBackup);return;}
+  if(m.version===5){await inspectReviewBackup(m,zip,verifyPptxForBackup);return;}
  }
  assertBackupRestoreEnabled(m,m.version===4);
  await validateBackup(m,zip,m.version===4?verifyPptxForBackup:null);

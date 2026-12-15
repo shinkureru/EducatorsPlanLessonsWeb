@@ -7,11 +7,11 @@ export const PLANNER_KINDS=Object.freeze(['calendar','template','worksheet','ide
 const enc=new TextEncoder();
 export function validRevision(v){return Number.isSafeInteger(v)&&v>=1&&v<2147483647;}
 export function validText(v,max){return typeof v==='string'&&!v.includes('\u0000')&&enc.encode(v).length<=max;}
+// 文件與備份共用精確欄位檢查，拒絕額外或缺少欄位。
+export const exactKeys=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
 // 建立與更新必須符合精確欄位數及版本/ID 契約，拒絕額外欄位。
 function validCore(v,create,fields){
- if(!v||typeof v!=='object'||Array.isArray(v))return false;
- const keys=[...fields,create?'id':'revision'];
- if(Object.keys(v).length!==keys.length||Object.keys(v).some(k=>!keys.includes(k)))return false;
+ if(!exactKeys(v,[...fields,create?'id':'revision']))return false;
  if(create?(typeof v.id!=='string'||!ID.test(v.id)):!validRevision(v.revision))return false;
  return Object.entries(TEXT_LIMITS).every(([k,max])=>validText(v[k],max))&&!!v.title_md.trim();
 }

@@ -4,6 +4,8 @@ import {jsonBodyRequest} from '../../apiClient';
 import {Link} from 'react-router-dom';
 import {getConnection,subscribeConnection} from '../../connection';
 const base='/api/pptx-analysis/';
+// 讀取與操作共用路徑及請求方法；保留讀取取消與兩種逾時。
+const request=<T,>(path:string,body?:unknown,signal?:AbortSignal)=>jsonBodyRequest<T>(base+path,signal?'GET':body?'PUT':'POST',body,signal?15000:130000,signal);
 const states:Record<string,string>={ready:'已分析',failed:'失敗',running:'分析中',unanalysed:'未分析',confirmed:'已確認',stale:'需重新確認',pending:'待確認'};
 type Topic={id:string;label:string;materialCount:number;confirmedMaterialCount:number};
 type Suggestion={review:{state:string;topics:string[];revision:number;sourceKey:string};topics:{id:string;label:string;sources:{filename:string;page:number;field:string;term:string}[]}[]};
@@ -13,8 +15,8 @@ export default function PrivatePptxAnalysis({resourceId,onClose}:{resourceId?:st
  const [data,setData]=useState<Data>(),[status,setStatus]=useState(''),[tick,setTick]=useState(0),[choice,setChoice]=useState<string[]>([]);
  const lock=useRef(false),ready=useSyncExternalStore(subscribeConnection,getConnection).kind==='ready',path=resourceId?'resources/'+resourceId:'summary';
  const reload=()=>setTick(n=>n+1),error=status==='error';
- useEffect(()=>{setData(undefined);if(!ready)return;const ac=new AbortController();void jsonBodyRequest<Data>(base+path,'GET',undefined,15000,ac.signal).then(v=>{if(!ac.signal.aborted){setData(v);setChoice(initial(v.suggestion));}},()=>{if(!ac.signal.aborted)setStatus('error');});return()=>ac.abort();},[path,tick,ready]);
- async function act(p:string,body?:unknown){if(lock.current||!ready)return;lock.current=true;setStatus('busy');try{await jsonBodyRequest(base+p,body?'PUT':'POST',body,130000);setStatus('');}catch{setStatus('error');}finally{lock.current=false;reload();}}
+ useEffect(()=>{setData(undefined);if(!ready)return;const ac=new AbortController();void request<Data>(path,undefined,ac.signal).then(v=>{if(!ac.signal.aborted){setData(v);setChoice(initial(v.suggestion));}},()=>{if(!ac.signal.aborted)setStatus('error');});return()=>ac.abort();},[path,tick,ready]);
+ async function act(p:string,body?:unknown){if(lock.current||!ready)return;lock.current=true;setStatus('busy');try{await request(p,body);setStatus('');}catch{setStatus('error');}finally{lock.current=false;reload();}}
  const button=(label:string,fn:()=>void,disabled=false,pressed?:boolean)=><button key={label} type="button" className="secondary" style={{minHeight:44,minWidth:44,borderColor:pressed?'var(--accent)':undefined}} disabled={status==='busy'||disabled} aria-pressed={pressed} onClick={fn}>{label}</button>;
  const s=data?.suggestion;
  if(!ready)return null;

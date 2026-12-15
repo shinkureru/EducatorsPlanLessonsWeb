@@ -11,6 +11,9 @@ const root=resolve('dist'),rid='00000000-0000-4000-8000-000000000001',fid='00000
 const bytes=Uint8Array.of(80,75,3,4,12,34,56,78),pdfBytes=new TextEncoder().encode('%PDF-1.4\n%%EOF\n'),account='a'.repeat(64);
 let mode='off',files=[],uploadCount=0,verifyCount=0,createdCount=0,downloads=0,badPdfLength=false;
 const original={id:rid,kind:'material',title_md:'合成簡報教材',body_md:'## 使用說明',category_md:'國語',tags_md:'',url:'',favorite:0,lesson_id:null,revision:1};
+// v5 合成決策及競爭注入：只在明確分析能力下提供。
+let analysis=false,reviewReads=0,race=false;
+const decisions=[{resourceId:rid,ruleVersion:'zh-teaching-topics-v1',sourceKey:'a'.repeat(64),topics:['reading'],revision:1}];
 const resources=new Map([[rid,original]]),category={names:['國語'],revision:1},mutations=[];
 const response=(res,value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
 const read=async req=>{const parts=[];for await(const c of req)parts.push(c);return Buffer.concat(parts);};
@@ -21,7 +24,12 @@ const server=createServer(async(req,res)=>{
    if(m!=='GET'&&m!=='HEAD')mutations.push([m,path]);
    if(path==='/api/session')return response(res,{authenticated:true,accountKey:account});
    if(req.headers['x-lesson-account']!==account)return response(res,{error:'account_changed'},409);
-   if(path==='/api/attachment-capabilities')return response(res,{pptxUpload:mode==='enabled',pptxDownload:mode!=='off'});
+   if(path==='/api/attachment-capabilities')return response(res,{pptxUpload:mode==='enabled',pptxDownload:mode!=='off',pptxAnalysis:analysis&&mode==='enabled'});
+   if(path==='/api/pptx-analysis/backup-reviews'){
+    if(!analysis||mode!=='enabled')return response(res,{error:'not_found'},404);
+    if(m==='GET'){reviewReads++;return response(res,{topicReviews:decisions.map(d=>({...d,revision:d.revision+(race&&reviewReads%2===0?1:0)}))});}
+    const {decision,resourceId}=JSON.parse((await read(req)).toString());assert.ok(resources.has(resourceId));assert.notEqual(resourceId,decision.resourceId);assert.ok(!decisions.some(d=>d.resourceId===resourceId));decisions.push({...decision,resourceId,revision:1});return response(res,{restored:1});
+   }
    if(path==='/api/categories')return response(res,category);
    if(path==='/api/inventory')return response(res,{lessons:[],resources:[...resources.values()].map(r=>({id:r.id,revision:r.revision,kind:r.kind,lesson_id:r.lesson_id})),planner:[],files,notes:[],history:[]});
    if(path==='/api/pptx/preflight'&&m==='POST'){
@@ -147,5 +155,22 @@ try{
  const restored=files[2].resource_id;assert.equal(files[3].resource_id,restored);
  await navigate('/resources');await click('main .lesson-row[data-record-id="'+restored+'"]');await until(()=>visible('.presentation-fallback button'),'restored PDF shortcut');
  assert.equal(await ev('document.querySelectorAll(".presentation-fallback button").length'),1);
+ // v5 真實瀏覽器匯出/還原：保留原始位元、歷史決策、新 ID；競爭時不得下載。
+ analysis=true;await navigate('/settings');await until(()=>visible('.backup-panel'),'v5 backup panel');
+ await ev('(()=>{window.__qaZip=null;HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith(".zip"))fetch(this.href).then(r=>r.arrayBuffer()).then(b=>window.__qaZip=Array.from(new Uint8Array(b)));};})()');
+ race=true;reviewReads=0;await click('.backup-panel .lesson-actions .primary');
+ await until(()=>ev('document.querySelector(".backup-panel [role=alert]")?.textContent.includes("資料已變更")'),'v5 race refused');assert.equal(await ev('window.__qaZip'),null);assert.equal(reviewReads,2);
+ race=false;await click('.backup-panel .lesson-actions .primary');await until(()=>ev('Array.isArray(window.__qaZip)'),'v5 download');
+ const v5=Uint8Array.from(await ev('window.__qaZip')),archive=await openZip(new Blob([v5])),manifest5=JSON.parse(new TextDecoder().decode(await archive.get('manifest.json').read()));
+ assert.equal(manifest5.version,5);assert.deepEqual(manifest5.topicReviews,decisions);assert.deepEqual(await archive.get('files/'+fid).read(),bytes);
+ const select5=()=>ev('(()=>{const p=document.querySelector(".backup-panel input[type=file]"),t=new DataTransfer();t.items.add(new File([new Uint8Array('+JSON.stringify([...v5])+')],"test-v5.zip",{type:"application/zip"}));p.files=t.files;p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ analysis=false;const before=mutations.length;await select5();await until(()=>ev('document.querySelector(".backup-panel [role=alert]")?.textContent.includes("尚未啟用")'),'v5 capability refused');assert.equal(mutations.length,before);
+ analysis=true;await select5();await until(()=>visible('.backup-panel .focus-card'),'v5 inspect');
+ assert.match(await ev('document.querySelector(".backup-panel .focus-card").textContent'),/教師確認 1 筆/);
+ await click('.backup-panel .focus-card .primary');await until(()=>visible('dialog.confirm-dialog[open]'),'v5 confirm');await click('dialog.confirm-dialog[open] .confirm-actions button:last-child');
+ await until(()=>decisions.length===2&&uploadCount===8&&createdCount===3,'v5 restore');await until(()=>ev('document.querySelector(".backup-panel").textContent.includes("已確認還原 7 項")'),'v5 completion');
+ assert.notEqual(decisions[1].resourceId,rid);assert.deepEqual(decisions[1].topics,decisions[0].topics);assert.equal(decisions[1].sourceKey,decisions[0].sourceKey);
+ assert.ok(files.slice(4).some(f=>f.resource_id===decisions[1].resourceId&&f.media_type===mime));
+ console.log('PPTX_V5_CLIENT_SMOKE passed: snapshot race refusal, capability refusal, exact original, new IDs, teacher decision restore');
  console.log('PPTX_CLIENT_SMOKE passed: disabled picker, enabled upload MIME normalization, original-only tile, read-only v4 export/blocked restore, enabled confirmed restore, byte roundtrip');
 }finally{ws?.close();chrome.kill();server.closeAllConnections();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

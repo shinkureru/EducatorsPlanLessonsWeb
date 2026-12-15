@@ -1519,8 +1519,9 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await cdp('Page.navigate',{url});await until(()=>visible('.analytics-counts'));
  const privatePanel='[data-private-pptx-analysis]';
  const textClick=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.getClientRects().length&&!b.disabled)`));await ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).find(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.getClientRects().length&&!b.disabled).click()`);};
- await textClick('PPTX');await until(()=>visible(privatePanel));await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('唯一原檔 1')"));
- await textClick('返回分類',privatePanel);
+ // 私人首頁直接顯示完整簡報統計，不需切換原分類；兩者同時存在。
+ await until(()=>visible(privatePanel));await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('唯一原檔 1')"));
+ assert.equal(await visible('.analytics-counts'),true);assert.equal(await visible('.category-stat'),true);
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
  const search='[data-library-search] input';
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);

@@ -1,3 +1,4 @@
+import {jsonBodyRequest} from './apiClient';
 import {lessonApi} from './lessonApi';
 import {TEXT_FIELDS,RESOURCE_FIELDS,PLANNER_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {PPTX_MEDIA_TYPE} from './lib/attachmentPolicy.mjs';
@@ -19,15 +20,17 @@ export {downloadBlob};
 export async function exportBackup(progress:Progress){
  const i=await workspaceApi.inventory();if(i.files.some(f=>f.state!=='ready'||!f.resource_id))throw Error('incomplete_attachments');
  const catalogue=await getCategories();
- const hasPptx=i.files.some(f=>f.media_type===PPTX_MEDIA_TYPE);
- if(hasPptx&&!(await attachmentCapabilities()).pptxDownload)throw Error('pptx_backup_disabled');
+ const hasPptx=i.files.some(f=>f.media_type===PPTX_MEDIA_TYPE),caps=await attachmentCapabilities();
+ if(hasPptx&&!caps.pptxDownload)throw Error('pptx_backup_disabled');
+ // 明確授權時保留教師決策，即使原附件已刪除；雙次讀取比對完整決策。
+ const reviews=caps.pptxAnalysis?await jsonBodyRequest<{topicReviews:unknown[]}>('/api/pptx-analysis/backup-reviews','GET'):null;
  const m:Backup={format:'lesson-studio',version:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
  // 進度總數及原始順序不變；逐筆檢查版本與 manifest 大小，才加入備份。
  const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length+1;
  function tick(){progress('備份 '+(++n)+' / '+count);}
  function track(x:unknown){total+=enc.encode(JSON.stringify(x)).length+2;if(total>MANIFEST_LIMIT)throw Error('manifest_limit');}
- track(m.categories);tick();
+ track(m.categories);if(reviews)track(reviews.topicReviews);tick();
  // 依序收集，不並行、不重試，避免改變原有版本快照及失敗順序。
  async function collect<T extends {revision:number}>(refs:{id:string;revision:number}[],target:T[],read:(id:string)=>Promise<T>){for(const x of refs){const item=await read(x.id);revision(x.revision,item.revision);track(item);target.push(item);tick();}}
  await collect(i.lessons,m.lessons,async id=>pickFields(await lessonApi.get(id),['id',...TEXT_FIELDS,'revision']));
@@ -39,8 +42,11 @@ export async function exportBackup(progress:Progress){
   const item={id:f.id,resource_id:f.resource_id!,filename:f.filename,media_type:f.media_type,size_bytes:f.size_bytes,state:f.state};m.files.push(item);track(item);parts.push({name:'files/'+f.id,blob});tick();
  }
  if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');
- const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m)],{type:'application/json'})},...parts]);
- const z=await openZip(blob);await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
+ const manifest=reviews?{...m,version:5,topicReviews:reviews.topicReviews}:m;
+ const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(manifest)],{type:'application/json'})},...parts]);
+ const z=await openZip(blob);
+ if(reviews){await (await import('./lib/reviewBackupValidation.mjs')).inspectReviewBackup(manifest,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await jsonBodyRequest('/api/pptx-analysis/backup-reviews','GET'))||JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');}
+ else await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
 // 匯入前嚴格解析 UTF-8、ZIP 及 manifest；v4 仍需明確上傳能力。

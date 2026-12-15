@@ -2,7 +2,7 @@
 import {read} from './resources.mjs';
 import {ID} from '../src/lib/documentValidation.mjs';
 import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
-import {runLocalPptxAnalysis,localPptxAnalysisStatus} from './pptx-analysis-lifecycle.mjs';
+import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from './pptx-analysis-lifecycle.mjs';
 import {refreshTopicEvidence,readStoredTopicSummary,saveTopicReview} from './pptx-topic-store.mjs';
 const q=(db,s,...args)=>db.prepare(s).bind(...args);
 const json=(v,status=200)=>Response.json(v,{status}),fail=(status,error)=>json({error},status);
@@ -10,6 +10,13 @@ export const analysisAllowed=(env,candidate)=>candidate===true&&env.PPTX_ANALYSI
 export async function handlePptxAnalysis(req,db,bucket,owner){
  const u=new URL(req.url),path=u.pathname,method=req.method;
  const schema=await q(db,'SELECT version FROM schema_meta WHERE version=8').first();if(!schema)return fail(503,'migration_required');
+ // 搜尋沿用同帳號 ready 原檔索引；分頁只回傳原素材與頁碼及文字，不暴露雜湊。
+ if(path==='/api/pptx-analysis/search'&&method==='GET'){
+  const query=u.searchParams.get('q')||'',offset=Number(u.searchParams.get('offset')??'0');
+  if(!Number.isSafeInteger(offset)||offset<0||offset>100000||offset%25!==0)return fail(400,'invalid_query');
+  let rows;try{rows=await searchLocalPptxAnalysis(db,owner,query,26,offset);}catch(e){if(e.message==='pptx_analysis_query')return fail(400,'invalid_query');throw e;}
+  return json({results:rows.slice(0,25).map(({attachment_id,resource_id,slide_number,text,notes})=>({attachmentId:attachment_id,resourceId:resource_id,page:slide_number,text,notes})),hasMore:rows.length>25});
+ }
  if(path==='/api/pptx-analysis/summary'&&method==='GET'){
   const result=await readStoredTopicSummary(db,owner);
   if(!result.complete)return json(result);

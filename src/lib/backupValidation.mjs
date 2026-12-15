@@ -1,9 +1,8 @@
 import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE,isActiveAttachmentType,validAttachmentName} from './attachmentPolicy.mjs';
-import {ID,PLANNER_KINDS as kinds,TEXT_LIMITS,RESOURCE_FIELDS,PLANNER_FIELDS,validRevision as revision,validText,validPayload,validResource,validEntry} from './documentValidation.mjs';
+import {exactKeys as keys,ID,PLANNER_KINDS as kinds,TEXT_LIMITS,RESOURCE_FIELDS,PLANNER_FIELDS,validRevision as revision,validText,validPayload,validResource,validEntry} from './documentValidation.mjs';
 import {detectType} from './attachmentSignature.mjs';
 import {validCategoryList,validCategoryUpdate,CATEGORY_LIMIT} from './categories.mjs';
 const fail=()=>{throw Error('invalid_backup_manifest');};
-const keys=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
 const textKeys=['id',...Object.keys(TEXT_LIMITS),'revision'];
 const resKeys=['id',...RESOURCE_FIELDS,'revision'];
 const planKeys=['id',...PLANNER_FIELDS,'revision'];

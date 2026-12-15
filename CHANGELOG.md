@@ -2,7 +2,11 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.43 候選（#119 備份/遷移/API及私有介面；未合併）
+## 0.10.44 候選（#119 整合備份、遷移與搜尋；未合併）
+- 延續 v5/v8 候選，先盤點正式備份與搜尋接線及生命週期；保持私人能力關閉，待實作與雙CI，不宣稱完成。
+
+## 0.10.43（#119 備份/遷移/API及私有介面；已發布）
+- 2026-12-15｜#125 0e3234b 同SHA雙CI Verify49437665965/job152178718701 17/17、205/205、audit0；PPTX49437665966/job152178718743 30/30。人工合併 main 8cbfb39，Verify49440312903/job152187766875 17/17、205/205；Pages49440312911/build152187767448/deploy152189001423 成功。三環境 initial99422/98989/99545、lazy106352/104195/109587、total205774/203184/209132 B，Staging lazy餘413 B。main Aurora max317/333/267ms，Pages max200/200/267ms。v0.10.43 已發布公開Demo；v0.10.42 歷史發布失敗保留。私人PPTX仍off，正式遷移與真人驗收未授權。
 - #119 v0.10.43 候選：v5教師確認備份 manifest 獨立決策（不含owner、索引或全文），先驗原v4全部原檔及關聯，再於新素材ID/owner回復決策、禁止覆寫、重建分析後才計入確認；歷史來源雜湊保留，正式ZIP仍v1–v4，未授權v5正式還原。v8候選SQL置於docs/spikes，實際本地D1演練，正式migrations維持v7。真實Worker認證路由新增分析摘要、素材/附件狀態、重試、分段證據與確認；必須同源、正確固定帳號header、owner、v8及明確候選授權，production handler硬性false，即使環境變數誤開也拒絕。首頁/素材庫private UI僅伺服器明確回傳pptxAnalysis才lazy載入，顯示狀態、失敗重試、原檔頁欄來源、確認/取消；公開Demo仍獨立合成、無私人API。新增SQLite/v8、local D1/R2 v5及真實認證API、browser mock驗收。待同SHA雙CI、三環境容量、Aurora及原功能回歸；正式備份UI與一致快照、正式migration/API授權、遠端/真人及A5仍未完成。
 
 ## 0.10.42（#119 A4；已合併、Pages發布受阻）

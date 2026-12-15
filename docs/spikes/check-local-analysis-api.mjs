@@ -32,9 +32,19 @@ try{
  const summary=await response.json();assert.equal(summary.materials,1);assert.equal(summary.uniqueOriginals,1);assert.deepEqual(summary.resourceIds,[rid]);
  assert.equal('suggestions' in summary,false);assert.equal(JSON.stringify(summary).includes('sourceSha256'),false);
  assert.equal((await read(call('b','enabled','pptx-analysis/summary'))).materials,0);
+ // 真實認證路由的全文搜尋：使用已擷取的中文內容驗證原 ID、隔離及分頁。
  const path='pptx-analysis/resources/'+rid;
  const detail=await read(call('a','enabled',path));assert.equal(detail.suggestion.resourceId,rid);
  const sources=detail.suggestion.topics.flatMap(t=>t.sources);assert.ok(sources.length);assert.ok(sources.every(s=>s.attachmentId===file.id&&s.filename===file.filename));
+ const search='pptx-analysis/search?q='+encodeURIComponent(sources[0].term);
+ const found=await read(call('a','enabled',search));assert.ok(found.results.length>0);assert.ok(found.results.length<=25);assert.ok(found.results.every(row=>row.resourceId===rid&&row.attachmentId===file.id&&Number.isInteger(row.page)&&typeof row.text==='string'&&typeof row.notes==='string'&&!('source_sha256' in row)));
+ assert.deepEqual(await read(call('b','enabled',search)),{results:[],hasMore:false});
+ await expect(call('a','enabled',search,'GET',undefined,{},'actual'),404);
+ await expect(call('a','enabled',search+'&offset=1'),400);
+ await expect(call('a','enabled','pptx-analysis/search?q='),400);
+ await expect(call('a','enabled',search,'GET',undefined,{'X-Lesson-Account':keys.b}),409);
+ assert.deepEqual(await read(call('a','enabled',search+'&offset=25')),{results:[],hasMore:false});
+ console.log('LOCAL_ANALYSIS_AUTH_SEARCH passed: literal Chinese source, exact IDs, pagination, owner and account isolation, hard-off production');
  await expect(call('b','enabled',path),404);
  const review={sourceKey:detail.suggestion.review.sourceKey,ruleVersion:detail.ruleVersion,revision:0,topics:['reading']};
  const put=(owner,value)=>call(owner,'enabled',path,'PUT',JSON.stringify(value),{'Content-Type':'application/json'});

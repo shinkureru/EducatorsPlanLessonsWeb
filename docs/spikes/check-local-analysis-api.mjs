@@ -61,6 +61,20 @@ try{
  await expect(call('a','enabled',backup,'GET',undefined,{},'actual'),404);
  await expect(call('a','enabled',backup,'GET',undefined,{'X-Lesson-Account':keys.b}),409);
  await expect(call('anonymous','enabled',backup),401);
+ // 還原使用新的目的 ID；本測試以不存在的來源 ID 模擬歷史備份，拒絕覆寫及跨帳號。
+ const historical={...decisions.topicReviews[0],resourceId:'00000000-0000-4000-8000-000000000099'};
+ const restore=(owner,value,opts={},variant='candidate')=>call(owner,'enabled',backup,'POST',JSON.stringify(value),{'Content-Type':'application/json',...opts},variant);
+ const target={decision:historical,resourceId:rid};
+ await expect(restore('b',target),404);
+ await expect(restore('a',target,{Origin:'https://wrong.example'}),403);
+ await expect(restore('a',target,{},'actual'),404);
+ await expect(restore('a',target),409);
+ await expect(restore('a',{decision:decisions.topicReviews[0],resourceId:rid}),400);
+ await expect(fetch(base+'/qa/a/review-cleanup/'+rid,{method:'DELETE'}),200);
+ assert.deepEqual(await read(restore('a',target)),{restored:1});
+ assert.deepEqual(await read(call('a','enabled',backup)),decisions);
+ await expect(restore('a',target),409);
+ console.log('LOCAL_AUTH_REVIEW_RESTORE passed: new identity, no overwrite, owner/CSRF isolation, exact historical decision');
  console.log('LOCAL_AUTH_REVIEW_EXPORT passed: exact teacher decisions, no owner or derived text, account isolation, production hard-off');
  console.log('LOCAL_ANALYSIS_AUTH_API passed: hard-off production, capability modes, auth/account/CSRF, source failure/retry, private summary, owner isolation, review CAS');
 }finally{

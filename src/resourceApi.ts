@@ -31,11 +31,11 @@ const max=ATTACHMENT_LIMITS.fileBytes;
 function request<T>(path:string,method='GET',body?:BodyInit,headers?:Record<string,string>,signal?:AbortSignal):Promise<T>{return jsonRequest<T>('/api/'+path,method,body,headers,45000,signal);}
 
 const j=<T>(p:string,m:string,b:unknown)=>jsonBodyRequest<T>('/api/resources'+p,m,b,45000);
-export type AttachmentCapabilities={pptxUpload:boolean;pptxDownload:boolean};
+export type AttachmentCapabilities={pptxUpload:boolean;pptxDownload:boolean;pptxAnalysis?:boolean};
 // 以伺服器回傳能力控制原檔上傳與下載；未確認時不開放。
 export async function attachmentCapabilities():Promise<AttachmentCapabilities>{
  if(import.meta.env.DEV||import.meta.env.MODE==='demo')return {pptxUpload:false,pptxDownload:false};
- try{const c=await request<AttachmentCapabilities>('attachment-capabilities');return {pptxUpload:c.pptxUpload===true&&c.pptxDownload===true,pptxDownload:c.pptxDownload===true};}
+ try{const c=await request<AttachmentCapabilities>('attachment-capabilities');return {pptxUpload:c.pptxUpload===true&&c.pptxDownload===true,pptxDownload:c.pptxDownload===true,pptxAnalysis:c.pptxAnalysis===true};}
  catch(e){if(e instanceof ApiError&&e.status===404)return {pptxUpload:false,pptxDownload:false};throw e;}
 }
 // 備份使用原始位元組預檢；不表示已授權私人簡報渲染。

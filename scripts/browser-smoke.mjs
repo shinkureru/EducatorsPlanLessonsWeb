@@ -11,6 +11,8 @@ import {join,resolve,extname} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const staging=process.argv.includes('--staging'),demo=process.argv.includes('--demo'),prefix=demo?'/EducatorsPlanLessonsWeb':'';
 const root=resolve(demo?'dist-demo':'dist'),requests=[],historyScopes=[];let account='a'.repeat(64),fault=0,listFault=false,categoryNames=[];const writes=[];let heldSearch='';const heldSearchStarts=[],cancelledSearches=[];
+let analysisMock=false,analysisState='unanalysed',analysisAttempts=0,analysisConfirmed=false,analysisEvidence=false;
+const analysisFile='00000000-0000-4000-8000-000000000889';
 let analyticsFault=false;const categoryQueries=[],courseQueries=[],presentationQueries=[];
 const libraryQueries=[],libraryId='00000000-0000-4000-8000-000000000888';
 let holdCategories=false,categoryFault=false,heldCategoryStarts=0,cancelledCategories=0;
@@ -28,6 +30,21 @@ const server=createServer((req,res)=>{
  if(path.startsWith('/api/')){
   if(path!=='/api/session'&&req.headers['x-lesson-account']!==account){res.writeHead(409,{'Content-Type':'application/json','X-Lesson-Account-Changed':'1'});return res.end(JSON.stringify({error:'account_changed'}));}
   if(!['GET','HEAD'].includes(req.method)){writes.push({path,method:req.method,account});if(fault){res.writeHead(fault,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:fault===401?'authentication_required':'storage_unavailable'}));}}
+  if(analysisMock){
+   const files=[{id:analysisFile,filename:'測試原檔.pptx',state:analysisState,attempts:analysisAttempts}];
+   const respond=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(value));};
+   if(path==='/api/attachment-capabilities')return respond({pptxUpload:true,pptxDownload:true,pptxAnalysis:true});
+   if(path==='/api/pptx-analysis/summary')return respond({complete:true,materials:1,uniqueOriginals:1,confirmedMaterials:Number(analysisConfirmed),states:{ready:Number(analysisState==='ready'),failed:Number(analysisState==='failed'),unanalysed:Number(analysisState==='unanalysed'),running:0},topics:[{id:'reading',label:'閱讀理解',materialCount:1,confirmedMaterialCount:Number(analysisConfirmed)}]});
+   if(path==='/api/pptx-analysis/files/'+analysisFile&&req.method==='POST'){
+    analysisAttempts++;analysisState=analysisAttempts===1?'failed':'ready';return respond(analysisAttempts===1?{error:'source_unavailable'}:{status:'ready'},analysisAttempts===1?503:200);
+   }
+   if(path==='/api/pptx-analysis/refresh'&&req.method==='POST'){analysisEvidence=true;return respond({saved:1,remaining:0});}
+   if(path==='/api/pptx-analysis/resources/'+libraryId){
+    if(req.method==='PUT'){analysisConfirmed=true;return respond({status:'saved',revision:1});}
+    if(analysisState==='ready'&&!analysisEvidence)return respond({complete:false,remaining:1,files});
+    return respond({complete:true,files,ruleVersion:'zh-teaching-topics-v1',topics:[{id:'reading',label:'閱讀理解',materialCount:1,confirmedMaterialCount:Number(analysisConfirmed)},{id:'writing',label:'寫作表達',materialCount:0,confirmedMaterialCount:0}],suggestion:analysisEvidence?{review:{state:analysisConfirmed?'confirmed':'pending',topics:analysisConfirmed?['reading']:[],sourceKey:'a'.repeat(64),revision:Number(analysisConfirmed)},topics:[{id:'reading',label:'閱讀理解',sources:[{attachmentId:analysisFile,filename:'測試原檔.pptx',page:2,field:'text',term:'閱讀'}]}]}:null});
+   }
+  }
   if(staging&&path==='/api/attachment-capabilities'){
    res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({pptxUpload:probeMode==='enabled',pptxDownload:probeMode!=='off'}));
   }
@@ -63,9 +80,9 @@ const server=createServer((req,res)=>{
    const items=kind==='material'?(page===2?[{id:libraryId,kind:'material',title_md:'第二頁原始簡報',category_md:'測試',tags_md:'簡報',favorite,revision:7}]:Array.from({length:30},(_,i)=>({id:'00000000-0000-4000-8000-000000000'+String(900+i),kind:'material',title_md:'第一頁素材 '+i,category_md:'測試',tags_md:'',favorite,revision:1}))):[];
    res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({items,hasMore:kind==='material'&&page===1}));
   }
-  if(req.method==='GET'&&path==='/api/resources/'+libraryId){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({resource:{id:libraryId,kind:'material',title_md:'第二頁原始簡報',body_md:'原始正文',category_md:'測試',tags_md:'簡報',favorite:0,lesson_id:null,url:'',revision:7},files:[]}));}
+  if(req.method==='GET'&&path==='/api/resources/'+libraryId){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({resource:{id:libraryId,kind:'material',title_md:'第二頁原始簡報',body_md:'原始正文',category_md:'測試',tags_md:'簡報',favorite:0,lesson_id:null,url:'',revision:7},files:analysisMock?[{id:analysisFile,filename:'測試原檔.pptx',media_type:'application/vnd.openxmlformats-officedocument.presentationml.presentation',size_bytes:100,state:'ready'}]:[]}));}
   const range=courseRange();
-  const data=path==='/api/analytics'?{dayBasis:'Asia/Taipei',asOf:range.from,groups:[],days:[],topics:[],registeredCategories:['未準備分類'],coverage:{...range,total:0,linked:0,missingMaterial:0,missingWorksheet:0}}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
+  const data=path==='/api/analytics'?{...(analysisMock?{pptxAnalysis:true}:{}),dayBasis:'Asia/Taipei',asOf:range.from,groups:[],days:[],topics:[],registeredCategories:['未準備分類'],coverage:{...range,total:0,linked:0,missingMaterial:0,missingWorksheet:0}}:path==='/api/session'?{authenticated:true,version:packageInfo.version,accountKey:account}:path==='/api/categories'?{names:categoryNames,revision:0}:path==='/api/notes/history'?{items:[],hasMore:false}:path.startsWith('/api/notes/')?{note:{body_md:'',revision:0}}:path==='/api/inventory'?{lessons:[],resources:[],planner:[],files:[],notes:[],history:[]}:{items:[],hasMore:false};
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});if(path==='/api/notes/history')return setTimeout(()=>res.end(JSON.stringify(data)),250);return res.end(JSON.stringify(data));
  }
  const file=path.startsWith('/assets/')||path==='/theme-init.js'?resolve(root,'.'+path):join(root,'index.html');
@@ -1493,6 +1510,27 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  console.log('RELEASE_RECOVERY passed: 503 single write, 401 draft preservation, reconnect, offline protection, account switch write blocked');
  await click('dialog.edit-dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await overflow();
  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
+ // Explicitly enable a mock capability on a new document only after default-off regression.
+ assert.equal(requests.some(p=>p.startsWith('/api/pptx-analysis/')),false);
+ analysisMock=true;account='a'.repeat(64);
+ await cdp('Page.navigate',{url});await until(()=>visible('.analytics-counts'));
+ const privatePanel='[data-private-pptx-analysis]';
+ const textClick=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.getClientRects().length&&!b.disabled)`));await ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).find(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.getClientRects().length&&!b.disabled).click()`);};
+ await textClick('PPTX');await until(()=>visible(privatePanel));await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('唯一原檔 1')"));
+ await textClick('返回分類',privatePanel);
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
+ const search='[data-library-search] input';
+ await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ await click('[data-library-search] button[type=submit]');await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
+ // Use existing exact second-page library fixture via UI rather than bypassing source navigation.
+ await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));await click('[data-library-source=material] [data-record-id="'+libraryId+'"]');
+ await until(()=>visible(privatePanel));await textClick('分析原檔',privatePanel);
+ await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('失敗（1/3）')"));await textClick('重試分析',privatePanel);
+ await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已分析（2/3）')"));await textClick('建立分類證據',privatePanel);
+ await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('測試原檔.pptx 第2頁')"));await textClick('確認分類',privatePanel);
+ await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已確認')"));
+ for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+ console.log('PRIVATE_PPTX_ANALYSIS_UI passed: explicit mock capability, live summary, exact source, failed retry, evidence, teacher confirmation, five widths');
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }
 }finally{releaseLibrary();releaseEntries();releaseFonts();ws?.close();chrome.kill();await new Promise(r=>server.close(r));await wait(300);try{rmSync(profile,{recursive:true,force:true});}catch{}}

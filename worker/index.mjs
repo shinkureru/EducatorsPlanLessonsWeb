@@ -7,6 +7,7 @@ import {handleResources,handleFiles,read} from './resources.mjs';
 import {handleLessons} from './lessons.mjs';
 import {pptxCapabilities,validateOriginalPptx} from './pptx-admission.mjs';
 import {PPTX_MEDIA_TYPE,ATTACHMENT_LIMITS} from '../src/lib/attachmentPolicy.mjs';
+import {analysisAllowed,handlePptxAnalysis} from './pptx-analysis-api.mjs';
 import {authenticate,config,sameOriginMutation} from './auth.mjs';
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';";
 // 統一套用 CSP、安全標頭與私人快取策略；不允許跨來源讀取。
@@ -27,7 +28,7 @@ const fail=(status,error)=>json({error},status);
 // 將發行者、AUD 與 owner 雜湊成分頁帳號識別；不傳回原始身份資料。
 async function accountKey(identity,cfg){const bytes=new TextEncoder().encode(JSON.stringify([cfg.issuer,cfg.audience,identity.owner]));return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 // 先驗證設定、來源與身份，才進入 API 或靜態資產；測試可注入合成身份驗證器。
-export function createHandler(auth=authenticate){
+export function createHandler(auth=authenticate,{analysisCandidate=false}={}){
  return async function handle(request,env){
   const cfg=config(env);
   if(!cfg)return fail(503,'configuration_required');
@@ -43,10 +44,17 @@ export function createHandler(auth=authenticate){
    if(expected!==null&&(!/^[a-f0-9]{64}$/.test(expected)||expected!==await accountKey(identity,cfg))){
     return secure(Response.json({error:'account_changed'},{status:409,headers:{'X-Lesson-Account-Changed':'1'}}));
    }
-   const pptx=pptxCapabilities(env);
+   const pptx=pptxCapabilities(env),analysis=analysisAllowed(env,analysisCandidate);
+   if(path.startsWith('/api/pptx-analysis/')){
+    if(!analysis)return fail(404,'not_found');
+    // New private endpoints require the fixed account header, even for older clients.
+    if(expected===null)return fail(409,'account_required');
+    if(!env.DB||!env.FILES)return fail(503,'storage_not_configured');
+    try{return secure(await handlePptxAnalysis(request,env.DB,env.FILES,identity.owner));}catch{return fail(503,'storage_unavailable');}
+   }
    if(path==='/api/attachment-capabilities'){
     if(request.method!=='GET')return fail(405,'method_not_allowed');
-    return json(pptx);
+    return json(analysis?{...pptx,pptxAnalysis:true}:pptx);
    }
    if(path==='/api/pptx/preflight'){
     if(request.method!=='POST')return fail(405,'method_not_allowed');
@@ -59,7 +67,7 @@ export function createHandler(auth=authenticate){
    }
    if(path==='/api/analytics'){
     if(!env.DB)return fail(503,'storage_not_configured');
-    try{return secure(await handleAnalytics(request,env.DB,identity.owner));}catch{return fail(503,'storage_unavailable');}
+    try{const response=await handleAnalytics(request,env.DB,identity.owner);return analysis&&response.ok?json({...await response.json(),pptxAnalysis:true}):secure(response);}catch{return fail(503,'storage_unavailable');}
    }
    if(path==='/api/categories'){
     if(!env.DB)return fail(503,'storage_not_configured');

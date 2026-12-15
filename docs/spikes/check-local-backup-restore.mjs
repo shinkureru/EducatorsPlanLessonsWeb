@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {makeZip,openZip} from '../../src/lib/zip.mjs';
 import {assertBackupRestoreEnabled,validateBackup} from '../../src/lib/backupValidation.mjs';
+import {inspectReviewBackup} from '../../worker/pptx-review-backup.mjs';
+import {validateOriginalPptx} from '../../worker/pptx-admission.mjs';
 import {inspectPptxBackupCandidate} from '../../worker/pptx-backup-candidate.mjs';
 import {PPTX_MEDIA_TYPE} from '../../src/lib/attachmentPolicy.mjs';
 const origin='http://127.0.0.1:8800',rid='00000000-0000-4000-8000-000000000001';
@@ -71,6 +73,24 @@ const brokenZip=await make(broken,parts.map((p,i)=>i?p:{...p,blob:new Blob([bad]
 await assert.rejects(inspectPptxBackupCandidate(broken,brokenZip),/pptx_workbook_active_element/);
 await assert.rejects(inspectPptxBackupCandidate({...m,files:m.files.map(f=>({...f,resource_id:crypto.randomUUID()}))},z));
 assert.equal(await snapshot(),before);assert.deepEqual(await counts(),beforeAnalysis);
+// v5 adds only independent teacher decisions; validate archive before creating any destination IDs.
+const stored=async owner=>(await (await expect(call('/qa/'+owner+'/analysis/stored'),200)).json());
+const refresh=owner=>expect(call('/qa/'+owner+'/analysis/stored','POST'),200);
+const key=analysisHashes.slice().sort().join(',');
+await refresh('a');
+await expect(call('/qa/a/analysis/stored/'+rid,'PUT',JSON.stringify({sourceKey:key,revision:0,topics:['reading'],ruleVersion:'zh-teaching-topics-v1'}),json),200);
+const decisions=await (await expect(call('/qa/a/review-backup'),200)).json();
+assert.equal(decisions.length,1);assert.equal(decisions[0].sourceKey,key);assert.deepEqual(decisions[0].topics,['reading']);
+assert.deepEqual(await (await expect(call('/qa/b/review-backup'),200)).json(),[]);
+const m5={...m,version:5,topicReviews:decisions};
+const v5=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m5)])},...parts]);
+const zip5=await openZip(v5);
+assert.equal((await inspectReviewBackup(m5,zip5,validateOriginalPptx)).restoreAllowed,false);
+assert.throws(()=>assertBackupRestoreEnabled(m5,true));
+await assert.rejects(inspectReviewBackup({...m5,topicReviews:[{...decisions[0],owner:'a'}]},zip5,validateOriginalPptx));
+await assert.rejects(inspectReviewBackup({...m5,topicReviews:[{...decisions[0],resourceId:crypto.randomUUID()}]},zip5,validateOriginalPptx));
+await assert.rejects(inspectReviewBackup({...m5,topicReviews:[decisions[0],decisions[0]]},zip5,validateOriginalPptx));
+assert.equal(await snapshot(),before);
 const targetId=crypto.randomUUID();
 const {revision:_,...create}=m.resources[0];
 await expect(resource('b',null,'POST',{...create,id:targetId}),201);
@@ -89,6 +109,17 @@ try{
   assert.equal(rebuilt.sourceSha256,sha(original));assert.equal(rebuilt.attempts,1);
   await expect(analysis('a','status',result.id,'GET'),404);
  }
+ // Only new destination owner and resource ID; no source owner in archive.
+ await expect(call('/qa/a/review-restore/'+targetId,'POST',v5),500);
+ await expect(call('/qa/b/review-restore/'+targetId,'POST',v5),200);
+ await expect(call('/qa/b/review-restore/'+targetId,'POST',v5),500);
+ await refresh('b');
+ const restoredSummary=await stored('b');
+ assert.equal(restoredSummary.confirmedMaterials,1);
+ assert.deepEqual(restoredSummary.suggestions[0].review.topics,['reading']);
+ assert.equal(restoredSummary.suggestions[0].review.revision,1);
+ assert.equal(restoredSummary.suggestions[0].review.sourceKey,key);
+ console.log('LOCAL_REVIEW_BACKUP_V5 passed: strict manifest, independent decisions, new resource and owner, no overwrite, confirmed only after analysis rebuilt');
  const target=await (await expect(resource('b',targetId),200)).json();
  assert.equal(target.resource.title_md,title_md);assert.equal(target.resource.body_md,body_md);assert.equal(target.files.length,2);
  assert.deepEqual(target.files.map(f=>f.id).sort(),restored.map(f=>f.id).sort());
@@ -105,6 +136,7 @@ try{
  for(const f of restored)await expect(attachment('b',f.id,'DELETE'),200);
  await expect(resource('b',targetId,'DELETE',{revision:1}),200);
  for(const f of src)await expect(attachment('a',f.id,'DELETE'),200);
+ await expect(call('/qa/a/review-cleanup/'+rid,'DELETE'),200);
 }
 const final=await state();assert.equal(final.objects,0);assert.equal(final.rows.length,499);assert.ok(final.rows.every(r=>r.owner_id==='quota'));
 assert.deepEqual(await counts(),{analysis:0,jobs:0});

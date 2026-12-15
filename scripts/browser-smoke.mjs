@@ -1540,7 +1540,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已確認')"));
  for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  // 另外從全文命中列點擊，保留前段原素材第二頁導流與確認驗收。
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
+ await size(390,844);await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await click('[data-library-search] button[type=submit]');await until(()=>visible('[data-library-source=pptx] [data-record-id="'+libraryId+'"]'));
  await click('[data-library-source=pptx] [data-record-id="'+libraryId+'"]');

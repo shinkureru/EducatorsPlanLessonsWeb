@@ -15,6 +15,8 @@ export default function PrivatePptxAnalysis({resourceId,onClose}:{resourceId?:st
  const [data,setData]=useState<Data>(),[status,setStatus]=useState(''),[tick,setTick]=useState(0),[choice,setChoice]=useState<string[]>([]);
  const lock=useRef(false),ready=useSyncExternalStore(subscribeConnection,getConnection).kind==='ready',path=resourceId?'resources/'+resourceId:'summary';
  const reload=()=>setTick(n=>n+1),error=status==='error';
+ // 分析執行期間顯示實際進行狀態；回到頁面重新讀取伺服器結果，不自動重送寫入。
+ useEffect(()=>{if(!ready)return;const update=()=>{if(!document.hidden&&!lock.current)reload();};document.addEventListener('visibilitychange',update);return()=>document.removeEventListener('visibilitychange',update);},[ready]);
  useEffect(()=>{setData(undefined);if(!ready)return;const ac=new AbortController();void request<Data>(path,undefined,ac.signal).then(v=>{if(!ac.signal.aborted){setData(v);setChoice(initial(v.suggestion));}},()=>{if(!ac.signal.aborted)setStatus('error');});return()=>ac.abort();},[path,tick,ready]);
  async function act(p:string,body?:unknown){if(lock.current||!ready)return;lock.current=true;setStatus('busy');try{await request(p,body);setStatus('');}catch{setStatus('error');}finally{lock.current=false;reload();}}
  const button=(label:string,fn:()=>void,disabled=false,pressed?:boolean)=><button key={label} type="button" className="secondary" style={{minHeight:44,minWidth:44,borderColor:pressed?'var(--accent)':undefined}} disabled={status==='busy'||disabled} aria-pressed={pressed} onClick={fn}>{label}</button>;
@@ -22,7 +24,7 @@ export default function PrivatePptxAnalysis({resourceId,onClose}:{resourceId?:st
  if(!ready)return null;
  return <section className="glass-section analytics-panel" data-private-pptx-analysis="">
  <h2>簡報主題分析 {onClose&&button('返回分類',onClose)}</h2>
- {error&&<p role="alert">未確認，請更新狀態。</p>}
+ {error&&<p role="alert">未確認，請更新狀態。</p>}{status==='busy'&&<p role="status">處理中，請勿重複操作。</p>}
  {button('更新狀態',()=>{setStatus('');reload()})}
  {!data&&!error&&<p role="status">讀取中…</p>}
  {data?.files?.map(f=><p key={f.id}>{f.filename} · {states[f.state]}（{f.attempts}/3） {(f.state==='failed'||f.state==='unanalysed')&&f.attempts<3&&button(f.attempts?'重試分析':'分析原檔',()=>void act('files/'+f.id))}</p>)}

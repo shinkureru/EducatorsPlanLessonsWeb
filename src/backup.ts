@@ -49,8 +49,8 @@ export async function exportBackup(progress:Progress){
  await unchanged();
  const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m)],{type:'application/json'})},...parts]);
  const z=await openZip(blob);
- if(reviews){await inspectReviewBackup(m,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');await unchanged();}
- else await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
+ await validateVersion(m,z);
+ if(reviews){if(JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');await unchanged();}
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
 // 匯入前嚴格解析 UTF-8、ZIP 及 manifest；v4 仍需明確上傳能力。
@@ -64,10 +64,13 @@ async function verifyRestore(m:Backup,zip:Awaited<ReturnType<typeof openZip>>){
  if(m.version===5||m.version===4){
   const caps=await attachmentCapabilities();
   if(!caps.pptxUpload||m.version===5&&!caps.pptxAnalysis)throw Error('pptx_restore_disabled');
-  if(m.version===5){await inspectReviewBackup(m,zip,verifyPptxForBackup);return;}
  }
- assertBackupRestoreEnabled(m,m.version===4);
- await validateBackup(m,zip,m.version===4?verifyPptxForBackup:null);
+ if(m.version!==5)assertBackupRestoreEnabled(m,m.version===4);
+ await validateVersion(m,zip);
+}
+// 匯出與還原共用版本驗證，還原前仍須獨立確認授權。
+function validateVersion(m:Backup,zip:Awaited<ReturnType<typeof openZip>>){
+ return m.version===5?inspectReviewBackup(m,zip,verifyPptxForBackup):validateBackup(m,zip,m.version===4?verifyPptxForBackup:null);
 }
 export type Checked=Awaited<ReturnType<typeof inspectBackup>>;
 export async function restoreBackup(checked:Checked,progress:Progress,completed:(s:string)=>void){

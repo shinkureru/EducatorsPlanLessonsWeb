@@ -58,7 +58,7 @@ export function checkCapacity(m,i){
 
 // 僅匯入分類選項，不匯入來源帳號或版本；保留目標分類順序。
 export function planCategoryRestore(m,current){
- if(![3,4].includes(m.version))return null;
+ if(![3,4,5].includes(m.version))return null;
  if(!validCategoryList(m.categories)||!validCategoryUpdate(current))fail();
  const names=[...new Set([...current.names,...m.categories])];
  if(names.length>CATEGORY_LIMIT)throw Error('restore_category_quota');

@@ -1529,11 +1529,10 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>visible('[data-library-source=pptx] [data-record-id="'+libraryId+'"]'));
  await click('[data-library-source=pptx] [aria-label=下一頁]');
  await until(()=>ev("document.querySelector('[data-library-source=pptx] .row-title')?.textContent==='第 2 頁'"));
- await click('[data-library-source=pptx] [data-record-id="'+libraryId+'"]');
+ // 原本第二頁素材導流驗收仍保留，不以新增全文搜尋取代。
+ await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));await click('[data-library-source=material] [data-record-id="'+libraryId+'"]');
  await until(()=>visible(privatePanel));
- console.log('PRIVATE_PPTX_SEARCH_UI passed: explicit capability, second-page hit, original resource');
- // Use existing exact second-page library fixture via UI rather than bypassing source navigation.
- // 原素材分頁控制在前段已確認；本次直接沿用全文結果開啟的原教材。
+ console.log('PRIVATE_PPTX_SEARCH_UI passed: explicit capability, second-page hit, exact original ID; original material navigation retained');
  await until(()=>visible(privatePanel));await textClick('分析原檔',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('失敗（1/3）')"));await textClick('重試分析',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已分析（2/3）')"));await textClick('建立分類證據',privatePanel);

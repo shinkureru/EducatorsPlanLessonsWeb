@@ -34,6 +34,9 @@ const server=createServer((req,res)=>{
    const files=[{id:analysisFile,filename:'測試原檔.pptx',state:analysisState,attempts:analysisAttempts}];
    const respond=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(value));};
    if(path==='/api/attachment-capabilities')return respond({pptxUpload:true,pptxDownload:true,pptxAnalysis:true});
+   if(path==='/api/pptx-analysis/search'){
+    const offset=parsed.searchParams.get('offset');return respond({results:[{attachmentId:analysisFile,resourceId:libraryId,page:offset==='25'?2:1,text:'IA3跨庫測試 閱讀',notes:'備忘稿'}],hasMore:offset==='0'});
+   }
    if(path==='/api/pptx-analysis/summary')return respond({complete:true,materials:1,uniqueOriginals:1,confirmedMaterials:Number(analysisConfirmed),states:{ready:Number(analysisState==='ready'),failed:Number(analysisState==='failed'),unanalysed:Number(analysisState==='unanalysed'),running:0},topics:[{id:'reading',label:'閱讀理解',materialCount:1,confirmedMaterialCount:Number(analysisConfirmed)}]});
    if(path==='/api/pptx-analysis/files/'+analysisFile&&req.method==='POST'){
     analysisAttempts++;analysisState=analysisAttempts===1?'failed':'ready';return respond(analysisAttempts===1?{error:'source_unavailable'}:{status:'ready'},analysisAttempts===1?503:200);
@@ -1522,8 +1525,15 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  const search='[data-library-search] input';
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await click('[data-library-search] button[type=submit]');await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
+ // 私人全文分頁及原教材導流，原素材搜尋仍獨立分頁。
+ await until(()=>visible('[data-library-source=pptx] [data-record-id="'+libraryId+'"]'));
+ await click('[data-library-source=pptx] [aria-label=下一頁]');
+ await until(()=>ev("document.querySelector('[data-library-source=pptx] .row-title')?.textContent==='第 2 頁'"));
+ await click('[data-library-source=pptx] [data-record-id="'+libraryId+'"]');
+ await until(()=>visible(privatePanel));
+ console.log('PRIVATE_PPTX_SEARCH_UI passed: explicit capability, second-page hit, original resource');
  // Use existing exact second-page library fixture via UI rather than bypassing source navigation.
- await click('[data-library-source=material] [aria-label=下一頁]');await until(()=>visible('[data-library-source=material] [data-record-id="'+libraryId+'"]'));await click('[data-library-source=material] [data-record-id="'+libraryId+'"]');
+ // 原素材分頁控制在前段已確認；本次直接沿用全文結果開啟的原教材。
  await until(()=>visible(privatePanel));await textClick('分析原檔',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('失敗（1/3）')"));await textClick('重試分析',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已分析（2/3）')"));await textClick('建立分類證據',privatePanel);

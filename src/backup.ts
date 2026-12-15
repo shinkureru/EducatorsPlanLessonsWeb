@@ -28,7 +28,8 @@ export async function exportBackup(progress:Progress){
  const reviews=caps.pptxAnalysis?await readReviews():null;
  // 兩次快照比對共用同一契約，保留 ZIP 建立及預檢前後的競爭檢查。
  const unchanged=async()=>{if(JSON.stringify(i)!==JSON.stringify(await workspaceApi.inventory())||JSON.stringify(catalogue)!==JSON.stringify(await getCategories()))throw Error('workspace_changed');};
- const m:Backup={format:'lesson-studio',version:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
+ const m:Backup={format:'lesson-studio',version:reviews?5:hasPptx?4:3,createdAt:new Date().toISOString(),lessons:[],resources:[],planner:[],files:[],notes:[],history:[],categories:catalogue.names};
+ if(reviews)m.topicReviews=reviews.topicReviews as Backup['topicReviews'];
  const parts:{name:string;blob:Blob}[]=[];let total=0,n=0;
  // 進度總數及原始順序不變；逐筆檢查版本與 manifest 大小，才加入備份。
  const count=i.lessons.length+i.resources.length+i.planner.length+i.history.length+i.files.length+1;
@@ -46,10 +47,9 @@ export async function exportBackup(progress:Progress){
   const item={id:f.id,resource_id:f.resource_id!,filename:f.filename,media_type:f.media_type,size_bytes:f.size_bytes,state:f.state};m.files.push(item);track(item);parts.push({name:'files/'+f.id,blob});tick();
  }
  await unchanged();
- const manifest=reviews?{...m,version:5,topicReviews:reviews.topicReviews}:m;
- const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(manifest)],{type:'application/json'})},...parts]);
+ const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m)],{type:'application/json'})},...parts]);
  const z=await openZip(blob);
- if(reviews){await inspectReviewBackup(manifest,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');await unchanged();}
+ if(reviews){await inspectReviewBackup(m,z,verifyPptxForBackup);if(JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');await unchanged();}
  else await validateBackup(m,z,hasPptx?verifyPptxForBackup:null);
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
@@ -73,7 +73,7 @@ export type Checked=Awaited<ReturnType<typeof inspectBackup>>;
 export async function restoreBackup(checked:Checked,progress:Progress,completed:(s:string)=>void){
  const {manifest:m,zip}=checked;await verifyRestore(m,zip);
  const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
- const categoryUpdate=m.version>=3?planCategoryRestore(m.version===5?{...m,version:4}:m,await getCategories()):null;
+ const categoryUpdate=m.version>=3?planCategoryRestore(m,await getCategories()):null;
  const lessonIds=new Map<string,string>(),resourceIds=new Map<string,string>();
  for(const l of m.lessons)lessonIds.set(l.id.toLowerCase(),crypto.randomUUID());
  for(const r of m.resources)resourceIds.set(r.id.toLowerCase(),crypto.randomUUID());

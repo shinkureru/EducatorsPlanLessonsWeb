@@ -1539,6 +1539,13 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('測試原檔.pptx 第2頁')"));await textClick('確認分類',privatePanel);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已確認')"));
  for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){await size(w,h);await overflow();}
+ // 另外從全文命中列點擊，保留前段原素材第二頁導流與確認驗收。
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
+ await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ await click('[data-library-search] button[type=submit]');await until(()=>visible('[data-library-source=pptx] [data-record-id="'+libraryId+'"]'));
+ await click('[data-library-source=pptx] [data-record-id="'+libraryId+'"]');
+ await until(()=>ev("document.querySelector('[data-private-pptx-analysis]')?.textContent.includes('已確認')"));
+ console.log('PRIVATE_PPTX_SEARCH_NAV passed: clicked exact original and retained teacher review');
  console.log('PRIVATE_PPTX_ANALYSIS_UI passed: explicit mock capability, live summary, exact source, failed retry, evidence, teacher confirmation, five widths');
  assert.deepEqual(nativeDialogs,[],'no native application dialogs');console.log('LESSON_BROWSER_SMOKE passed: mobile note, lazy requests, draft retention, 320/390/768/1440 overflow, calendar, dark theme');
  }

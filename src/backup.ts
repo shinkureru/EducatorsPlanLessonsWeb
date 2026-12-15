@@ -1,4 +1,4 @@
-import {jsonRequest} from './apiClient';
+import {jsonRequest,jsonBodyRequest} from './apiClient';
 import {lessonApi} from './lessonApi';
 import {TEXT_FIELDS,RESOURCE_FIELDS,PLANNER_FIELDS,pickFields} from './lib/documentFields.mjs';
 import {PPTX_MEDIA_TYPE} from './lib/attachmentPolicy.mjs';
@@ -53,23 +53,28 @@ export async function exportBackup(progress:Progress){
 export async function inspectBackup(file:File,progress:Progress){
  progress('驗證 ZIP、資料及附件…');const zip=await openZip(file);const e=zip.get('manifest.json');if(!e)throw Error('missing_manifest');
  const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await e.read())) as Backup;
- if(m.version===4&&!(await attachmentCapabilities()).pptxUpload)throw Error('pptx_restore_disabled');
- await validateBackup(m,zip,m.version===4?verifyPptxForBackup:null);return {manifest:m,zip};
+ await verifyRestore(m,zip);return {manifest:m,zip};
+}
+// v5 與 v4 均在選檔及開始寫入前重新確認能力及完整原檔；舊版沿用原驗證。
+async function verifyRestore(m:Backup,zip:Awaited<ReturnType<typeof openZip>>){
+ if(m.version===5||m.version===4){
+  const caps=await attachmentCapabilities();
+  if(!caps.pptxUpload||m.version===5&&!caps.pptxAnalysis)throw Error('pptx_restore_disabled');
+  if(m.version===5){await (await import('./lib/reviewBackupValidation.mjs')).inspectReviewBackup(m,zip,verifyPptxForBackup);return;}
+ }
+ assertBackupRestoreEnabled(m,m.version===4);
+ await validateBackup(m,zip,m.version===4?verifyPptxForBackup:null);
 }
 export type Checked=Awaited<ReturnType<typeof inspectBackup>>;
 export async function restoreBackup(checked:Checked,progress:Progress,completed:(s:string)=>void){
- const {manifest:m,zip}=checked;const allow=m.version===4&&(await attachmentCapabilities()).pptxUpload;
- if(m.version===4&&!allow)throw Error('pptx_restore_disabled');
- assertBackupRestoreEnabled(m,allow);
- // v4 在任何寫入前重新驗證全部附件及伺服器准入。
- if(m.version===4)await validateBackup(m,zip,verifyPptxForBackup);
+ const {manifest:m,zip}=checked;await verifyRestore(m,zip);
  const i:Inventory=await workspaceApi.inventory();checkCapacity(m,i);
- const categoryUpdate=m.version>=3?planCategoryRestore(m,await getCategories()):null;
+ const categoryUpdate=m.version>=3?planCategoryRestore(m.version===5?{...m,version:4}:m,await getCategories()):null;
  const lessonIds=new Map<string,string>(),resourceIds=new Map<string,string>();
  for(const l of m.lessons)lessonIds.set(l.id.toLowerCase(),crypto.randomUUID());
  for(const r of m.resources)resourceIds.set(r.id.toLowerCase(),crypto.randomUUID());
  const related=(id:string|null)=>id?lessonIds.get(id.toLowerCase())!:null;
- let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+(m.history?.length||0)+m.files.length+(categoryUpdate?1:0);
+ let done=0;const total=m.lessons.length+m.resources.length+m.planner.length+m.notes.length+(m.history?.length||0)+m.files.length+(categoryUpdate?1:0)+(m.topicReviews?.length||0);
  function tick(s:string){completed(s);progress('還原 '+(++done)+' / '+total);}
  // 先用目標版本合併分類；衝突時停止，尚未寫入文件。
  if(categoryUpdate){await saveCategories(categoryUpdate);tick('分類清單（合併 '+categoryUpdate.names.length+' 個選項）');}
@@ -79,5 +84,7 @@ export async function restoreBackup(checked:Checked,progress:Progress,completed:
  for(const n of m.notes){const id=crypto.randomUUID();if(n.body_md.trim()){await workspaceApi.createHistory({id,slot:n.slot,body_md:n.body_md,created_at:null});}tick('舊筆記 '+id);}
  for(const n of m.history||[]){const id=crypto.randomUUID();await workspaceApi.createHistory({id,slot:n.slot,body_md:n.body_md,created_at:n.created_at});tick('筆記 '+id);}
  for(const f of m.files){const e=zip.get('files/'+f.id);const bytes=await e.read();const a=await resourceApi.upload(resourceIds.get(f.resource_id.toLowerCase())!,new File([bytes],f.filename,{type:f.media_type}));tick('附件 '+a.id);}
+ // 原檔與新素材建立後才還原歷史決策；不寫入舊 ID、不自動標記分析完成。
+ if(m.version===5)for(const decision of m.topicReviews||[]){const id=resourceIds.get(decision.resourceId.toLowerCase())!;const result=await jsonBodyRequest<{restored:number}>('/api/pptx-analysis/backup-reviews','POST',{decision,resourceId:id});if(result.restored!==1)throw Error('review_restore_unconfirmed');tick('教師確認 '+id);}
  return done;
 }

@@ -53,6 +53,15 @@ try{
  await expect(put('a',review),409);
  assert.equal((await read(call('a','enabled','pptx-analysis/summary'))).confirmedMaterials,1);
  assert.equal((await read(call('a','enabled',path))).suggestion.review.state,'confirmed');
+ // 備份端點只匯出目前帳號的教師決策，禁止正式 off、錯誤帳號及無授權讀取。
+ const backup='pptx-analysis/backup-reviews';
+ const decisions=await read(call('a','enabled',backup));
+ assert.deepEqual(decisions,{topicReviews:[{resourceId:rid,ruleVersion:review.ruleVersion,sourceKey:review.sourceKey,revision:1,topics:['reading']}]});
+ assert.deepEqual(await read(call('b','enabled',backup)),{topicReviews:[]});
+ await expect(call('a','enabled',backup,'GET',undefined,{},'actual'),404);
+ await expect(call('a','enabled',backup,'GET',undefined,{'X-Lesson-Account':keys.b}),409);
+ await expect(call('anonymous','enabled',backup),401);
+ console.log('LOCAL_AUTH_REVIEW_EXPORT passed: exact teacher decisions, no owner or derived text, account isolation, production hard-off');
  console.log('LOCAL_ANALYSIS_AUTH_API passed: hard-off production, capability modes, auth/account/CSRF, source failure/retry, private summary, owner isolation, review CAS');
 }finally{
  await expect(call('a','enabled','files/'+file.id,'DELETE'),200);

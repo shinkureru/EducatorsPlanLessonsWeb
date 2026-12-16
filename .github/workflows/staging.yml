@@ -18,7 +18,8 @@ on:
       pptx_originals:
         description: 'Staging only: off / read-only / enabled original downloads; no rendering'
         type: choice
-        options: [off, read-only, enabled]
+        # YAML 1.1 解析器可能將未加引號的 off 轉為布林 false；選項必須是字串。
+        options: ['off', 'read-only', 'enabled']
         default: 'off'
         required: true
       pptx_off_confirmed:

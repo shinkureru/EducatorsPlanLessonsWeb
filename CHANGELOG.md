@@ -2,7 +2,11 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.46 候選（#100 #127 核心資料安全及交付驗收；未合併）
+## 0.10.47 候選（#100 Staging 首次檢查選項修正；未合併）
+- 使用者已回報建立獨立Worker、D1、R2、指定Worker token、GitHub Environment main-only、2 secrets/4 variables；G2建立及唯讀檢查已授權，實際資源與權限尚待preflight。首次 Run workflow 畫面將未引用的 YAML off 選項顯示為 false；修正為明確字串，加入工作流程選項及 bootstrap 拒絕 false/read-only/enabled 的回歸，不將 false 轉換成 off，保留 off 部署確認及所有原門檻。尚未執行遠端 check/deploy。
+
+## 0.10.46（#100 #127 核心資料安全及交付驗收；已發布）
+- 2026-12-16｜#129 7bddad3 同SHA Verify49787777586/job153387216493、PPTX49787777676/job153387216760 全綠；205/205、30/5/4/4、BACKUP_FINAL_SNAPSHOT 及原ZIP v5、登入/草稿回歸通過。人工合併 main f1bc1ef，Verify49799508274/job153427677857、Pages49799508470/build153427678049/deploy153429423488 均成功，v0.10.46 已發布。
 - 核心資料安全：所有 ZIP 版本在最後完整驗證後重新核對庫存及分類，v5另核對教師決策；增加 v4 原檔預檢期間並行儲存的瀏覽器拒絕下載測試，保留原 v4/v5 還原及帳號隔離契約。修正 #128 合併後瀏覽器測試的路由等待，保留實際點擊與原斷言。同步四核心真人試用與 Staging 交付清單；正式遠端與真人仍未授權。
 
 ## 0.10.45（#127 日常導覽收斂；已發布，main Verify 待修）

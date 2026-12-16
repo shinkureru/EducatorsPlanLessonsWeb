@@ -296,12 +296,12 @@ try{
    const mobile=await ev("matchMedia('(max-width: 900px)').matches");
    if(mobile){await until(()=>visible('[aria-label="開啟導覽"]'));await click('[aria-label="開啟導覽"]');await until(()=>ev("document.querySelector('.sidebar.mobile-open')?.getAttribute('aria-modal')==='true'"));}
    else await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar').hasAttribute('aria-modal')&&document.querySelector('.sidebar').getClientRects().length>0"));
-   // 素材子類經五入口的素材庫抵達，舊路由仍是精確資料入口，不跳過真實導覽操作。
-   const core=['/','/lessons','/calendar','/library','/notes','/settings'].includes(path),target=core?path:'/library';
+   // 舊素材經工作台設定抵達；四個日常入口仍直接可達，不跳過真實導覽。
+   const core=['/','/lessons','/calendar','/notes','/settings'].includes(path),target=core?path:'/settings';
    await click('.sidebar a[href$="#'+target+'"]');
    await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(target)}`));
    if(mobile)await until(()=>ev("!document.querySelector('main').inert&&!document.querySelector('.sidebar.mobile-open')"));
-   if(!core){await click('main [data-material-hub] a[href$="#'+path+'"]');await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));assert.equal(await ev("document.querySelector('.sidebar nav a.active')?.getAttribute('aria-label')"),'備課素材庫');}
+   if(!core){await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));if(path!=='/library'){await click('main [data-material-hub] a[href$="#'+path+'"]');await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));}assert.equal(await ev("document.querySelector('.sidebar a.active')?.getAttribute('aria-label')"),'工作台設定');}
   };
   const textButton=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled)`));assert.equal(await ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&x.getClientRects().length&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);};
   const setText=async(selector,value)=>{await until(()=>visible(selector));await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
@@ -315,19 +315,19 @@ try{
    await click(link);await until(()=>ev("document.querySelector('main')?.dataset.route==='/presentations'"));
    console.log('IA4_LIBRARY_COLD_MANAGEMENT passed: original link opens while search chunk response held');
   }finally{releaseLibrary();}
-  // 五入口在桌機與手機一致，素材庫提供所有舊子類入口，無新增資料或假搜尋。
+  // 四入口在桌機與手機一致，設定提供所有舊子類入口，無新增資料或假搜尋。
   await route('/library');await until(()=>visible('[data-library-search] input'));await until(()=>visible('main [data-material-hub]'));
-  assert.deepEqual(await ev("Array.from(document.querySelectorAll('.sidebar nav a')).map(a=>a.getAttribute('aria-label'))"),['備課分析','我的課程','課程行事曆','備課素材庫','筆記庫']);
-  assert.equal(await ev("document.querySelectorAll('.mobile-tabbar a').length"),5);
+  assert.deepEqual(await ev("Array.from(document.querySelectorAll('.sidebar nav a')).map(a=>a.getAttribute('aria-label'))"),['備課分析','我的課程','課程行事曆','筆記庫']);
+  assert.equal(await ev("document.querySelectorAll('.mobile-tabbar a').length"),4);assert.equal(await ev("document.querySelectorAll('.sidebar a[href$=\"#/library\"],.mobile-tabbar a[href$=\"#/library\"]').length"),0,'legacy hub not in main navigation');
   assert.deepEqual(await ev("Array.from(document.querySelectorAll('main [data-material-hub] a')).map(a=>a.hash.slice(1)).sort()"),['/films','/ideas','/notes','/presentations','/reflection','/resources','/templates','/worksheets']);
   for(const [w,h] of [[320,640],[390,844],[768,1024],[1440,900]]){await size(w,h);await overflow();}
-  console.log('IA_CORE_NAV passed: five task entries, eight reachable legacy collection routes, desktop/mobile overflow');
+  console.log('IA_CORE_NAV passed: four task entries, eight reachable legacy collection routes via settings, desktop/mobile overflow');
   // IA-4 合成操作路徑：實際點擊可見導覽，記錄到達任務頁的點擊數與耗時；非真人理解或熟悉度測量。
   const iaNav=[];
   for(const [w,h] of [[390,844],[1440,900]]){
    await size(w,h);const scope=w<900?'.mobile-tabbar':'.sidebar nav';
-   assert.deepEqual(await ev(`Array.from(document.querySelectorAll('${scope} a')).map(a=>a.getAttribute('aria-label'))`),['備課分析','我的課程','課程行事曆','備課素材庫','筆記庫']);
-   for(const path of ['/','/lessons','/calendar','/library','/notes']){
+   assert.deepEqual(await ev(`Array.from(document.querySelectorAll('${scope} a')).map(a=>a.getAttribute('aria-label'))`),['備課分析','我的課程','課程行事曆','筆記庫']);
+   for(const path of ['/','/lessons','/calendar','/notes']){
     const selector=scope+' a[href$="#'+path+'"]';await until(()=>visible(selector));
     await ev("window.__iaClicks=0;window.__iaListener=e=>{if(e.target.closest('a,button'))window.__iaClicks++};document.addEventListener('click',window.__iaListener,true)");
     const started=Date.now();await click(selector);await until(()=>ev(`document.querySelector('main')?.dataset.route===${JSON.stringify(path)}`));
@@ -337,13 +337,13 @@ try{
    }
   }
   console.log('IA4_CORE_TASK_ROUTES '+JSON.stringify(iaNav));
-  // 320/390/600px 六個底部控制項均保留44px雙向觸控，直接進筆記庫且原選取狀態正確。
+  // 320/390/600px 五個底部控制項均保留44px雙向觸控，直接進筆記庫且原選取狀態正確。
   for(const [w,h] of [[320,640],[390,844],[600,900]]){
    await size(w,h);await route('/');await overflow();
    const navGeometry=await ev("Array.from(document.querySelectorAll('.mobile-tabbar a,.mobile-tabbar button'),e=>({label:e.getAttribute('aria-label'),width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))");
    console.log('IA_NOTE_NAV_GEOMETRY '+JSON.stringify({width:w,controls:navGeometry}));
-   assert.equal(navGeometry.length,6);assert.ok(navGeometry.every(x=>x.width>=44&&x.height>=44),'mobile targets >=44px in both directions');
-   await touch('.mobile-tabbar a[href$="#/notes"]');await until(()=>visible('main .note-collection'));
+   assert.equal(navGeometry.length,5);assert.ok(navGeometry.every(x=>x.width>=44&&x.height>=44),'mobile targets >=44px in both directions');
+   await touch('.mobile-tabbar a[href$="#/notes"]');await until(()=>visible('main .note-collection'));assert.equal(await visible('main .page-heading a[href$="#/library"]'),false,'daily notes does not return to legacy hub');
    assert.equal(await ev("document.querySelector('.mobile-tabbar a[href$=\"#/notes\"]').getAttribute('aria-current')"),'page');
   }
   await size(1440,900);
@@ -597,10 +597,10 @@ try{
   // After the width transition settles, every collapsed icon and its highlight share a center.
   await click('[aria-label="收合導覽"]');await until(()=>ev("Math.abs(document.querySelector('.sidebar').getBoundingClientRect().width-72)<1"));await wait(400);
   const collapsedCenters=()=>ev("(()=>{const s=document.querySelector('.sidebar').getBoundingClientRect();return Array.from(document.querySelectorAll('.sidebar a,.sidebar .theme-btn')).map(e=>{const b=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:Math.abs(b.left+b.width/2-i.left-i.width/2),y:Math.abs(b.top+b.height/2-i.top-i.height/2),rail:Math.abs(s.left+s.width/2-b.left-b.width/2),width:b.width,height:b.height};});})()");
-  // 五核心入口加設定及主題共七個控制項；數量精確核對，原幾何門檻不變。
-  const centers=await collapsedCenters();assert.equal(centers.length,7,'five core entries plus settings and theme');assert.ok(centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
+  // 四核心入口加設定及主題共六個控制項；數量精確核對，原幾何門檻不變。
+  const centers=await collapsedCenters();assert.equal(centers.length,6,'four core entries plus settings and theme');assert.ok(centers.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'collapsed icon, ring and rail are centered '+JSON.stringify(centers));
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
-  const darkCenters=await collapsedCenters();assert.equal(darkCenters.length,7);assert.ok(darkCenters.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'dark collapsed alignment');
+  const darkCenters=await collapsedCenters();assert.equal(darkCenters.length,6);assert.ok(darkCenters.every(c=>c.x<=1&&c.y<=1&&c.rail<=2&&Math.abs(c.width-c.height)<=1),'dark collapsed alignment');
   await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='light'&&!document.documentElement.dataset.themeReveal"));
   await click('[aria-label="展開導覽"]');await until(()=>ev("document.querySelector('.sidebar').getBoundingClientRect().width>180"));await wait(400);
   console.log('COLLAPSED_ALIGNMENT passed: all icon centers, square highlight and rail in both themes');
@@ -666,7 +666,7 @@ try{
    timer=setTimeout(()=>finish({found:false,from,target,route:document.querySelector('main')?.dataset.route,active:host.querySelector('a.active')?.getAttribute('aria-label'),viewport:[innerWidth,innerHeight],themeReveal:document.documentElement.dataset.themeReveal||null}),1500);
    link.click();sample();
   })`);
-  const exclusion=await captureNavSelection('/library',true);console.log('NAV_THEME_SELECTION '+JSON.stringify(exclusion));
+  const exclusion=await captureNavSelection('/settings',true);console.log('NAV_THEME_SELECTION '+JSON.stringify(exclusion));
   assert.equal(exclusion.found,true,'real shared selection required before theme');assert.equal(exclusion.surfaces,true,'only small page surfaces animate');assert.equal(exclusion.liveBefore,true,'paused shared selection exists before theme');assert.equal(exclusion.cancelled,true,'theme immediately cancels live interaction animations');
   await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.querySelector('[data-interaction-motion]')"));
   await until(()=>ev("!document.documentElement.dataset.themeReveal"));
@@ -1316,7 +1316,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>courseQueries.some(x=>x.path==='/api/planner'&&x.filter==='unlinked'&&x.from===courseRange().from&&x.to===courseRange().to));
  assert.equal(await ev("location.search===''&&location.pathname==='/calendar'"),true,'coverage scope is not in navigation URL');
  await click('.calendar-workspace>.section-heading .secondary');await until(()=>visible('.calendar-grid'));console.log('COURSE_DRILLDOWN_CLOUD passed: lazy precise query and return');
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/notes"]');await until(()=>visible('main .note-history-head'));
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/notes"]');await until(()=>visible('main .note-history-head'));
  // A stable calendar range should not re-read even after the 10-second metadata cache expires.
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await until(()=>ev("document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));
  const calendarReads=()=>requests.filter(x=>x==='/api/planner').length;
@@ -1347,7 +1347,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  heldSearch='取消讀取-搜尋';await setLessonSearch(heldSearch);await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>heldSearchStarts.includes('取消讀取-搜尋'));
  await setLessonSearch('取消後的新搜尋');await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>cancelledSearches.includes('取消讀取-搜尋'));await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));
  heldSearch='取消讀取-離頁';await setLessonSearch(heldSearch);await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>heldSearchStarts.includes('取消讀取-離頁'));
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/resources"]');await until(()=>cancelledSearches.includes('取消讀取-離頁'));await until(()=>visible('main .lesson-library .collection-state[data-state="empty"]'));await wait(350);
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/resources"]');await until(()=>cancelledSearches.includes('取消讀取-離頁'));await until(()=>visible('main .lesson-library .collection-state[data-state="empty"]'));await wait(350);
  assert.deepEqual(heldSearchStarts,['取消讀取-搜尋','取消讀取-離頁'],'cancelled reads never retry');assert.deepEqual(cancelledSearches,heldSearchStarts,'both unused transports closed');
  heldSearch='';await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));assert.equal(await ev("document.querySelector('main .lesson-list input[aria-label=搜尋教案]').value"),'取消讀取-離頁');await overflow();
  console.log('LIST_CANCEL_METRICS '+JSON.stringify({abandonedRequests:heldSearchStarts.length,cancelledTransports:cancelledSearches.length,retries:0,restoredSearch:true}));
@@ -1522,7 +1522,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  // 私人首頁直接顯示完整簡報統計，不需切換原分類；兩者同時存在。
  await until(()=>visible(privatePanel));await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('唯一原檔 1')"));
  assert.equal(await visible('.analytics-counts'),true);assert.equal(await visible('.category-stat'),true);
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('[data-library-search] input'));
  const search='[data-library-search] input';
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await click('[data-library-search] button[type=submit]');await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
@@ -1541,7 +1541,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已確認')"));
  for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  // 另外從全文命中列點擊，保留前段原素材第二頁導流與確認驗收。
- await size(390,844);await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/library"]');await until(()=>visible('[data-library-search] input'));
+ await size(390,844);await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('[data-library-search] input'));
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await click('[data-library-search] button[type=submit]');await until(()=>visible('[data-library-source=pptx] [data-record-id="'+libraryId+'"]'));
  await click('[data-library-source=pptx] [data-record-id="'+libraryId+'"]');

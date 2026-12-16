@@ -9,7 +9,7 @@ import {PPTX_MEDIA_TYPE as mime} from '../src/lib/attachmentPolicy.mjs';
 import {openZip} from '../src/lib/zip.mjs';
 const root=resolve('dist'),rid='00000000-0000-4000-8000-000000000001',fid='00000000-0000-4000-8000-000000000002';
 const bytes=Uint8Array.of(80,75,3,4,12,34,56,78),pdfBytes=new TextEncoder().encode('%PDF-1.4\n%%EOF\n'),account='a'.repeat(64);
-let mode='off',files=[],uploadCount=0,verifyCount=0,createdCount=0,downloads=0,badPdfLength=false;
+let mode='off',files=[],uploadCount=0,verifyCount=0,createdCount=0,downloads=0,badPdfLength=false,inventoryRace=false;
 const original={id:rid,kind:'material',title_md:'合成簡報教材',body_md:'## 使用說明',category_md:'國語',tags_md:'',url:'',favorite:0,lesson_id:null,revision:1};
 // v5 合成決策及競爭注入：只在明確分析能力下提供。
 let analysis=false,reviewReads=0,race=false;
@@ -34,6 +34,8 @@ const server=createServer(async(req,res)=>{
    if(path==='/api/inventory')return response(res,{lessons:[],resources:[...resources.values()].map(r=>({id:r.id,revision:r.revision,kind:r.kind,lesson_id:r.lesson_id})),planner:[],files,notes:[],history:[]});
    if(path==='/api/pptx/preflight'&&m==='POST'){
     const b=await read(req);verifyCount++;assert.equal(req.headers['content-type'],mime);
+    // 在 ZIP 建立後的原檔預檢期間模擬另一裝置儲存；必須拒絕舊版本備份。
+    if(inventoryRace){inventoryRace=false;resources.get(rid).revision++;}
     return mode!=='off'&&Buffer.from(bytes).equals(b)?response(res,{valid:true}):response(res,{error:'pptx_unsupported'},415);
    }
    if(path==='/api/resources'&&m==='POST'){
@@ -132,11 +134,16 @@ try{
  console.log('PPTX_PDF_FALLBACK passed: explicit matching PDF download, bad-length refusal, disabled PPTX still permits PDF, four viewports');
  mode='read-only';await navigate('/settings');await until(()=>visible('.backup-panel'),'backup panel');
  await ev('(()=>{window.__qaZip=null;HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith(".zip")){fetch(this.href).then(r=>r.arrayBuffer()).then(b=>window.__qaZip=Array.from(new Uint8Array(b)));}};})()');
+ inventoryRace=true;await click('.backup-panel .lesson-actions .primary');
+ await until(()=>ev('document.querySelector(".backup-panel [role=alert]")?.textContent.includes("資料已變更")'),'v4 inventory changed during final validation');
+ assert.equal(await ev('window.__qaZip'),null);assert.equal(verifyCount,1);
+ console.log('BACKUP_FINAL_SNAPSHOT passed: v4 rejects concurrent save during final ZIP validation');
+ // 從最新版本重新匯出；原 v4/v5 內容、授權及還原測試皆保留。
  await click('.backup-panel .lesson-actions .primary');
  await until(()=>ev('Array.isArray(window.__qaZip)'),'read-only ZIP download');
  const exported=Uint8Array.from(await ev('window.__qaZip')),z=await openZip(new Blob([exported]));
  const manifest=JSON.parse(new TextDecoder().decode(await z.get('manifest.json').read()));
- assert.equal(manifest.version,4);assert.equal(manifest.files.length,2);assert.deepEqual(await z.get('files/'+fid).read(),bytes);assert.deepEqual(await z.get('files/'+files.find(f=>f.media_type==='application/pdf').id).read(),pdfBytes);assert.equal(verifyCount,1);
+ assert.equal(manifest.version,4);assert.equal(manifest.files.length,2);assert.deepEqual(await z.get('files/'+fid).read(),bytes);assert.deepEqual(await z.get('files/'+files.find(f=>f.media_type==='application/pdf').id).read(),pdfBytes);assert.equal(verifyCount,2);
  const pickBackup=()=>ev('(()=>{const p=document.querySelector(".backup-panel input[type=file]"),t=new DataTransfer();t.items.add(new File([new Uint8Array('+JSON.stringify([...exported])+')],"test.zip",{type:"application/zip"}));p.files=t.files;p.dispatchEvent(new Event("change",{bubbles:true}));})()');
  const beforeRefusedRestore=mutations.slice();
  await pickBackup();await until(()=>ev('document.querySelector(".backup-panel [role=alert]")?.textContent.includes("尚未啟用")'),'read-only restore refused');
@@ -144,13 +151,13 @@ try{
  assert.equal(await visible('.backup-panel .focus-card'),false,'no restore confirmation offered');
  assert.equal(await visible('dialog.confirm-dialog[open]'),false);
  assert.deepEqual(mutations,beforeRefusedRestore,'read-only restore sends no mutation or preflight POST');
- assert.equal(verifyCount,1);assert.equal(createdCount,0);assert.equal(uploadCount,2);
+ assert.equal(verifyCount,2);assert.equal(createdCount,0);assert.equal(uploadCount,2);
  mode='enabled';await pickBackup();await until(()=>visible('.backup-panel .focus-card'),'v4 preflight');
  await click('.backup-panel .focus-card .primary');await until(()=>visible('dialog.confirm-dialog[open]'),'restore confirmation');
  await click('dialog.confirm-dialog[open] .confirm-actions button:last-child');
  await until(()=>uploadCount===4&&createdCount===1,'restore writes');
  await until(()=>ev('document.querySelector(".backup-panel")?.textContent.includes("已確認還原 3 項")'),'restore completion');
- assert.equal(verifyCount,3,'export + inspect + revalidate before writes');assert.equal(files.length,4);assert.notEqual(files[2].resource_id,rid);assert.equal(files[2].filename,files[0].filename);assert.equal(files[3].filename,files[1].filename);
+ assert.equal(verifyCount,4,'refused export + export + inspect + revalidate before writes');assert.equal(files.length,4);assert.notEqual(files[2].resource_id,rid);assert.equal(files[2].filename,files[0].filename);assert.equal(files[3].filename,files[1].filename);
  // Reopen only the restored resource; no cross-resource inference or remapping of original IDs.
  const restored=files[2].resource_id;assert.equal(files[3].resource_id,restored);
  await navigate('/resources');await click('main .lesson-row[data-record-id="'+restored+'"]');await until(()=>visible('.presentation-fallback button'),'restored PDF shortcut');

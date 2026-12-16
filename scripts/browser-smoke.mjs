@@ -1316,7 +1316,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>courseQueries.some(x=>x.path==='/api/planner'&&x.filter==='unlinked'&&x.from===courseRange().from&&x.to===courseRange().to));
  assert.equal(await ev("location.search===''&&location.pathname==='/calendar'"),true,'coverage scope is not in navigation URL');
  await click('.calendar-workspace>.section-heading .secondary');await until(()=>visible('.calendar-grid'));console.log('COURSE_DRILLDOWN_CLOUD passed: lazy precise query and return');
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/notes"]');await until(()=>visible('main .note-history-head'));
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/settings'&&!document.querySelector('main').inert"));await until(()=>visible('main [data-legacy-library]'));await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/notes"]');await until(()=>visible('main .note-history-head'));
  // A stable calendar range should not re-read even after the 10-second metadata cache expires.
  await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await until(()=>ev("document.querySelector('.calendar-grid')?.getAttribute('aria-busy')==='false'"));
  const calendarReads=()=>requests.filter(x=>x==='/api/planner').length;
@@ -1347,7 +1347,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  heldSearch='取消讀取-搜尋';await setLessonSearch(heldSearch);await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>heldSearchStarts.includes('取消讀取-搜尋'));
  await setLessonSearch('取消後的新搜尋');await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>cancelledSearches.includes('取消讀取-搜尋'));await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));
  heldSearch='取消讀取-離頁';await setLessonSearch(heldSearch);await click('main .lesson-list .lesson-filters button[type="submit"]');await until(()=>heldSearchStarts.includes('取消讀取-離頁'));
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/resources"]');await until(()=>cancelledSearches.includes('取消讀取-離頁'));await until(()=>visible('main .lesson-library .collection-state[data-state="empty"]'));await wait(350);
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/settings'&&!document.querySelector('main').inert"));await until(()=>visible('main [data-legacy-library]'));await click('main [data-legacy-library]');await until(()=>visible('main [data-material-hub]'));await click('main [data-material-hub] a[href="/resources"]');await until(()=>cancelledSearches.includes('取消讀取-離頁'));await until(()=>visible('main .lesson-library .collection-state[data-state="empty"]'));await wait(350);
  assert.deepEqual(heldSearchStarts,['取消讀取-搜尋','取消讀取-離頁'],'cancelled reads never retry');assert.deepEqual(cancelledSearches,heldSearchStarts,'both unused transports closed');
  heldSearch='';await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/lessons"]');await until(()=>visible('main .lesson-list .collection-state[data-state="search"]'));assert.equal(await ev("document.querySelector('main .lesson-list input[aria-label=搜尋教案]').value"),'取消讀取-離頁');await overflow();
  console.log('LIST_CANCEL_METRICS '+JSON.stringify({abandonedRequests:heldSearchStarts.length,cancelledTransports:cancelledSearches.length,retries:0,restoredSearch:true}));
@@ -1513,16 +1513,16 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  console.log('RELEASE_RECOVERY passed: 503 single write, 401 draft preservation, reconnect, offline protection, account switch write blocked');
  await click('dialog.edit-dialog[open] [aria-label="關閉編輯視窗"]');await confirmChoice();await until(()=>ev("!document.querySelector('dialog.edit-dialog[open]')"));await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/calendar"]');await until(()=>visible('.calendar-grid'));await overflow();
  await click('[aria-label="切換明暗主題"]');await until(()=>ev("document.documentElement.dataset.theme==='dark'&&!document.documentElement.dataset.themeReveal"));
- // Explicitly enable a mock capability on a new document only after default-off regression.
+ // 新文件的導覽與 API 狀態必須就緒後才操作；保留實際點擊及原驗收。
  assert.equal(requests.some(p=>p.startsWith('/api/pptx-analysis/')),false);
  analysisMock=true;account='a'.repeat(64);
- await cdp('Page.navigate',{url});await until(()=>visible('.analytics-counts'));
+ const priorDocument=await ev('performance.timeOrigin');await cdp('Page.navigate',{url});await until(()=>ev('performance.timeOrigin!=='+priorDocument));await until(()=>visible('.analytics-counts'));
  const privatePanel='[data-private-pptx-analysis]';
  const textClick=async(label,scope='main')=>{await until(()=>ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).some(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.getClientRects().length&&!b.disabled)`));await ev(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).find(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.getClientRects().length&&!b.disabled).click()`);};
  // 私人首頁直接顯示完整簡報統計，不需切換原分類；兩者同時存在。
  await until(()=>visible(privatePanel));await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('唯一原檔 1')"));
  assert.equal(await visible('.analytics-counts'),true);assert.equal(await visible('.category-stat'),true);
- await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('[data-library-search] input'));
+ await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/settings'&&!document.querySelector('main').inert"));await until(()=>visible('main [data-legacy-library]'));await click('main [data-legacy-library]');await until(()=>visible('[data-library-search] input'));
  const search='[data-library-search] input';
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await click('[data-library-search] button[type=submit]');await until(()=>ev("!document.querySelector('[data-library-source=material] [aria-label=下一頁]')?.disabled&&!!document.querySelector('[data-library-source=material] [aria-label=下一頁]')"));
@@ -1541,7 +1541,7 @@ await textButton('儲存教案','dialog.edit-dialog[open]');await until(reader);
  await until(()=>ev("document.querySelector('[data-private-pptx-analysis]').textContent.includes('已確認')"));
  for(const [w,h] of [[320,640],[390,844],[600,900],[768,1024],[1440,900]]){await size(w,h);await overflow();}
  // 另外從全文命中列點擊，保留前段原素材第二頁導流與確認驗收。
- await size(390,844);await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await click('main [data-legacy-library]');await until(()=>visible('[data-library-search] input'));
+ await size(390,844);await click('[aria-label="開啟導覽"]');await click('.sidebar a[href="/settings"]');await until(()=>ev("document.querySelector('main')?.dataset.route==='/settings'&&!document.querySelector('main').inert"));await until(()=>visible('main [data-legacy-library]'));await click('main [data-legacy-library]');await until(()=>visible('[data-library-search] input'));
  await ev(`(()=>{const e=document.querySelector(${JSON.stringify(search)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'IA3跨庫測試');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await click('[data-library-search] button[type=submit]');await until(()=>visible('[data-library-source=pptx] [data-record-id="'+libraryId+'"]'));
  await click('[data-library-source=pptx] [data-record-id="'+libraryId+'"]');

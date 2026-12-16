@@ -50,7 +50,9 @@ export async function exportBackup(progress:Progress){
  const blob=await makeZip([{name:'manifest.json',blob:new Blob([JSON.stringify(m)],{type:'application/json'})},...parts]);
  const z=await openZip(blob);
  await validateVersion(m,z);
- if(reviews){if(JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');await unchanged();}
+ // 每個版本都在耗時的 ZIP 驗證後重新核對庫存與分類；v5 另核對教師決策。
+ if(reviews&&JSON.stringify(reviews)!==JSON.stringify(await readReviews()))throw Error('workspace_changed');
+ await unchanged();
  downloadBlob(blob,'lesson-studio-'+new Date().toISOString().slice(0,10)+'.zip');return count;
 }
 // 匯入前嚴格解析 UTF-8、ZIP 及 manifest；v4 仍需明確上傳能力。

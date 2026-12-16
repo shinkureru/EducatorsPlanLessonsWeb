@@ -1,8 +1,16 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.41 已發布公開 Demo；main 7d46fd3 v0.10.42 已合併但Pages失敗；#104 P1–P4 已發布，P5 真實教師待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.45 已發布公開 Demo，main 7132854 Verify 待修；#127 四核心導覽已發布，P5 真實教師及 G1–G7 尚待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
-## #119 現行候選
+## 現行交付重點（優先於下列歷史紀錄）
+2026-12-16｜#128 d54e6c8 同SHA雙CI全綠；人工合併 main 7132854，Pages49786777275/build153383759703/deploy153385620982 成功，v0.10.45 已發布公開Demo。main Verify49786777412/job153383759970 在 browser-smoke:1525 設定頁舊素材入口點擊失敗，205/205、前段核心功能、Production容量及Demo發布通過；完整main驗收未完成，根因候選為新文件/路由未就緒，待重測，不放寬門檻。
+
+- G0：v0.10.46 需同SHA雙CI、人工Merge及main/Pages全綠。
+- G1：四核心試用（課程、行事曆、筆記、分析）；舊素材管理僅於設定按需使用，保留資料及PPTX能力。
+- G2：需使用者明確授權獨立資源與check-only，未執行。
+- G3–G7：獨立Staging登入、兩帳號、真實資料持久化與ZIP復原、真機、正式部署批准；均未測或未授權。
+
+## #119 歷史候選
 2026-12-14｜#124 f6e3751 雙CI Verify49314257118/job151739819853 17/17、203/203、audit0；PPTX49314257202/job151739820454 30/30。人工合併 main 7d46fd3，Verify49316137099/job151746538043 17/17、203/203；三環境 initial99425/98982/99543、lazy104275/104197/107987、total203700/203179/207530 B；CSS56607/3885 B。main Aurora max183/200/217ms，但 Pages49316136970/build151746537359 的 Aurora max333/350/350ms 未達 max<350ms；同SHA重跑job151751726191 max383/283/283ms再次失敗。兩次 deploy 均跳過；v0.10.42 已合併但未發布，公開Demo維持前一成功版本v0.10.41。不放寬門檻，候選縮小雙快照mask-size 300%→250%，保留兩組原mask-position端點及720ms，待CI實測。
 
 #119 v0.10.43 候選：v5教師確認備份 manifest 獨立決策（不含owner、索引或全文），先驗原v4全部原檔及關聯，再於新素材ID/owner回復決策、禁止覆寫、重建分析後才計入確認；歷史來源雜湊保留，正式ZIP仍v1–v4，未授權v5正式還原。v8候選SQL置於docs/spikes，實際本地D1演練，正式migrations維持v7。真實Worker認證路由新增分析摘要、素材/附件狀態、重試、分段證據與確認；必須同源、正確固定帳號header、owner、v8及明確候選授權，production handler硬性false，即使環境變數誤開也拒絕。首頁/素材庫private UI僅伺服器明確回傳pptxAnalysis才lazy載入，顯示狀態、失敗重試、原檔頁欄來源、確認/取消；公開Demo仍獨立合成、無私人API。新增SQLite/v8、local D1/R2 v5及真實認證API、browser mock驗收。待同SHA雙CI、三環境容量、Aurora及原功能回歸；正式備份UI與一致快照、正式migration/API授權、遠端/真人及A5仍未完成。

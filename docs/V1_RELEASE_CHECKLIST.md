@@ -1,13 +1,17 @@
 # Lesson Studio｜v1.0 正式交付清單
 
-> 目前：v0.10.45 已發布公開 Demo，main 7132854 Verify 待修；#127 四核心導覽已發布，P5 真實教師及 G1–G7 尚待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
+> 目前：v0.10.46 已發布公開 Demo，main f1bc1ef Verify/Pages 全綠；#127 四核心導覽已發布，P5 真實教師及 G1–G7 尚待驗；v1.0 尚未發布。以 [Issue #100](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/100) 為追蹤主項。此文件是現行交付入口，不取代歷史測試證據與操作細節。使用者已同意產品收斂，未批准遠端部署。
 
 ## 現行交付重點（優先於下列歷史紀錄）
+2026-12-16｜#129 7bddad3 同SHA Verify49787777586/job153387216493、PPTX49787777676/job153387216760 全綠；205/205、30/5/4/4、BACKUP_FINAL_SNAPSHOT 及原ZIP v5、登入/草稿回歸通過。人工合併 main f1bc1ef，Verify49799508274/job153427677857、Pages49799508470/build153427678049/deploy153429423488 均成功，v0.10.46 已發布。
+
+使用者已回報建立獨立Worker、D1、R2、指定Worker token、GitHub Environment main-only、2 secrets/4 variables；G2建立及唯讀檢查已授權，實際資源與權限尚待preflight。首次 Run workflow 畫面將未引用的 YAML off 選項顯示為 false；修正為明確字串，加入工作流程選項及 bootstrap 拒絕 false/read-only/enabled 的回歸，不將 false 轉換成 off，保留 off 部署確認及所有原門檻。尚未執行遠端 check/deploy。
+
 2026-12-16｜#128 d54e6c8 同SHA雙CI全綠；人工合併 main 7132854，Pages49786777275/build153383759703/deploy153385620982 成功，v0.10.45 已發布公開Demo。main Verify49786777412/job153383759970 在 browser-smoke:1525 設定頁舊素材入口點擊失敗，205/205、前段核心功能、Production容量及Demo發布通過；完整main驗收未完成，根因候選為新文件/路由未就緒，待重測，不放寬門檻。
 
-- G0：v0.10.46 需同SHA雙CI、人工Merge及main/Pages全綠。
+- G0：v0.10.46 已發布，v0.10.47 候選待同SHA雙CI、人工Merge及main/Pages全綠。
 - G1：四核心試用（課程、行事曆、筆記、分析）；舊素材管理僅於設定按需使用，保留資料及PPTX能力。
-- G2：需使用者明確授權獨立資源與check-only，未執行。
+- G2：已取得建立獨立資源與唯讀 check 授權；使用者回報前置設定完成，待修正選項後首次 check，尚未驗證。
 - G3–G7：獨立Staging登入、兩帳號、真實資料持久化與ZIP復原、真機、正式部署批准；均未測或未授權。
 
 ## #119 歷史候選

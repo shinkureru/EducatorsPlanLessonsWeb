@@ -16,7 +16,7 @@ test('staging workflow defaults to read-only check, every remote write requires 
  assert.ok(steps.indexOf(preflight)<steps.indexOf(remote[0]));
 });
 
-test('staging original mode defaults off and stays outside production workflow',()=>{const staging=readFileSync(new URL('../.github/workflows/staging.yml',import.meta.url),'utf8'),production=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');assert.match(staging,/pptx_originals:[\s\S]*?options: \[off, read-only, enabled\][\s\S]*?default: 'off'/);assert.doesNotMatch(production,/PPTX_ORIGINALS|pptx_originals/);});
+test('staging original mode defaults off and stays outside production workflow',()=>{const staging=readFileSync(new URL('../.github/workflows/staging.yml',import.meta.url),'utf8'),production=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');assert.match(staging,/pptx_originals:[\s\S]*?options: \['off', 'read-only', 'enabled'\][\s\S]*?default: 'off'/);assert.doesNotMatch(production,/PPTX_ORIGINALS|pptx_originals/);});
 
 test('off deployment needs explicit empty-PPTX confirmation before remote operations',()=>{
  const wf=readFileSync(new URL('../.github/workflows/staging.yml',import.meta.url),'utf8');

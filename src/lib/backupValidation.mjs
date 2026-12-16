@@ -1,9 +1,8 @@
 import {ATTACHMENT_LIMITS,PPTX_MEDIA_TYPE,isActiveAttachmentType,validAttachmentName} from './attachmentPolicy.mjs';
-import {ID,PLANNER_KINDS as kinds,TEXT_LIMITS,RESOURCE_FIELDS,PLANNER_FIELDS,validRevision as revision,validText,validPayload,validResource,validEntry} from './documentValidation.mjs';
+import {exactKeys as keys,ID,PLANNER_KINDS as kinds,TEXT_LIMITS,RESOURCE_FIELDS,PLANNER_FIELDS,validRevision as revision,validText,validPayload,validResource,validEntry} from './documentValidation.mjs';
 import {detectType} from './attachmentSignature.mjs';
 import {validCategoryList,validCategoryUpdate,CATEGORY_LIMIT} from './categories.mjs';
 const fail=()=>{throw Error('invalid_backup_manifest');};
-const keys=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
 const textKeys=['id',...Object.keys(TEXT_LIMITS),'revision'];
 const resKeys=['id',...RESOURCE_FIELDS,'revision'];
 const planKeys=['id',...PLANNER_FIELDS,'revision'];
@@ -58,7 +57,7 @@ export function checkCapacity(m,i){
 
 // 僅匯入分類選項，不匯入來源帳號或版本；保留目標分類順序。
 export function planCategoryRestore(m,current){
- if(![3,4].includes(m.version))return null;
+ if(![3,4,5].includes(m.version))return null;
  if(!validCategoryList(m.categories)||!validCategoryUpdate(current))fail();
  const names=[...new Set([...current.names,...m.categories])];
  if(names.length>CATEGORY_LIMIT)throw Error('restore_category_quota');

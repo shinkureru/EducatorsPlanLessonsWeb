@@ -114,7 +114,6 @@ jobs:
           trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; cat /tmp/pptx-attachment.log 2>/dev/null || true; rm -rf "$state"' EXIT
           node docs/spikes/prepare-local-attachment.mjs
           npx --no-install wrangler d1 migrations apply pptx-local-qa-db --local --persist-to "$state" --config docs/spikes/local-attachment.jsonc
-          npx --no-install wrangler d1 execute pptx-local-qa-db --local --persist-to "$state" --config docs/spikes/local-attachment.jsonc --file docs/spikes/0008-pptx-analysis-candidate.sql
           npx --no-install wrangler dev --local --ip 127.0.0.1 --port 8800 --persist-to "$state" --config docs/spikes/local-attachment.jsonc > /tmp/pptx-attachment.log 2>&1 &
           pid=$!
           node docs/spikes/check-local-attachment.mjs

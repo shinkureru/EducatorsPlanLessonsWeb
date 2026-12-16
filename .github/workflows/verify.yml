@@ -44,6 +44,10 @@ jobs:
           assert db.execute('SELECT body_md FROM workspace_notes').fetchone()==('legacy content',)
           db.executescript(open('migrations/0007_category_catalog.sql').read())
           assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(7,)
+          # 正式 v8 加法式遷移；舊 schema 及教師筆記必須保留。
+          db.executescript(open('migrations/0008_pptx_analysis.sql').read())
+          assert db.execute('SELECT MAX(version) FROM schema_meta').fetchone()==(8,)
+          assert db.execute('SELECT version FROM schema_meta WHERE version=7').fetchone()==(7,)
           assert db.execute('SELECT body_md FROM workspace_notes').fetchone()==('legacy content',)
           assert db.execute('SELECT count(*) FROM workspace_categories').fetchone()==(0,)
           PY

@@ -32,9 +32,19 @@ try{
  const summary=await response.json();assert.equal(summary.materials,1);assert.equal(summary.uniqueOriginals,1);assert.deepEqual(summary.resourceIds,[rid]);
  assert.equal('suggestions' in summary,false);assert.equal(JSON.stringify(summary).includes('sourceSha256'),false);
  assert.equal((await read(call('b','enabled','pptx-analysis/summary'))).materials,0);
+ // 真實認證路由的全文搜尋：使用已擷取的中文內容驗證原 ID、隔離及分頁。
  const path='pptx-analysis/resources/'+rid;
  const detail=await read(call('a','enabled',path));assert.equal(detail.suggestion.resourceId,rid);
  const sources=detail.suggestion.topics.flatMap(t=>t.sources);assert.ok(sources.length);assert.ok(sources.every(s=>s.attachmentId===file.id&&s.filename===file.filename));
+ const search='pptx-analysis/search?q='+encodeURIComponent(sources[0].term);
+ const found=await read(call('a','enabled',search));assert.ok(found.results.length>0);assert.ok(found.results.length<=25);assert.ok(found.results.every(row=>row.resourceId===rid&&row.attachmentId===file.id&&Number.isInteger(row.page)&&typeof row.text==='string'&&typeof row.notes==='string'&&!('source_sha256' in row)));
+ assert.deepEqual(await read(call('b','enabled',search)),{results:[],hasMore:false});
+ await expect(call('a','enabled',search,'GET',undefined,{},'actual'),404);
+ await expect(call('a','enabled',search+'&offset=1'),400);
+ await expect(call('a','enabled','pptx-analysis/search?q='),400);
+ await expect(call('a','enabled',search,'GET',undefined,{'X-Lesson-Account':keys.b}),409);
+ assert.deepEqual(await read(call('a','enabled',search+'&offset=25')),{results:[],hasMore:false});
+ console.log('LOCAL_ANALYSIS_AUTH_SEARCH passed: literal Chinese source, exact IDs, pagination, owner and account isolation, hard-off production');
  await expect(call('b','enabled',path),404);
  const review={sourceKey:detail.suggestion.review.sourceKey,ruleVersion:detail.ruleVersion,revision:0,topics:['reading']};
  const put=(owner,value)=>call(owner,'enabled',path,'PUT',JSON.stringify(value),{'Content-Type':'application/json'});
@@ -43,6 +53,29 @@ try{
  await expect(put('a',review),409);
  assert.equal((await read(call('a','enabled','pptx-analysis/summary'))).confirmedMaterials,1);
  assert.equal((await read(call('a','enabled',path))).suggestion.review.state,'confirmed');
+ // 備份端點只匯出目前帳號的教師決策，禁止正式 off、錯誤帳號及無授權讀取。
+ const backup='pptx-analysis/backup-reviews';
+ const decisions=await read(call('a','enabled',backup));
+ assert.deepEqual(decisions,{topicReviews:[{resourceId:rid,ruleVersion:review.ruleVersion,sourceKey:review.sourceKey,revision:1,topics:['reading']}]});
+ assert.deepEqual(await read(call('b','enabled',backup)),{topicReviews:[]});
+ await expect(call('a','enabled',backup,'GET',undefined,{},'actual'),404);
+ await expect(call('a','enabled',backup,'GET',undefined,{'X-Lesson-Account':keys.b}),409);
+ await expect(call('anonymous','enabled',backup),401);
+ // 還原使用新的目的 ID；本測試以不存在的來源 ID 模擬歷史備份，拒絕覆寫及跨帳號。
+ const historical={...decisions.topicReviews[0],resourceId:'00000000-0000-4000-8000-000000000099'};
+ const restore=(owner,value,opts={},variant='candidate')=>call(owner,'enabled',backup,'POST',JSON.stringify(value),{'Content-Type':'application/json',...opts},variant);
+ const target={decision:historical,resourceId:rid};
+ await expect(restore('b',target),404);
+ await expect(restore('a',target,{Origin:'https://wrong.example'}),403);
+ await expect(restore('a',target,{},'actual'),404);
+ await expect(restore('a',target),409);
+ await expect(restore('a',{decision:decisions.topicReviews[0],resourceId:rid}),400);
+ await expect(fetch(base+'/qa/a/review-cleanup/'+rid,{method:'DELETE'}),200);
+ assert.deepEqual(await read(restore('a',target)),{restored:1});
+ assert.deepEqual(await read(call('a','enabled',backup)),decisions);
+ await expect(restore('a',target),409);
+ console.log('LOCAL_AUTH_REVIEW_RESTORE passed: new identity, no overwrite, owner/CSRF isolation, exact historical decision');
+ console.log('LOCAL_AUTH_REVIEW_EXPORT passed: exact teacher decisions, no owner or derived text, account isolation, production hard-off');
  console.log('LOCAL_ANALYSIS_AUTH_API passed: hard-off production, capability modes, auth/account/CSRF, source failure/retry, private summary, owner isolation, review CAS');
 }finally{
  await expect(call('a','enabled','files/'+file.id,'DELETE'),200);

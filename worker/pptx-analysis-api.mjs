@@ -1,8 +1,9 @@
 // Authenticated router candidate. No production authorization until v5 backup acceptance.
 import {read} from './resources.mjs';
+import {exportReviewDecisions,restoreReviewDecisions,validDecision} from './pptx-review-backup.mjs';
 import {ID} from '../src/lib/documentValidation.mjs';
 import {PPTX_MEDIA_TYPE} from '../src/lib/attachmentPolicy.mjs';
-import {runLocalPptxAnalysis,localPptxAnalysisStatus} from './pptx-analysis-lifecycle.mjs';
+import {runLocalPptxAnalysis,localPptxAnalysisStatus,searchLocalPptxAnalysis} from './pptx-analysis-lifecycle.mjs';
 import {refreshTopicEvidence,readStoredTopicSummary,saveTopicReview} from './pptx-topic-store.mjs';
 const q=(db,s,...args)=>db.prepare(s).bind(...args);
 const json=(v,status=200)=>Response.json(v,{status}),fail=(status,error)=>json({error},status);
@@ -10,6 +11,26 @@ export const analysisAllowed=(env,candidate)=>candidate===true&&env.PPTX_ANALYSI
 export async function handlePptxAnalysis(req,db,bucket,owner){
  const u=new URL(req.url),path=u.pathname,method=req.method;
  const schema=await q(db,'SELECT version FROM schema_meta WHERE version=8').first();if(!schema)return fail(503,'migration_required');
+ // 備份只讀教師決策，不包含 owner、全文或衍生索引；沿用固定帳號與候選授權。
+ if(path==='/api/pptx-analysis/backup-reviews'&&method==='GET')return json({topicReviews:await exportReviewDecisions(db,owner)});
+ // 還原單筆歷史決策：只接受目前帳號的目的教材，不覆寫現有決策，不建立分析索引。
+ if(path==='/api/pptx-analysis/backup-reviews'&&method==='POST'){
+  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return fail(415,'invalid_content_type');
+  const bytes=await read(req,40000);if(!bytes)return fail(413,'invalid_body');
+  let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return fail(400,'invalid_body');}
+  if(!value||Object.keys(value).sort().join(',')!=='decision,resourceId'||!validDecision(value.decision)||typeof value.resourceId!=='string'||!ID.test(value.resourceId)||value.resourceId.toLowerCase()===value.decision.resourceId.toLowerCase())return fail(400,'invalid_review');
+  const owned=await q(db,'SELECT id FROM resources WHERE id=? AND owner_id=?',value.resourceId,owner).first();if(!owned)return fail(404,'not_found');
+  const prior=await q(db,'SELECT resource_id FROM pptx_topic_reviews_candidate WHERE resource_id=?',owned.id).first();if(prior)return fail(409,'review_exists');
+  try{return json({restored:await restoreReviewDecisions(db,owner,[value.decision],new Map([[value.decision.resourceId.toLowerCase(),owned.id]]))});}
+  catch(e){if(e.message==='invalid_review_backup')return fail(409,'review_changed');throw e;}
+ }
+ // 搜尋沿用同帳號 ready 原檔索引；分頁只回傳原素材與頁碼及文字，不暴露雜湊。
+ if(path==='/api/pptx-analysis/search'&&method==='GET'){
+  const query=u.searchParams.get('q')||'',offset=Number(u.searchParams.get('offset')??'0');
+  if(!Number.isSafeInteger(offset)||offset<0||offset>100000||offset%25!==0)return fail(400,'invalid_query');
+  let rows;try{rows=await searchLocalPptxAnalysis(db,owner,query,26,offset);}catch(e){if(e.message==='pptx_analysis_query')return fail(400,'invalid_query');throw e;}
+  return json({results:rows.slice(0,25).map(({attachment_id,resource_id,slide_number,text,notes})=>({attachmentId:attachment_id,resourceId:resource_id,page:slide_number,text,notes})),hasMore:rows.length>25});
+ }
  if(path==='/api/pptx-analysis/summary'&&method==='GET'){
   const result=await readStoredTopicSummary(db,owner);
   if(!result.complete)return json(result);

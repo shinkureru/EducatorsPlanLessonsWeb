@@ -108,18 +108,19 @@ export default {async fetch(req,env){
    return Response.json({ok:true});
   }
   // Use actual production router with only auth identity substituted. Never expose this QA adapter.
+  // 保留原查詢字串，讓認證搜尋與分頁測試走真實路由。
   // Only this isolated adapter enables the candidate authenticated API. Production default stays false.
   const candidate=u.pathname.match(/^\/qa\/(candidate|candidate-read-failure)\/(a|b|anonymous)\/(enabled|read-only|off)(\/api\/.*)$/);
   if(candidate){
    const [,variant,owner,mode,path]=candidate,origin='https://lesson.example';
    const handler=createHandler(async()=>owner==='anonymous'?null:{owner},{analysisCandidate:true});
-   return handler(new Request(origin+path,req),{DB:env.DB,FILES:variant==='candidate-read-failure'?{get:async()=>{throw Error('synthetic_failure');}}:env.FILES,APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',PPTX_ORIGINALS:mode,PPTX_ANALYSIS:'enabled'});
+   return handler(new Request(origin+path+u.search,req),{DB:env.DB,FILES:variant==='candidate-read-failure'?{get:async()=>{throw Error('synthetic_failure');}}:env.FILES,APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',PPTX_ORIGINALS:mode,PPTX_ANALYSIS:'enabled'});
   }
   const actual=u.pathname.match(/^\/qa\/actual\/(a|b|anonymous)\/(enabled|read-only|off)(\/api\/.*)$/);
   if(actual){
    const [,owner,mode,path]=actual,origin='https://lesson.example';
    const handler=createHandler(async()=>owner==='anonymous'?null:{owner});
-   return handler(new Request(origin+path,req),{DB:env.DB,FILES:env.FILES,APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',PPTX_ORIGINALS:mode,PPTX_ANALYSIS:'enabled'});
+   return handler(new Request(origin+path+u.search,req),{DB:env.DB,FILES:env.FILES,APP_ORIGIN:origin,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'a'.repeat(64),ALLOWED_EMAILS:'a@example.com',PPTX_ORIGINALS:mode,PPTX_ANALYSIS:'enabled'});
   }
   const resourceRoute=u.pathname.match(/^\/qa\/(a|b)\/resources(?:\/([0-9a-f-]+))?$/);
   if(resourceRoute){

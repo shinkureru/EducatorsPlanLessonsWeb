@@ -30,9 +30,17 @@ export async function checkStaging(cfg,env,fetcher=fetch,report=()=>{}){
  if(env.STAGING_MODE==='staging'){
   const app=await get('Access application','/access/apps/'+env.STAGING_ACCESS_APP_ID);
   const host=new URL(cfg.vars.APP_ORIGIN).hostname;
+  // Access 回傳 Worker 的資源 ID，而非必然為 script 名稱；以固定名稱唯讀查詢交叉核對。
+  if(app?.id!==env.STAGING_ACCESS_APP_ID)throw Error('Access application ID mismatch');
+  if(app?.aud!==cfg.vars.ACCESS_AUD)throw Error('Access audience mismatch');
   const destinations=app?.destinations;
-  const exact=Array.isArray(destinations)&&destinations.length===1&&destinations.every(d=>d&&typeof d==='object'&&(Array.isArray(d.overrides)?d.overrides.length===0:d.overrides===undefined)&&(d.type==='worker'&&d.worker_id==='lesson-studio-staging'||d.type==='public'&&[host,host+'/*'].includes(d.uri)));
-  if(app?.id!==env.STAGING_ACCESS_APP_ID||app?.aud!==cfg.vars.ACCESS_AUD||!exact)throw Error('Access must target only staging all traffic with no bypass overrides');
+  if(!Array.isArray(destinations)||destinations.length!==1)throw Error('Access requires exactly one staging destination');
+  const d=destinations[0];
+  if(!d||typeof d!=='object'||!(d.overrides===undefined||Array.isArray(d.overrides)&&d.overrides.length===0))throw Error('Access destination has bypass overrides or invalid shape');
+  if(d.type==='worker'){
+   const worker=await get('Staging Worker identity','/workers/workers/lesson-studio-staging');
+   if(worker?.name!=='lesson-studio-staging'||typeof worker.id!=='string'||!worker.id.trim()||d.worker_id!==worker.id)throw Error('Access Worker identity mismatch');
+  }else if(d.type!=='public'||![host,host+'/*'].includes(d.uri))throw Error('Access must target only staging all traffic with no bypass overrides');
   report('Access: staging destination and AUD verified (policy not verified)');
   const secrets=await get('Worker secret metadata','/workers/scripts/lesson-studio-staging/secrets');
   if(!Array.isArray(secrets)||!secrets.some(x=>x?.name==='ALLOWED_EMAILS'&&x.type==='secret_text'))throw Error('Staging ALLOWED_EMAILS secret required');

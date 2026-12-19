@@ -2,7 +2,11 @@
 
 本檔以繁體中文記錄每批可交付版本。歷史功能細節見 [永久交接](docs/PROJECT_HANDOFF.md) 與 [Issue #66](https://github.com/shinkureru/EducatorsPlanLessonsWeb/issues/66)。候選不代表已合併或發布。
 
-## 0.10.47 候選（#100 Staging 首次檢查選項修正；未合併）
+## 0.10.48 候選（#100 Access 資源識別修正）
+- 2026-12-19｜#100 登入模式唯讀 check 50464939837 失敗於 Access 目的地；D1/R2 通過。官方 API worker_id 為資源 ID，候選改用固定 staging 名稱 GET Worker 核對 ID，分離 app ID/AUD/目的地/override 錯誤，不記錄原值、不接受其他 Worker 或 preview-only。待雙CI及實際唯讀重驗，未授權登入部署。
+
+## 0.10.47（#130 已合併及發布）
+- 首次唯讀 49807219770、鎖定部署 49934693391 成功；main 7fd1c05，正式私人登入仍未完成。
 - 使用者已回報建立獨立Worker、D1、R2、指定Worker token、GitHub Environment main-only、2 secrets/4 variables；G2建立及唯讀檢查已授權，實際資源與權限尚待preflight。首次 Run workflow 畫面將未引用的 YAML off 選項顯示為 false；修正為明確字串，加入工作流程選項及 bootstrap 拒絕 false/read-only/enabled 的回歸，不將 false 轉換成 off，保留 off 部署確認及所有原門檻。尚未執行遠端 check/deploy。
 
 ## 0.10.46（#100 #127 核心資料安全及交付驗收；已發布）
